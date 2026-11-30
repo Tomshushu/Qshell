@@ -105,7 +105,11 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move {
                     crate::ssh::shell::close_sessions_for_window(&label).await;
                     crate::telnet::close_telnet_sessions_for_window(&label).await;
-                    crate::serial::close_sessions_for_window(&label);
+                    let label_serial = label.clone();
+                    let _ = tokio::task::spawn_blocking(move || {
+                        crate::serial::close_sessions_for_window(&label_serial);
+                    })
+                    .await;
                     crate::local_shell::close_sessions_for_window(&label);
                 });
             }
@@ -618,6 +622,12 @@ pub fn run() {
             commands::serial::serial_iap_parse_firmware,
             commands::serial::serial_iap_start,
             commands::serial::serial_iap_cancel,
+            commands::serial::serial_start_capture,
+            commands::serial::serial_stop_capture,
+            commands::serial::serial_get_capture_status,
+            commands::serial::serial_pulse_reset_preset,
+            commands::serial::serial_reconfigure,
+            commands::serial::serial_clear_buffers,
             // 自动更新通道测速与优选
             commands::updater::probe_updater_mirrors,
             commands::updater::check_update_with_mirror,

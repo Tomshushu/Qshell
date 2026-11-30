@@ -299,9 +299,9 @@ export interface SerialConfig {
   /** 数据位：5 | 6 | 7 | 8，默认 8 */
   dataBits?: 5 | 6 | 7 | 8
   /** 停止位：1 | 2，默认 1 */
-  stopBits?: 1 | 2
+  stopBits?: 1 | 1.5 | 2
   /** 奇偶校验：none | odd | even，默认 'none' */
-  parity?: 'none' | 'odd' | 'even'
+  parity?: 'none' | 'odd' | 'even' | 'mark' | 'space'
   /** 流控制：none | software (XON/XOFF) | hardware (RTS/CTS)，默认 'none' */
   flowControl?: 'none' | 'software' | 'hardware'
   /** 初始 DTR 电平，默认 true */
@@ -803,6 +803,8 @@ export interface WorkspaceTab {
   localProfileId?: string
   /** 本地终端初始工作目录（仅 __local__: / targetType=local 使用） */
   localCwd?: string
+  /** 瞬态串口工作台配置 JSON（仅 __serial__: 使用，不写入持久化服务器列表） */
+  serialConfig?: string
 }
 
 /** 本地 Shell Profile 描述 */

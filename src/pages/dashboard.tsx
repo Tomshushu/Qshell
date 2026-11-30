@@ -50,6 +50,7 @@ import {
   ArrowLeftRight,
   Command,
   SlidersHorizontal,
+  Cpu,
 } from 'lucide-react'
 import { sshService } from '@/services/ssh-service'
 import { backend } from '@/services/api'
@@ -740,6 +741,15 @@ export function Dashboard() {
           >
             <Terminal className="h-3.5 w-3.5 flex-shrink-0 text-emerald-500/80" />
             <span className="truncate flex-1 text-left">{t('ls_quick_btn')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => useAppStore.getState().openSerialTab()}
+            title={t('serial_quick_btn')}
+            className="group/row mt-0.5 w-full flex items-center gap-1 h-6 pl-1 pr-1.5 rounded-md text-[11px] transition-colors duration-150 cursor-pointer select-none text-muted-foreground hover:bg-accent/40 hover:text-foreground font-medium"
+          >
+            <Cpu className="h-3.5 w-3.5 flex-shrink-0 text-amber-500/80" />
+            <span className="truncate flex-1 text-left">{t('serial_quick_btn')}</span>
           </button>
         </div>
             {/* 分组树（含默认分组）+ 我的收藏（分组区下方），互不组合、单选生效 */}

@@ -760,7 +760,10 @@ export function WorkspacePage({
       return;
     }
     if (serverId) {
-      useAppStore.getState().openSftpWithServers([serverId]);
+      const cwd = terminalGetCwdRef.current?.();
+      useAppStore
+        .getState()
+        .openSftpWithServers([serverId], cwd ? { [serverId]: cwd } : undefined);
     }
   };
 
@@ -1362,7 +1365,15 @@ export function WorkspacePage({
               "flex-1 min-h-0 w-full relative",
               (isRdpModule || isBmcModule || isVncModule) && "hidden",
             )}
-            onMouseDown={() => {
+            onMouseDown={(e) => {
+              const targetEl = e.target as Element | null;
+              if (
+                targetEl?.closest?.(
+                  'input, textarea:not(.xterm-helper-textarea), select, button, aside, [contenteditable="true"], [role="dialog"], .terminal-search-bar, .terminal-compose-bar',
+                )
+              ) {
+                return;
+              }
               window.dispatchEvent(new CustomEvent("focus-active-terminal"));
             }}
           >

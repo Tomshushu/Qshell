@@ -469,6 +469,19 @@ export interface WorkspaceSlice {
     profileLabel?: string,
     cwd?: string,
   ) => string;
+  /** 打开免建档的瞬态串口调试工作台（支持无限多开与分屏） */
+  openSerialTab: (initialConfig?: {
+    portName?: string;
+    baudRate?: number;
+    dataBits?: number;
+    stopBits?: number;
+    parity?: string;
+    flowControl?: string;
+  }) => string;
+  /** 更新瞬态串口标签页的串口参数与标题 */
+  updateTabSerialConfig: (tabId: string, serialConfig: string, title?: string) => void;
+  /** 切换本地终端标签页所使用的 Shell Profile（进去后切换解释器） */
+  updateTabLocalProfile: (tabId: string, localProfileId: string, title?: string) => void;
   /**
    * 批量打开多个服务器到同一个分屏工作台。
    * - 1 个：等价于 openTab

@@ -24,15 +24,7 @@ import {
   Search,
   Activity,
   ServerCog,
-  Zap,
-  Binary,
-  Send,
   ChevronDown,
-  Check,
-  Pause,
-  Play,
-  FileUp,
-  ListOrdered,
   Braces,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -50,6 +42,7 @@ import { PRESET_TAB_COLORS } from "@/utils/tab-colors";
 import { TransferPanel } from "@/components/workspace/transfer-panel";
 import { TerminalThemeDialog } from "@/components/workspace/modules/terminal-theme-dialog";
 import { AutomationPopover } from "@/components/workspace/automation-popover";
+import { LocalShellSwitcher } from "@/components/workspace/local-shell-switcher";
 import { playSound, SoundType } from "@/lib/sound";
 import { useTextFormatterStore } from "@/store/text-formatter-store";
 
@@ -72,39 +65,7 @@ const modules: {
 export interface SerialToolbarState {
   portName: string;
   baudRate: number;
-  signals: { cts: boolean; dsr: boolean; ri: boolean; cd: boolean };
-  dtr: boolean;
-  rts: boolean;
-  toggleDtr: () => void;
-  toggleRts: () => void;
-  breakDuration: number;
-  setBreakDuration: (ms: number) => void;
-  sendBreak: (ms?: number) => void;
-  timestampMode: boolean;
-  toggleTimestampMode: () => void;
-  hexViewMode: boolean;
-  toggleHexViewMode: () => void;
-  quickSendOpen: boolean;
-  toggleQuickSendOpen: () => void;
   connected: boolean;
-  reconnect: () => void;
-  disconnect: () => void;
-  localEcho: boolean;
-  toggleLocalEcho: () => void;
-  displayPaused: boolean;
-  toggleDisplayPause: () => void;
-  stats: { rxBytes: number; txBytes: number; rxRate: number; txRate: number };
-  sendFile: () => void;
-  openSequenceDialog?: () => void;
-  openIapDialog?: () => void;
-}
-
-function formatSerialMetric(value: number, suffix = ""): string {
-  if (!Number.isFinite(value) || value <= 0) return `0${suffix}`;
-  if (value < 1024) return `${value.toFixed(0)}${suffix}`;
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)}K${suffix}`;
-  if (value < 1024 * 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)}M${suffix}`;
-  return `${(value / 1024 / 1024 / 1024).toFixed(1)}G${suffix}`;
 }
 
 interface ModuleTabsProps {
@@ -169,8 +130,6 @@ export function ModuleTabs({
   useEffect(() => {
     if (activeModule !== "terminal") setShowThemeDialog(false);
   }, [activeModule]);
-  const [customBreakInput, setCustomBreakInput] = useState("");
-  const [breakDropdownOpen, setBreakDropdownOpen] = useState(false);
   // 按连接目标类型过滤可见的工作区模块（linux 保持全部，其余类型按注册表声明）
   const persistedServer = useAppStore((s) =>
     serverId ? s.servers.find((sv) => sv.id === serverId) : undefined,
@@ -307,128 +266,6 @@ export function ModuleTabs({
             <Wrench className="h-3.5 w-3.5 flex-shrink-0 opacity-85 text-sky-400" />
             <span className="truncate max-w-[120px]">{t("fmt_short_label")}</span>
           </button>
-        )}
-
-        {/* 串口专属控制组（直插顶栏单行，零遮挡终端画布） */}
-        {flags.isSerialServer && serialToolbar && !vertical && (
-          <div className="flex items-center gap-1.5 pl-2.5 ml-1.5 border-l border-border/50 shrink-0 select-none py-0.5">
-            {/* === 1. 前半部分：连接状态与硬件引脚信号 === */}
-            {/* 连接 / 断开按钮 */}
-            <button
-              type="button"
-              onClick={serialToolbar.connected ? serialToolbar.disconnect : serialToolbar.reconnect}
-              className={cn(
-                "flex h-5.5 items-center gap-1 rounded border px-1.5 text-[10px] font-medium transition-colors cursor-pointer",
-                serialToolbar.connected
-                  ? "border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
-                  : "border-border/50 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
-              title={serialToolbar.connected ? t("serial_disconnect") : t("serial_reconnect")}
-            >
-              {serialToolbar.connected ? <Wifi className="h-2.5 w-2.5" /> : <WifiOff className="h-2.5 w-2.5" />}
-              {serialToolbar.connected ? t("serial_connected") : t("serial_reconnect")}
-            </button>
-
-            <div
-              className="flex h-5.5 items-center gap-1.5 rounded border border-border/40 bg-muted/25 px-1.5 font-mono text-[9.5px] text-muted-foreground tabular-nums"
-              title={`${t("serial_rx_total")}: ${serialToolbar.stats.rxBytes.toLocaleString()} B\n${t("serial_tx_total")}: ${serialToolbar.stats.txBytes.toLocaleString()} B`}
-            >
-              <span className="text-emerald-600 dark:text-emerald-400">RX {formatSerialMetric(serialToolbar.stats.rxRate, "/s")}</span>
-              <span className="text-sky-600 dark:text-sky-400">TX {formatSerialMetric(serialToolbar.stats.txRate, "/s")}</span>
-            </div>
-
-            <div className="flex h-5.5 items-center gap-1.5 rounded border border-border/40 bg-muted/25 px-1.5 font-mono text-[9px]" title="CTS / DSR / RI / CD">
-              {Object.entries(serialToolbar.signals).map(([name, active]) => (
-                <span key={name} className="flex items-center gap-0.5 text-muted-foreground">
-                  <span className={cn("h-1.5 w-1.5 rounded-full", active ? "bg-emerald-500 shadow-[0_0_5px_#10b981]" : "bg-muted-foreground/30")} />
-                  {name.toUpperCase()}
-                </span>
-              ))}
-            </div>
-
-            <div className="flex h-5.5 items-center rounded border border-border/40 bg-muted/25 p-0.5 font-mono text-[9.5px]">
-              <button type="button" disabled={!serialToolbar.connected} onClick={serialToolbar.toggleDtr} className={cn("h-4.5 rounded px-1 transition-colors disabled:opacity-40", serialToolbar.dtr ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "text-muted-foreground hover:bg-muted")}>DTR</button>
-              <button type="button" disabled={!serialToolbar.connected} onClick={serialToolbar.toggleRts} className={cn("h-4.5 rounded px-1 transition-colors disabled:opacity-40", serialToolbar.rts ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "text-muted-foreground hover:bg-muted")}>RTS</button>
-            </div>
-
-            <div className="flex h-5.5 items-stretch">
-              <button type="button" disabled={!serialToolbar.connected} onClick={() => serialToolbar.sendBreak(serialToolbar.breakDuration)} className="flex items-center gap-1 rounded-l border border-amber-500/35 bg-amber-500/10 px-1.5 text-[10px] text-amber-700 hover:bg-amber-500/20 disabled:opacity-40 dark:text-amber-300" title={t("serial_send_break", { duration: serialToolbar.breakDuration })}>
-                <Zap className="h-2.5 w-2.5" />Break {serialToolbar.breakDuration}ms
-              </button>
-              <DropdownMenu open={breakDropdownOpen} onOpenChange={setBreakDropdownOpen}>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" disabled={!serialToolbar.connected} className="rounded-r border-y border-r border-amber-500/35 bg-amber-500/10 px-0.5 text-amber-700 hover:bg-amber-500/20 disabled:opacity-40 dark:text-amber-300" title={t("serial_break_duration")}><ChevronDown className="h-2.5 w-2.5" /></button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-44 p-1">
-                  {[100, 250, 500, 1000, 3000].map((ms) => (
-                    <DropdownMenuItem key={ms} onClick={() => { serialToolbar.setBreakDuration(ms); setBreakDropdownOpen(false); }} className="justify-between text-xs cursor-pointer">
-                      <span>{ms} ms</span>{serialToolbar.breakDuration === ms && <Check className="h-3.5 w-3.5" />}
-                    </DropdownMenuItem>
-                  ))}
-                  <div className="mt-1 flex items-center gap-1 border-t border-border/50 p-1 pt-2" onClick={(event) => event.stopPropagation()}>
-                    <input type="number" min={10} max={10000} value={customBreakInput} onChange={(event) => setCustomBreakInput(event.target.value)} placeholder={t("serial_custom_break")} className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-2 text-[10px] font-mono" />
-                    <button type="button" onClick={() => { const value = Math.min(10000, Math.max(10, parseInt(customBreakInput) || serialToolbar.breakDuration)); serialToolbar.setBreakDuration(value); setCustomBreakInput(""); setBreakDropdownOpen(false); }} className="h-7 rounded bg-primary px-2 text-[10px] text-primary-foreground">{t("serial_apply")}</button>
-                  </div>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-
-            <button type="button" onClick={serialToolbar.toggleTimestampMode} className={cn("h-5.5 rounded border px-1.5 text-[10px] transition-colors", serialToolbar.timestampMode ? "border-primary/40 bg-primary/15 text-primary" : "border-border/40 bg-muted/25 text-muted-foreground hover:bg-muted/60")}>{t("serial_timestamp")}</button>
-            <button type="button" disabled={!serialToolbar.connected} onClick={serialToolbar.toggleHexViewMode} className={cn("h-5.5 rounded border px-1.5 text-[10px] transition-colors disabled:opacity-40", serialToolbar.hexViewMode ? "border-primary/40 bg-primary/15 text-primary" : "border-border/40 bg-muted/25 text-muted-foreground hover:bg-muted/60")}><Binary className="mr-1 inline h-2.5 w-2.5" />HEX</button>
-            <button type="button" onClick={serialToolbar.toggleLocalEcho} className={cn("h-5.5 rounded border px-1.5 text-[10px] transition-colors", serialToolbar.localEcho ? "border-primary/40 bg-primary/15 text-primary" : "border-border/40 bg-muted/25 text-muted-foreground hover:bg-muted/60")}>{t("serial_local_echo")}</button>
-            <button type="button" disabled={!serialToolbar.connected} onClick={serialToolbar.toggleDisplayPause} className={cn("flex h-5.5 items-center gap-1 rounded border px-1.5 text-[10px] transition-colors disabled:opacity-40", serialToolbar.displayPaused ? "border-amber-500/40 bg-amber-500/15 text-amber-600" : "border-border/40 bg-muted/25 text-muted-foreground hover:bg-muted/60")}>
-              {serialToolbar.displayPaused ? <Play className="h-2.5 w-2.5" /> : <Pause className="h-2.5 w-2.5" />}{serialToolbar.displayPaused ? t("serial_resume_display") : t("serial_pause_display")}
-            </button>
-
-            {/* === 3. 发送控制 === */}
-            {/* 快速发送面板开关 */}
-            <button
-              type="button"
-              onClick={serialToolbar.toggleQuickSendOpen}
-              className={cn(
-                "h-5.5 flex items-center gap-1 rounded px-1.5 text-[10px] border transition-colors cursor-pointer",
-                serialToolbar.quickSendOpen
-                  ? "bg-primary text-primary-foreground border-primary font-medium shadow-xs"
-                  : "bg-muted/30 text-muted-foreground border-border/40 hover:text-foreground hover:bg-muted/60",
-              )}
-              title={t("serial_quick_send_help")}
-            >
-              <Send className="h-2.5 w-2.5" />
-              {t("serial_quick_send")}
-            </button>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="h-5.5 flex items-center gap-1 rounded px-1.5 text-[10px] border border-border/40 bg-muted/30 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-                  title={t("serial_tools")}
-                >
-                  <Wrench className="h-2.5 w-2.5" />
-                  {t("serial_tools")}
-                  <ChevronDown className="h-2.5 w-2.5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 p-1">
-                <DropdownMenuItem disabled={!serialToolbar.connected} onClick={serialToolbar.sendFile} className="text-xs cursor-pointer">
-                  <FileUp className="mr-2 h-3.5 w-3.5" />
-                  {t("serial_send_file")}
-                </DropdownMenuItem>
-                {serialToolbar.openSequenceDialog && (
-                  <DropdownMenuItem onClick={serialToolbar.openSequenceDialog} className="text-xs cursor-pointer">
-                    <ListOrdered className="mr-2 h-3.5 w-3.5" />
-                    {t("serial_sequence")}
-                  </DropdownMenuItem>
-                )}
-                {serialToolbar.openIapDialog && (
-                  <DropdownMenuItem disabled={!serialToolbar.connected} onClick={serialToolbar.openIapDialog} className="text-xs cursor-pointer text-emerald-700 dark:text-emerald-300">
-                    <Cpu className="mr-2 h-3.5 w-3.5" />
-                    {t("serial_iap")}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
         )}
       </div>
       <div
@@ -584,6 +421,12 @@ export function ModuleTabs({
               <Camera className="h-3 w-3" />
             </Button>
           </>
+        )}
+        {activeModule === "terminal" && flags.isLocalServer && (
+          <LocalShellSwitcher
+            tabId={tabId}
+            currentProfileId={tabMeta?.localProfileId}
+          />
         )}
         {activeModule === "terminal" && (
           <AutomationPopover

@@ -8,9 +8,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
-#[cfg(target_os = "windows")]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -69,6 +67,17 @@ fn find_in_path(binary: &str) -> Option<PathBuf> {
     None
 }
 
+fn paths_match(a: &Path, b: &str) -> bool {
+    let a_str = a.to_string_lossy();
+    if a_str.eq_ignore_ascii_case(b) {
+        return true;
+    }
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(ca), Ok(cb)) => ca == cb,
+        _ => false,
+    }
+}
+
 fn push_unique_profile(
     profiles: &mut Vec<LocalShellProfile>,
     id: &str,
@@ -80,7 +89,7 @@ fn push_unique_profile(
     let path_str = shell_path.to_string_lossy().to_string();
     if profiles
         .iter()
-        .any(|p| p.id == id || p.shell_path.eq_ignore_ascii_case(&path_str))
+        .any(|p| p.id == id || paths_match(&shell_path, &p.shell_path))
     {
         return;
     }
@@ -92,6 +101,50 @@ fn push_unique_profile(
         is_default: false,
         platform: platform.to_string(),
     });
+}
+
+#[cfg(target_os = "windows")]
+fn find_git_bash() -> Option<PathBuf> {
+    let mut candidates = vec![
+        PathBuf::from(r"C:\Program Files\Git\bin\bash.exe"),
+        PathBuf::from(r"C:\Program Files (x86)\Git\bin\bash.exe"),
+    ];
+    if let Some(local_app) = std::env::var_os("LOCALAPPDATA") {
+        candidates.push(
+            PathBuf::from(local_app)
+                .join("Programs")
+                .join("Git")
+                .join("bin")
+                .join("bash.exe"),
+        );
+    }
+    if let Some(git_exe) = find_in_path("git.exe") {
+        if let Some(git_dir) = git_exe.parent() {
+            if let Some(root) = git_dir.parent() {
+                candidates.push(root.join("bin").join("bash.exe"));
+            }
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn unix_shell_args(name: &str) -> Vec<String> {
+    match name {
+        "sh" | "dash" => Vec::new(),
+        _ => vec!["-l".to_string()],
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn find_unix_shell(candidates: &[&str], binary_name: &str) -> Option<PathBuf> {
+    for path_str in candidates {
+        let p = PathBuf::from(path_str);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    find_in_path(binary_name)
 }
 
 /// 枚举当前主机上可用的本地 Shell Profile
@@ -165,22 +218,15 @@ pub fn detect_profiles() -> Vec<LocalShellProfile> {
         }
 
         // Git Bash
-        for candidate_str in [
-            r"C:\Program Files\Git\bin\bash.exe",
-            r"C:\Program Files (x86)\Git\bin\bash.exe",
-        ] {
-            let candidate = PathBuf::from(candidate_str);
-            if candidate.is_file() {
-                push_unique_profile(
-                    &mut profiles,
-                    "git-bash",
-                    "Git Bash",
-                    candidate,
-                    vec!["--login".to_string(), "-i".to_string()],
-                    "windows",
-                );
-                break;
-            }
+        if let Some(candidate) = find_git_bash() {
+            push_unique_profile(
+                &mut profiles,
+                "git-bash",
+                "Git Bash",
+                candidate,
+                vec!["--login".to_string(), "-i".to_string()],
+                "windows",
+            );
         }
 
         // WSL
@@ -214,36 +260,34 @@ pub fn detect_profiles() -> Vec<LocalShellProfile> {
                     .unwrap_or("shell")
                     .to_string();
                 let id = name.to_ascii_lowercase();
+                let args = unix_shell_args(&id);
                 push_unique_profile(
                     &mut profiles,
                     &id,
                     &format!("Default ({})", name),
                     p,
-                    vec!["-l".to_string()],
+                    args,
                     platform,
                 );
             }
         }
 
-        for (id, label, path_str) in [
-            ("zsh", "Zsh", "/bin/zsh"),
-            ("bash", "Bash", "/bin/bash"),
-            ("fish", "Fish", "/usr/bin/fish"),
-            ("fish-brew", "Fish (Homebrew)", "/opt/homebrew/bin/fish"),
-            ("sh", "POSIX sh", "/bin/sh"),
-        ] {
-            let p = PathBuf::from(path_str);
-            if p.is_file() {
+        let unix_candidates: &[(&str, &str, &[&str], &str)] = &[
+            ("zsh", "Zsh", &["/bin/zsh", "/usr/bin/zsh", "/opt/homebrew/bin/zsh", "/usr/local/bin/zsh"], "zsh"),
+            ("bash", "Bash", &["/bin/bash", "/usr/bin/bash", "/opt/homebrew/bin/bash", "/usr/local/bin/bash"], "bash"),
+            ("fish", "Fish", &["/usr/bin/fish", "/opt/homebrew/bin/fish", "/usr/local/bin/fish", "/bin/fish"], "fish"),
+            ("pwsh", "PowerShell", &["/usr/bin/pwsh", "/opt/homebrew/bin/pwsh", "/usr/local/bin/pwsh"], "pwsh"),
+            ("nu", "Nushell", &["/opt/homebrew/bin/nu", "/usr/local/bin/nu", "/usr/bin/nu"], "nu"),
+            ("sh", "POSIX sh", &["/bin/sh", "/usr/bin/sh"], "sh"),
+        ];
+        for (id, label, paths, bin_name) in unix_candidates {
+            if let Some(p) = find_unix_shell(paths, bin_name) {
                 push_unique_profile(
                     &mut profiles,
                     id,
                     label,
                     p,
-                    if id == "sh" {
-                        Vec::new()
-                    } else {
-                        vec!["-l".to_string()]
-                    },
+                    unix_shell_args(id),
                     platform,
                 );
             }
@@ -379,6 +423,26 @@ pub fn create_local_shell(
     let normalized_term = normalize_term_type(term_type.as_deref());
     cmd.env("TERM", &normalized_term);
     cmd.env("COLORTERM", "truecolor");
+    cmd.env("TERM_PROGRAM", "Qshell");
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        // 更新 SHELL 为实际选中的解释器，确保嵌套调用（tmux/vim/fzf）与当前标签页一致
+        cmd.env("SHELL", &profile.shell_path);
+        // macOS Finder/Dock 或桌面环境直接拉起 GUI 应用时常缺失 UTF-8 LANG，补充安全默认值避免中文乱码
+        let lang_missing = std::env::var("LANG")
+            .map(|v| {
+                let trimmed = v.trim();
+                trimmed.is_empty() || trimmed.eq_ignore_ascii_case("C") || trimmed.eq_ignore_ascii_case("POSIX")
+            })
+            .unwrap_or(true);
+        if lang_missing {
+            #[cfg(target_os = "macos")]
+            cmd.env("LANG", "en_US.UTF-8");
+            #[cfg(not(target_os = "macos"))]
+            cmd.env("LANG", "C.UTF-8");
+        }
+    }
 
     let target_cwd = cwd
         .as_deref()

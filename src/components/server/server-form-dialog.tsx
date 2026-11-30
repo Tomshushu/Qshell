@@ -11,6 +11,12 @@ import { SelectPopover } from '@/components/ui/select-popover'
 import { GroupTreeSelect } from '@/components/ui/group-tree-picker'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { useToast } from '@/components/ui/toast'
 import { useAppStore } from '@/store'
@@ -45,6 +51,7 @@ import { InlineProxyEditor, InlineTunnelEditor } from '@/components/server/inlin
 import { LogonScriptsTab } from './logon-scripts-tab'
 import { Pkcs11IdentityPicker } from './pkcs11-identity-picker'
 import type { LogonScriptsConfig } from '@/types'
+import { getSerialParityOptions, getSerialStopBitOptions } from '@/lib/serial-utils'
 import { SelectKeyDialog } from '@/components/server/select-key-dialog'
 
 /** 自定义会话图标预设（P1-13），支持自由输入任意 emoji 覆盖 */
@@ -149,8 +156,8 @@ function parseSerialConfig(raw?: string | null): SerialConfig {
       ...defaultCfg,
       ...parsed,
       baudRate: parsed.baudRate || 115200,
-      stopBits: parsed.stopBits === 2 ? 2 : 1,
-      parity: parsed.parity === 'odd' || parsed.parity === 'even' ? parsed.parity : 'none',
+      stopBits: parsed.stopBits === 2 ? 2 : parsed.stopBits === 1.5 ? 1.5 : 1,
+      parity: parsed.parity === 'odd' || parsed.parity === 'even' || parsed.parity === 'mark' || parsed.parity === 'space' ? parsed.parity : 'none',
       dtr: parsed.dtr ?? true,
       rts: parsed.rts ?? true,
       encoding: !parsed.encoding || ['default', 'system', 'auto'].includes(String(parsed.encoding).toLowerCase())
@@ -443,8 +450,8 @@ export function ServerFormDialog({
   const [serialPortName, setSerialPortName] = useState('COM1')
   const [serialBaudRate, setSerialBaudRate] = useState('115200')
   const [serialDataBits, setSerialDataBits] = useState<'5' | '6' | '7' | '8'>('8')
-  const [serialStopBits, setSerialStopBits] = useState<'1' | '2'>('1')
-  const [serialParity, setSerialParity] = useState<'none' | 'odd' | 'even'>('none')
+  const [serialStopBits, setSerialStopBits] = useState<'1' | '1.5' | '2'>('1')
+  const [serialParity, setSerialParity] = useState<'none' | 'odd' | 'even' | 'mark' | 'space'>('none')
   const [serialFlowControl, setSerialFlowControl] = useState<'none' | 'software' | 'hardware'>('none')
   const [serialDtr, setSerialDtr] = useState(true)
   const [serialRts, setSerialRts] = useState(true)
@@ -743,7 +750,7 @@ export function ServerFormDialog({
         setSerialPortName(sc.portName || existingServer.host || 'COM1')
         setSerialBaudRate(String(sc.baudRate || existingServer.port || 115200))
         setSerialDataBits(String(sc.dataBits || 8) as '5' | '6' | '7' | '8')
-        setSerialStopBits(String(sc.stopBits || 1) as '1' | '2')
+        setSerialStopBits(String(sc.stopBits || 1) as '1' | '1.5' | '2')
         setSerialParity(sc.parity || 'none')
         setSerialFlowControl(sc.flowControl || 'none')
         setSerialDtr(sc.dtr ?? true)
@@ -1457,6 +1464,23 @@ export function ServerFormDialog({
       return
     }
 
+    const logonScriptsStr =
+      logonScriptsConfig.enabled &&
+      (logonScriptsConfig.rules.length > 0 ||
+        (logonScriptsConfig.parameters?.length ?? 0) > 0 ||
+        Boolean(logonScriptsConfig.inheritGlobal) ||
+        (logonScriptsConfig.mode === 'script' && Boolean(logonScriptsConfig.customScript?.trim())))
+        ? JSON.stringify(logonScriptsConfig)
+        : null
+    const sessionLoggingStr = sessionLoggingEnabled
+      ? JSON.stringify({
+          enabled: true,
+          format: sessionLoggingFormat,
+          directory: sessionLoggingDir.trim() || undefined,
+          fileNamePattern: sessionLoggingPattern.trim() || undefined,
+        })
+      : null
+
     if (targetType === 'serial') {
       if (!name.trim()) {
         setValidationError(tr('请输入连接名称', 'Enter a connection name'))
@@ -1514,7 +1538,7 @@ export function ServerFormDialog({
         portName: serialPortName.trim(),
         baudRate: baudNum,
         dataBits: parseInt(serialDataBits) as 5 | 6 | 7 | 8,
-        stopBits: (parseFloat(serialStopBits) || 1) as 1 | 2,
+        stopBits: (parseFloat(serialStopBits) || 1) as 1 | 1.5 | 2,
         parity: serialParity,
         flowControl: serialFlowControl,
         dtr: serialDtr,
@@ -1547,6 +1571,8 @@ export function ServerFormDialog({
             protocol: 'serial',
             protocols: ['serial'],
             serialConfig: serialConfigStr,
+            logonScriptsConfig: logonScriptsStr || '',
+            sessionLoggingConfig: sessionLoggingStr || undefined,
             icon: sessionIcon.trim(),
             groupId: groupId || HOST_GROUP_ID,
           }
@@ -1577,6 +1603,8 @@ export function ServerFormDialog({
             protocol: 'serial',
             protocols: ['serial'],
             serialConfig: serialConfigStr,
+            logonScriptsConfig: logonScriptsStr || '',
+            sessionLoggingConfig: sessionLoggingStr || undefined,
             icon: sessionIcon.trim(),
             groupId: groupId || HOST_GROUP_ID,
           }
@@ -1785,22 +1813,6 @@ export function ServerFormDialog({
         canConfigureSshRouting && proxyConfig && proxyConfig.type !== 'none' ? JSON.stringify(proxyConfig) : ''
       const tunnelsConfigStr = canConfigureSshRouting && tunnelsConfig.length > 0 ? JSON.stringify(tunnelsConfig) : ''
 
-      const logonScriptsStr =
-        logonScriptsConfig.enabled &&
-        (logonScriptsConfig.rules.length > 0 ||
-          (logonScriptsConfig.parameters?.length ?? 0) > 0 ||
-          Boolean(logonScriptsConfig.inheritGlobal) ||
-          (logonScriptsConfig.mode === 'script' && Boolean(logonScriptsConfig.customScript?.trim())))
-          ? JSON.stringify(logonScriptsConfig)
-          : null
-      const sessionLoggingStr = sessionLoggingEnabled
-        ? JSON.stringify({
-            enabled: true,
-            format: sessionLoggingFormat,
-            directory: sessionLoggingDir.trim() || undefined,
-            fileNamePattern: sessionLoggingPattern.trim() || undefined,
-          })
-        : null
       let fileTransferConfigStr: string | null = null
       if (targetType === 'linux' || targetType === 'windows') {
         const effectiveFtProtocol =
@@ -2067,7 +2079,7 @@ export function ServerFormDialog({
           {/* 主体区：左侧列表 + 右侧 Fieldset 分组面板 */}
           <div className="flex-1 flex min-h-0 overflow-hidden">
             {/* 左侧列表框 (FinalShell 灰色边框列表) */}
-            {targetType !== 'serial' && targetType !== 'local' && <div className="w-36 shrink-0 border-r border-border/60 bg-muted/15 p-2 flex flex-col justify-between overflow-y-auto">
+            {targetType !== 'local' && <div className="w-36 shrink-0 border-r border-border/60 bg-muted/15 p-2 flex flex-col justify-between overflow-y-auto">
               <div className="border border-input rounded bg-background p-1 space-y-0.5 shadow-2xs">
                 <button
                   type="button"
@@ -2111,7 +2123,7 @@ export function ServerFormDialog({
                     代理服务器
                   </button>
                 )}
-                {canConfigureSshRouting && (
+                {(canConfigureSshRouting || targetType === 'serial') && (
                   <button
                     type="button"
                     onClick={() => setActiveCategory('logonScripts')}
@@ -2235,19 +2247,46 @@ export function ServerFormDialog({
                       </label>
                       <div className="flex-1 flex gap-1.5 items-center">
                         <Input
-                          type="number"
-                          list="serial-baud-rates"
+                          type="text"
+                          inputMode="numeric"
                           value={serialBaudRate}
                           onChange={(e) => setSerialBaudRate(e.target.value)}
                           maxLength={10}
                           placeholder="115200"
                           className="h-7 text-xs font-mono flex-1 bg-background"
                         />
-                        <datalist id="serial-baud-rates">
-                          {['110', '300', '600', '1200', '2400', '4800', '9600', '14400', '19200', '38400', '56000', '57600', '115200', '128000', '230400', '256000', '460800', '921600', '1500000', '2000000', '3000000'].map((b) => (
-                            <option key={b} value={b} />
-                          ))}
-                        </datalist>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="h-7 w-7 shrink-0"
+                              title={tr('选择常用波特率', 'Preset baud rates')}
+                            >
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-32 max-h-64 overflow-y-auto">
+                            {[
+                              '110', '300', '600', '1200', '2400', '4800',
+                              '9600', '14400', '19200', '38400', '56000',
+                              '57600', '115200', '128000', '230400', '256000',
+                              '460800', '921600', '1500000', '2000000', '3000000',
+                            ].map((b) => (
+                              <DropdownMenuItem
+                                key={b}
+                                onSelect={() => setSerialBaudRate(b)}
+                                className="flex items-center justify-between font-mono text-xs"
+                              >
+                                <span>{b}</span>
+                                {serialBaudRate === b && (
+                                  <span className="text-primary font-semibold">✓</span>
+                                )}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </div>
 
@@ -2271,8 +2310,8 @@ export function ServerFormDialog({
                         </label>
                         <SelectPopover
                           value={serialStopBits}
-                          onChange={(v) => setSerialStopBits(v as '1' | '2')}
-                          options={["1", "2"].map((d) => ({ value: d, label: d }))}
+                          onChange={(v) => setSerialStopBits(v as '1' | '1.5' | '2')}
+                          options={getSerialStopBitOptions()}
                           className="h-7 flex-1"
                         />
                       </div>
@@ -2286,12 +2325,8 @@ export function ServerFormDialog({
                         </label>
                         <SelectPopover
                           value={serialParity}
-                          onChange={(v) => setSerialParity(v as 'none' | 'odd' | 'even')}
-                          options={[
-                            { value: "none", label: tr('无', 'None') },
-                            { value: "odd", label: tr('奇', 'Odd') },
-                            { value: "even", label: tr('偶', 'Even') },
-                          ]}
+                          onChange={(v) => setSerialParity(v as 'none' | 'odd' | 'even' | 'mark' | 'space')}
+                          options={getSerialParityOptions({ none: tr('无', 'None'), odd: tr('奇', 'Odd'), even: tr('偶', 'Even') })}
                           className="h-7 flex-1"
                         />
                       </div>

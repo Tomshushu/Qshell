@@ -9,7 +9,7 @@
 // - `serial_get_history_raw`: 获取 Base64 原始历史字节（真实 HEX 视图）
 
 use tauri::AppHandle;
-use crate::serial::{self, SerialPortInfo, SerialSignals, SerialStats};
+use crate::serial::{self, SerialCaptureMode, SerialCaptureStatus, SerialPortInfo, SerialSignals, SerialStats};
 
 fn validate_serial_parameters(
     baud_rate: u32,
@@ -21,11 +21,8 @@ fn validate_serial_parameters(
     if !(1..=12_000_000).contains(&baud_rate) {
         return Err("波特率必须在 1–12000000 baud 范围内".to_string());
     }
-    if !matches!(data_bits, 5..=8) {
-        return Err("数据位必须是 5、6、7 或 8".to_string());
-    }
-    serial::parse_stop_bits(stop_bits)?;
-    serial::parse_parity(parity)?;
+    serial::parse_data_bits(data_bits)?;
+    serial::parse_extended_line_settings_with_data_bits(Some(data_bits), parity, stop_bits)?;
     if !matches!(
         flow_control.trim().to_ascii_lowercase().as_str(),
         "none" | "software" | "xonxoff" | "xon/xoff" | "hardware" | "rtscts" | "rts/cts"
@@ -229,7 +226,9 @@ pub async fn serial_set_dtr(session_id: String, level: bool) -> Result<(), Strin
     if serial::get_session(&session_id)?.is_iap_active() {
         return Err("固件升级期间不能修改 DTR 电平".to_string());
     }
-    serial::set_serial_dtr(&session_id, level)
+    tokio::task::spawn_blocking(move || serial::set_serial_dtr(&session_id, level))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
 }
 
 /// 设置 RTS 电平
@@ -238,13 +237,17 @@ pub async fn serial_set_rts(session_id: String, level: bool) -> Result<(), Strin
     if serial::get_session(&session_id)?.is_iap_active() {
         return Err("固件升级期间不能修改 RTS 电平".to_string());
     }
-    serial::set_serial_rts(&session_id, level)
+    tokio::task::spawn_blocking(move || serial::set_serial_rts(&session_id, level))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
 }
 
 /// 获取 CTS, DSR, RI, CD 信号线状态
 #[tauri::command]
 pub async fn serial_get_signals(session_id: String) -> Result<SerialSignals, String> {
-    serial::get_serial_signals(&session_id)
+    tokio::task::spawn_blocking(move || serial::get_serial_signals(&session_id))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
 }
 
 /// 获取串口原始历史字节（Base64）
@@ -377,4 +380,81 @@ pub async fn serial_iap_cancel(session_id: String) -> Result<(), String> {
     }
     session.cancel_iap();
     Ok(())
+}
+
+/// 开启串口实时流式落盘（Rust 读线程直写本地文件）
+#[tauri::command]
+pub async fn serial_start_capture(
+    session_id: String,
+    file_path: String,
+    mode: Option<String>,
+) -> Result<SerialCaptureStatus, String> {
+    let parsed_mode = match mode.as_deref().map(str::trim) {
+        Some("raw") => SerialCaptureMode::Raw,
+        _ => SerialCaptureMode::Text,
+    };
+    tokio::task::spawn_blocking(move || serial::start_serial_capture(&session_id, file_path, parsed_mode))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+/// 停止串口实时流式落盘并刷盘关闭
+#[tauri::command]
+pub async fn serial_stop_capture(session_id: String) -> Result<SerialCaptureStatus, String> {
+    tokio::task::spawn_blocking(move || serial::stop_serial_capture(&session_id))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+/// 查询串口实时流式落盘状态
+#[tauri::command]
+pub async fn serial_get_capture_status(session_id: String) -> Result<SerialCaptureStatus, String> {
+    tokio::task::spawn_blocking(move || serial::get_serial_capture_status(&session_id))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+/// 运行时热修改已打开串口参数（波特率/数据位/校验/停止位/流控）
+#[tauri::command]
+pub async fn serial_reconfigure(
+    session_id: String,
+    baud_rate: u32,
+    data_bits: Option<u32>,
+    stop_bits: Option<f64>,
+    parity: Option<String>,
+    flow_control: Option<String>,
+) -> Result<(), String> {
+    let d_bits = data_bits.unwrap_or(8);
+    let s_bits = stop_bits.unwrap_or(1.0);
+    let par = parity.unwrap_or_else(|| "none".to_string());
+    let flow = flow_control.unwrap_or_else(|| "none".to_string());
+    validate_serial_parameters(baud_rate, d_bits, s_bits, &par, &flow)?;
+    tokio::task::spawn_blocking(move || {
+        serial::reconfigure_serial(&session_id, baud_rate, d_bits, s_bits, &par, &flow)
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))?
+}
+
+/// 清空操作系统硬件串口 RX/TX 缓存与后端历史缓冲
+#[tauri::command]
+pub async fn serial_clear_buffers(
+    session_id: String,
+    reset_counters: Option<bool>,
+) -> Result<(), String> {
+    let reset = reset_counters.unwrap_or(false);
+    tokio::task::spawn_blocking(move || serial::clear_serial_buffers(&session_id, reset))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+/// 触发 DTR / RTS 硬件复位或 Bootloader 下载组合时序预设
+#[tauri::command]
+pub async fn serial_pulse_reset_preset(
+    session_id: String,
+    preset: String,
+) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || serial::pulse_serial_reset_preset(&session_id, &preset))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
 }
