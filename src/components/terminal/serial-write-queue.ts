@@ -5,6 +5,7 @@ export const serialTextWriteQueues = new Map<string, Promise<void>>();
 // 会话关闭/断线后标记取消：in-flight 的逐字节延迟发送循环据此提前退出，
 // 避免一次挂起/长队列阻塞该串口后续所有输入
 const serialWriteCancelFlags = new Set<string>();
+const serialActiveDelayedWrites = new Map<string, number>();
 
 function withTimeout<T>(p: Promise<T>, ms: number, msg: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -24,6 +25,8 @@ export async function writeSerialTextWithDelaysNow(
   charDelayMs: number,
 ): Promise<void> {
   serialWriteCancelFlags.delete(sessionId);
+  serialActiveDelayedWrites.set(sessionId, (serialActiveDelayedWrites.get(sessionId) ?? 0) + 1);
+  try {
   const segments = text.match(/[^\r\n]*(?:\r\n|\r|\n|$)/g)?.filter(Boolean) || [text];
   for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex += 1) {
     if (serialWriteCancelFlags.has(sessionId)) return;
@@ -52,6 +55,15 @@ export async function writeSerialTextWithDelaysNow(
     }
     if (lineDelayMs > 0 && segmentIndex < segments.length - 1) {
       await new Promise((resolve) => setTimeout(resolve, lineDelayMs));
+    }
+  }
+  } finally {
+    const remaining = (serialActiveDelayedWrites.get(sessionId) ?? 1) - 1;
+    if (remaining <= 0) {
+      serialActiveDelayedWrites.delete(sessionId);
+      serialWriteCancelFlags.delete(sessionId);
+    } else {
+      serialActiveDelayedWrites.set(sessionId, remaining);
     }
   }
 }
@@ -92,6 +104,10 @@ export function writeSerialTextWithDelays(
  * 防止某次 writeSerialRaw 挂起导致该会话后续输入被永久阻塞。
  */
 export function clearSerialWriteQueue(sessionId: string): void {
-  serialWriteCancelFlags.add(sessionId);
+  if ((serialActiveDelayedWrites.get(sessionId) ?? 0) > 0) {
+    serialWriteCancelFlags.add(sessionId);
+  } else {
+    serialWriteCancelFlags.delete(sessionId);
+  }
   serialTextWriteQueues.delete(sessionId);
 }

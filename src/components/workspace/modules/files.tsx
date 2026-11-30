@@ -381,6 +381,7 @@ export function FilesModule({
   //   直达需等 init 完成后再导航，否则会被 init 的 setCurrentPath(home) 覆盖
   const lastRawTerminalCwdRef = useRef<string | null>(null)
   const lastAppliedTerminalDirRef = useRef<string | null>(null)
+  const wasActiveForCwdSyncRef = useRef<boolean>(false)
   const [filesInitDone, setFilesInitDone] = useState(false)
   // 同步 currentPath 最新值，供异步直达逻辑读取，避免闭包过期
   const currentPathRef = useRef(currentPath)
@@ -837,27 +838,33 @@ export function FilesModule({
   //    - 快速通道只在原始 cwd 变化时才发起 statInfo 校验，避免每轮空转打后端；
   // 4. 重连时 init 重置两个标记，允许重新直达。
   useEffect(() => {
-    if (!isActive || !isConnected || isTelnet || isNetwork) return
+    if (!isActive || !isConnected || isTelnet || isNetwork) {
+      if (!isActive) {
+        wasActiveForCwdSyncRef.current = false
+      }
+      return
+    }
     if (!filesInitDone) return
     let disposed = false
     let inFlight = false
+    const enteringFiles = !wasActiveForCwdSyncRef.current
+    wasActiveForCwdSyncRef.current = true
 
-    const followTerminalDir = async () => {
+    const followTerminalDir = async (forceSyncOnEntry = false) => {
       if (disposed || inFlight) return
       inFlight = true
       try {
-        // 快速通道：先看原始 cwd 是否变化，未变化则不做任何校验/导航
+        // 快速通道：仅在后台轮询期间跳过未变化的 cwd，以免干扰用户在文件面板内的手动浏览；
+        // 但每次用户从终端切入/展开「文件」面板时，强制与终端当前工作目录对齐
         const candidate = await getTerminalCwdCandidate()
         if (disposed || !candidate) return
-        if (candidate === lastRawTerminalCwdRef.current) return
+        if (!forceSyncOnEntry && candidate === lastRawTerminalCwdRef.current) return
         lastRawTerminalCwdRef.current = candidate
 
         const dir = await resolveTerminalDir()
         if (disposed || !dir) return
-        // 终端目录未变化：保留用户在文件模块内的手动导航，不重复直达
-        if (dir === lastAppliedTerminalDirRef.current) return
+        if (!forceSyncOnEntry && dir === lastAppliedTerminalDirRef.current) return
         lastAppliedTerminalDirRef.current = dir
-        // 校验失败（null）时保持 init 设置的 home，属于预期的静默回退
         if (dir !== currentPathRef.current) {
           navigateTo(dir)
         }
@@ -868,13 +875,15 @@ export function FilesModule({
       }
     }
 
-    void followTerminalDir() // 打开时立即直达一次
+    void followTerminalDir(enteringFiles) // 进入文件面板时强制同步到当前终端所在目录
     // 主通道：订阅终端 cwd 变化推送，即时跟随
     const unsubscribe = subscribeTerminalCwdRef.current?.(() => {
-      void followTerminalDir()
+      void followTerminalDir(false)
     })
     // 兜底：800ms 轮询（覆盖推送漏报的 shell）
-    const interval = window.setInterval(followTerminalDir, 800)
+    const interval = window.setInterval(() => {
+      void followTerminalDir(false)
+    }, 800)
     return () => {
       disposed = true
       unsubscribe?.()

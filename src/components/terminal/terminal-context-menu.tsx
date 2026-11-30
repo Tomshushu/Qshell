@@ -50,6 +50,7 @@ export interface TerminalContextMenuProps {
   onLockSession?: () => void;
   /** 传输与文件能力开关及回调（SSH 会话展示，串口/Local 自动隐藏） */
   canTransferFiles?: boolean;
+  canTransferZmodem?: boolean;
   onUploadFiles?: () => void;
   onUploadFolder?: () => void;
   onOpenSftp?: () => void;
@@ -175,6 +176,7 @@ export const TerminalContextMenu = memo(function TerminalContextMenu({
   onLockTerminal,
   onLockSession,
   canTransferFiles = false,
+  canTransferZmodem,
   onUploadFiles,
   onUploadFolder,
   onOpenSftp,
@@ -205,9 +207,9 @@ export const TerminalContextMenu = memo(function TerminalContextMenu({
 
   if (!ctxMenu) return null;
 
-  const hasTransferGroup =
-    canTransferFiles &&
-    Boolean(onUploadFiles || onUploadFolder || onOpenSftp || onOpenSftpTab || onSendZmodem || onReceiveZmodem);
+  const hasSftpGroup = canTransferFiles && Boolean(onUploadFiles || onUploadFolder || onOpenSftp || onOpenSftpTab);
+  const hasZmodemGroup = (canTransferZmodem ?? canTransferFiles) && Boolean(onSendZmodem || onReceiveZmodem);
+  const hasTransferGroup = hasSftpGroup || hasZmodemGroup;
   const topItemCount =
     8 + // 复制/全部复制/粘贴/粘贴选中/搜索/清屏/会话控制/日志
     (onFormatJson ? 1 : 0) +
@@ -423,7 +425,7 @@ export const TerminalContextMenu = memo(function TerminalContextMenu({
               </button>
             }
           >
-              {onUploadFiles && (
+              {canTransferFiles && onUploadFiles && (
                 <button
                   type="button"
                   className={cn(
@@ -440,7 +442,7 @@ export const TerminalContextMenu = memo(function TerminalContextMenu({
                   </span>
                 </button>
               )}
-              {onUploadFolder && (
+              {canTransferFiles && onUploadFolder && (
                 <button
                   type="button"
                   className={cn(
@@ -457,7 +459,7 @@ export const TerminalContextMenu = memo(function TerminalContextMenu({
                   </span>
                 </button>
               )}
-              {onOpenSftp && (
+              {canTransferFiles && onOpenSftp && (
                 <button
                   type="button"
                   className={cn(
@@ -474,7 +476,7 @@ export const TerminalContextMenu = memo(function TerminalContextMenu({
                   </span>
                 </button>
               )}
-              {onOpenSftpTab && (
+              {canTransferFiles && onOpenSftpTab && (
                 <button
                   type="button"
                   data-testid="terminal-menu-open-sftp-tab"
@@ -492,10 +494,10 @@ export const TerminalContextMenu = memo(function TerminalContextMenu({
                   </span>
                 </button>
               )}
-              {(onSendZmodem || onReceiveZmodem) && (
+              {hasSftpGroup && hasZmodemGroup && (
                 <div className={cn("h-px my-1 mx-2", isLightTerminal ? "bg-slate-200/80" : "bg-white/10")} />
               )}
-              {onSendZmodem && (
+              {hasZmodemGroup && onSendZmodem && (
                 <button
                   type="button"
                   className={cn(
@@ -512,7 +514,7 @@ export const TerminalContextMenu = memo(function TerminalContextMenu({
                   </span>
                 </button>
               )}
-              {onReceiveZmodem && (
+              {hasZmodemGroup && onReceiveZmodem && (
                 <button
                   type="button"
                   className={cn(

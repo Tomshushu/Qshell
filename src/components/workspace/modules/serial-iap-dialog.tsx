@@ -93,6 +93,7 @@ export function SerialIapDialog({
   })
   const logContainerRef = useRef<HTMLDivElement>(null)
   const startInFlightRef = useRef(false)
+  const activeRunSessionRef = useRef<string | null>(null)
   const runMetaRef = useRef<{ fileName: string; sha256: string; protocol: string; startedAt: number } | null>(null)
 
   // 自动滚动日志
@@ -145,11 +146,12 @@ export function SerialIapDialog({
     }
   }
 
-  // 监听 IAP 遥测进度事件
+  // 监听 IAP 遥测进度事件（使用 activeRunSessionRef 避免串口中途掉线 sessionId 变空时卸载监听造成永久锁死）
   useEffect(() => {
     if (!open) return
     const unlisten = sshService.onSerialIapProgress((data) => {
-      if (data.sessionId !== sessionId) return
+      const targetSid = activeRunSessionRef.current || sessionId
+      if (!targetSid || data.sessionId !== targetSid) return
       setProgress(data)
 
       if (data.log) {
@@ -163,14 +165,17 @@ export function SerialIapDialog({
       }
 
       if (data.phase === 'completed' || data.phase === 'verified') {
+        activeRunSessionRef.current = null
         setIsRunning(false)
         startInFlightRef.current = false
         toast.success(data.phase === 'verified' ? tr('固件传输完成，设备响应验证成功', 'Firmware transferred and device response verified') : tr('协议传输已完成，请确认设备已正常烧写并启动', 'Protocol transfer completed; confirm that the device was flashed and restarted'))
       } else if (data.phase === 'error') {
+        activeRunSessionRef.current = null
         setIsRunning(false)
         startInFlightRef.current = false
         toast.error(`${tr('升级失败', 'Upgrade failed')}: ${data.error || data.message}`)
       } else if (data.phase === 'cancelled') {
+        activeRunSessionRef.current = null
         setIsRunning(false)
         startInFlightRef.current = false
         toast.info(tr('固件升级已中止', 'Firmware upgrade aborted'))
@@ -193,7 +198,11 @@ export function SerialIapDialog({
           localStorage.setItem('serial-iap-history', JSON.stringify(next))
           setIapHistory(next)
         } catch {
-          localStorage.setItem('serial-iap-history', JSON.stringify([entry]))
+          try {
+            localStorage.setItem('serial-iap-history', JSON.stringify([entry]))
+          } catch {
+            // 隐私模式或配额溢出时忽略持久化异常
+          }
           setIapHistory([entry])
         }
         runMetaRef.current = null
@@ -203,8 +212,23 @@ export function SerialIapDialog({
     return () => {
       unlisten()
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, sessionId, appendLog, tr])
+
+  // 若升级途中串口意外关闭且未收到结束事件，安全解锁弹窗关闭按钮
+  useEffect(() => {
+    if (isRunning && !sessionId && activeRunSessionRef.current) {
+      const timer = setTimeout(() => {
+        if (activeRunSessionRef.current && !sessionId) {
+          activeRunSessionRef.current = null
+          startInFlightRef.current = false
+          setIsRunning(false)
+          appendLog('[ERROR] 串口连接已断开，升级被迫终止', 'error')
+          toast.error(tr('串口连接已断开，固件升级终止', 'Serial disconnected, firmware upgrade aborted'))
+        }
+      }, 600)
+      return () => clearTimeout(timer)
+    }
+  }, [isRunning, sessionId, appendLog, tr])
 
   // 开始升级
   const handleStartIap = async () => {
@@ -238,7 +262,7 @@ export function SerialIapDialog({
       packetSize: protocol.endsWith('-1k') ? 1024 : protocol === 'raw' ? rawSize : 128,
       timeoutSecs: timeout,
       maxRetries: retries,
-      preCommand: preCommand.trim() ? preCommand : undefined,
+      preCommand: preCommand ? preCommand : undefined,
       preBreakDurationMs: parseInt(preBreakDuration) > 0 ? parseInt(preBreakDuration) : undefined,
       preDelayMs: preDelay,
       rawChunkDelayMs: rawDelay,
@@ -256,6 +280,7 @@ export function SerialIapDialog({
     if (!config || !firmwareInfo || startInFlightRef.current || isRunning) return
     setPendingConfig(null)
     startInFlightRef.current = true
+    activeRunSessionRef.current = config.sessionId
     setIsRunning(true)
     setProgress(null)
     appendLog(`========================================`, 'info')
@@ -818,7 +843,7 @@ export function SerialIapDialog({
         {/* 底部操作栏 */}
         <div className="px-6 py-3.5 border-t border-border/60 bg-muted/20 flex items-center justify-between">
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-ping mr-0.5" />
+            <span className={cn("inline-block h-2 w-2 rounded-full mr-0.5", isRunning ? "bg-emerald-500 animate-ping" : "bg-muted-foreground/40")} />
             <span>{tr('升级期间串口将被独占；完成后请依据验证结果确认设备状态', 'The serial port is locked during upgrade; confirm device state from the verification result')}</span>
           </div>
 

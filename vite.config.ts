@@ -5,7 +5,7 @@ import path from 'path'
 import pkg from './package.json' with { type: 'json' }
 
 // Tauri 版本配置：
-// - dev server 端口 1420（Tauri 官方推荐标准端口，与 tauri.conf.json 中 devUrl 一致，彻底避开 517x 冲突）
+// - dev server 端口 10086（避开 Windows/Hyper-V 保留端口段，并与 tauri.conf.json 中 devUrl 一致）
 // - 通过 Tauri 的 IPC 通道与 Rust 后端通信，不再依赖 Node.js 原生模块
 export default defineConfig({
   define: {
@@ -31,7 +31,7 @@ export default defineConfig({
   // 防止 Vite 阻塞 Tauri 进程退出
   clearScreen: false,
   server: {
-    port: Number(process.env.VITE_PORT || process.env.PORT || 1420),
+    port: Number(process.env.VITE_PORT || process.env.PORT || 10086),
     strictPort: true,
     host: '127.0.0.1',
     // Tauri 通过此端口加载前端

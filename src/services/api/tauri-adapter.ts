@@ -1180,6 +1180,39 @@ export const tauriAdapter: BackendAdapter = {
         serialIapProgressCallbacks.delete(callback);
       };
     },
+    async startCapture(sessionId: string, filePath: string, mode?: 'text' | 'raw') {
+      return invokeJson<import('./types').SerialCaptureStatus>("serial_start_capture", {
+        sessionId,
+        filePath,
+        mode,
+      });
+    },
+    async stopCapture(sessionId: string) {
+      return invokeJson<import('./types').SerialCaptureStatus>("serial_stop_capture", {
+        sessionId,
+      });
+    },
+    async getCaptureStatus(sessionId: string) {
+      return invokeJson<import('./types').SerialCaptureStatus>("serial_get_capture_status", {
+        sessionId,
+      });
+    },
+    async pulseResetPreset(sessionId: string, preset: string) {
+      await safeInvoke<void>("serial_pulse_reset_preset", { sessionId, preset });
+    },
+    async reconfigure(params: {
+      sessionId: string;
+      baudRate: number;
+      dataBits?: number;
+      stopBits?: number;
+      parity?: string;
+      flowControl?: string;
+    }) {
+      await safeInvoke<void>("serial_reconfigure", params);
+    },
+    async clearBuffers(sessionId: string, resetCounters?: boolean) {
+      await safeInvoke<void>("serial_clear_buffers", { sessionId, resetCounters });
+    },
   },
 
   // ==================== SSH 密钥库（持久化 + 加密存储） ====================

@@ -144,3 +144,121 @@ export function extractPathFromShellTitle(title?: string | null, homeDir = ''): 
 
   return null
 }
+
+/**
+ * 若路径以 `~` 或 `~/` 开头，使用已知主目录展开为绝对路径
+ */
+export function expandTildePath(path?: string | null, homeDir = ''): string | null {
+  if (!path) return null
+  const trimmed = path.trim()
+  if (!trimmed) return null
+  if (trimmed === '~' || trimmed.startsWith('~/')) {
+    const cleanHome = homeDir ? homeDir.replace(/\/+$/, '') : ''
+    if (!cleanHome) return null
+    return trimmed === '~' ? cleanHome : `${cleanHome}/${trimmed.slice(2)}`
+  }
+  return trimmed
+}
+
+const PROMPT_COMMAND_MARKERS = ['$ ', '# ', '> ', '% ', '❯ ', '➜ ', '❯', '➜']
+
+/**
+ * 从终端缓冲区的当前输入行文本中剥离 Shell 提示符，提取完整命令行（支持 Tab 补全与 ↑ 历史回显）
+ */
+export function extractCommandFromPromptLine(lineText?: string | null): string {
+  if (!lineText) return ''
+  let lastIdx = -1
+  let markerLen = 0
+  for (const mk of PROMPT_COMMAND_MARKERS) {
+    const idx = lineText.lastIndexOf(mk)
+    if (idx > lastIdx) {
+      lastIdx = idx
+      markerLen = mk.length
+    }
+  }
+  if (lastIdx >= 0) {
+    return lineText.slice(lastIdx + markerLen).trim()
+  }
+  return /[$#>%❯➜]\s*$/.test(lineText) ? '' : lineText.trim()
+}
+
+/**
+ * 综合键入跟踪与终端缓冲区整行内容，得出回车时真正提交给 Shell 的命令（消除 Tab/↑ 历史回显偏差）
+ */
+export function resolveSubmittedCommand(
+  bufferLineText: string | null | undefined,
+  typedCommand: string,
+  preferBuffer: boolean,
+): string {
+  const typed = typedCommand.trim()
+  const bufferCmd = extractCommandFromPromptLine(bufferLineText)
+  if (bufferCmd && (!typed || preferBuffer || bufferCmd.startsWith(typed))) {
+    return bufferCmd
+  }
+  return typed
+}
+
+/**
+ * 从终端屏幕当前光标所在提示符行提取工作目录（兜底未开启 OSC 7 / 标题同步的 SSH 会话）
+ *
+ * 示例：
+ * - `ubuntu@server:/var/log/nginx$ ls` -> `/var/log/nginx`
+ * - `root@host:~/deploy# ` -> `${homeDir}/deploy`
+ * - `[root@prod /opt/app]#` -> `/opt/app`
+ * - `(venv) user@box:/srv/api$` -> `/srv/api`
+ * - `PS C:\Users\dev\repo>` -> `C:\Users\dev\repo`
+ */
+export function extractPathFromPromptLine(lineText?: string | null, homeDir = ''): string | null {
+  if (!lineText) return null
+  const trimmed = lineText.trimEnd()
+  if (!trimmed) return null
+
+  const cleanHome = homeDir ? homeDir.replace(/\/+$/, '') : ''
+
+  // 提取到最后一个提示符边界之前的内容（去掉用户当前正在输入的命令）
+  let promptHead = ''
+  const markerMatch = trimmed.match(/^(.*?(?:[$#>%❯➜]))(?:\s.*)?$/)
+  if (markerMatch && markerMatch[1]) {
+    promptHead = markerMatch[1].trim()
+  } else {
+    return null
+  }
+
+  // 1. PowerShell / CMD prompt: `PS C:\path>` 或 `C:\path>`
+  const winMatch = promptHead.match(/(?:^|\s)(?:PS\s+)?([a-zA-Z]:\\[^>\r\n]*|\/[a-zA-Z]:\/[^>\r\n]*)\s*>$/)
+  if (winMatch && winMatch[1]) {
+    return winMatch[1].trim()
+  }
+
+  // 2. 中括号形式: `[user@host /abs/path]#` 或 `[user@host ~/sub]$`
+  const bracketPrompt = promptHead.match(/\[[^\]]*?[:\s]+((?:~|\/)[^\]$#>%]*)\]\s*[$#>%❯➜]$/)
+  if (bracketPrompt && bracketPrompt[1]) {
+    const raw = cleanPathTrailingPunctuation(bracketPrompt[1])
+    if (raw === '~' || raw.startsWith('~/')) {
+      return cleanHome ? expandTildePath(raw, cleanHome) : null
+    }
+    if (isAbsolutePath(raw)) return raw
+  }
+
+  // 3. 标准 `user@host:/path$` 或 `host:~/path#`
+  const colonPrompt = promptHead.match(/(?:^|[\s(])(?:[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+|[a-zA-Z0-9_.-]+)\s*:\s*((?:~|\/)[^$#>%\]\s]*)\s*[$#>%❯➜]$/)
+  if (colonPrompt && colonPrompt[1]) {
+    const raw = cleanPathTrailingPunctuation(colonPrompt[1])
+    if (raw === '~' || raw.startsWith('~/')) {
+      return cleanHome ? expandTildePath(raw, cleanHome) : null
+    }
+    if (isAbsolutePath(raw)) return raw
+  }
+
+  // 4. 纯路径提示符，如 `/var/log/nginx >` 或 `~/projects ❯`
+  const barePrompt = promptHead.match(/^((?:~|\/)[^\s$#>%❯➜]*)\s*[$#>%❯➜]$/)
+  if (barePrompt && barePrompt[1]) {
+    const raw = cleanPathTrailingPunctuation(barePrompt[1])
+    if (raw === '~' || raw.startsWith('~/')) {
+      return cleanHome ? expandTildePath(raw, cleanHome) : null
+    }
+    if (isAbsolutePath(raw)) return raw
+  }
+
+  return null
+}

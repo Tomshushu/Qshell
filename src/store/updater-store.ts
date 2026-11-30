@@ -30,11 +30,13 @@ interface RawUpdateMetadata {
   date?: string
   body?: string
   rawJson: Record<string, unknown>
+  downloadUrl?: string
 }
 
 interface CheckUpdateWithMirrorResponse {
   update: RawUpdateMetadata | null
   report: UpdaterMirrorsReport
+  activeChannel?: 'gitee' | 'github'
 }
 
 export function isVersionNewer(newVer: string, baseVer: string): boolean {
@@ -56,6 +58,7 @@ export interface UpdateInfo {
   currentVersion: string
   date?: string
   body?: string
+  downloadUrl?: string
 }
 
 export interface UpdaterState {
@@ -76,6 +79,7 @@ export interface UpdaterState {
   lastCheckedTime: number | null
   preferredMirror: PreferredMirror
   mirrorReport: UpdaterMirrorsReport | null
+  activeChannel: 'gitee' | 'github' | null
   isProbing: boolean
 
   // 方法
@@ -130,6 +134,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => {
     lastCheckedTime: null,
     preferredMirror: initialPreferredMirror,
     mirrorReport: null,
+    activeChannel: null,
     isProbing: false,
 
     openDialog: () => set({ isDialogOpen: true }),
@@ -203,6 +208,8 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => {
       try {
         let update: Update | null = null
         let report: UpdaterMirrorsReport | null = null
+        let activeChannel: 'gitee' | 'github' | null = null
+        let downloadUrl: string | undefined
 
         // 1. 优先调用后端智能测速探测与端点重排命令 check_update_with_mirror
         try {
@@ -212,17 +219,26 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => {
             preferredChannel: get().preferredMirror,
           })
           report = res.report
+          activeChannel = res.activeChannel ?? res.report.preferred
           if (res.update) {
+            downloadUrl = res.update.downloadUrl
             update = new TauriUpdate(res.update)
           }
         } catch (mirrorErr) {
+          // 即使更新清单拉取失败，也先刷新一次双源延迟探测，方便用户在弹窗中看到 GitHub/Gitee 延迟并手动切换
+          await get().probeMirrors()
+          if (get().preferredMirror !== 'auto') {
+            throw mirrorErr
+          }
           console.warn('[Updater] check_update_with_mirror failed, fallback to standard check:', mirrorErr)
           const { check } = await import('@tauri-apps/plugin-updater')
           update = await check({ timeout: 8000 })
         }
 
         if (report) {
-          set({ mirrorReport: report })
+          set({ mirrorReport: report, activeChannel })
+        } else if (activeChannel) {
+          set({ activeChannel })
         }
 
         if (update) {
@@ -246,6 +262,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => {
               currentVersion: update.currentVersion,
               date: update.date,
               body: update.body,
+              downloadUrl,
             },
             isDialogOpen: shouldOpen,
             lastCheckedTime: Date.now(),

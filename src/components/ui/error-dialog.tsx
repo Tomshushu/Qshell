@@ -3,6 +3,8 @@ import { XCircle } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from './dialog'
@@ -33,32 +35,32 @@ export function ErrorDialog({
   }, [open])
   return (
     <Dialog open={open} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="sm:max-w-[420px] gap-0 p-0 overflow-hidden">
-        {/* 顶部红色装饰条（保留红色语义标识） */}
-        <div className="h-1 bg-red-500" />
-
-        <div className="p-6 pt-5">
-          <DialogHeader className="text-center sm:text-center mb-2">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
-              <XCircle className="h-6 w-6 text-red-500" />
-            </div>
-            <DialogTitle className="text-base">{title ?? t('ed_default_title')}</DialogTitle>
-          </DialogHeader>
-
-          {/* 错误详情：中性色调，等宽字体（错误信息多为技术文本） */}
-          <div className="mt-2 rounded-md bg-muted border border-border px-3 py-2.5 max-h-[280px] overflow-y-auto">
-            <p className="text-xs text-foreground/80 font-mono leading-relaxed break-all whitespace-pre-wrap">
-              {friendlyMessage}
-            </p>
+      <DialogContent className="max-w-[420px] gap-4 overflow-hidden">
+        <div className="flex items-start gap-3.5 pr-4">
+          <div className="shrink-0 flex items-center justify-center h-10 w-10 rounded-xl border border-destructive/20 bg-destructive/10 text-destructive">
+            <XCircle className="h-5 w-5" />
           </div>
-
-          {/* 操作按钮 */}
-          <div className="mt-5 flex justify-center">
-            <Button onClick={onClose} variant="outline" size="sm" className="min-w-[120px]">
-              {t('ed_ok')}
-            </Button>
+          <div className="flex-1 min-w-0 pt-0.5">
+            <DialogHeader className="p-0 text-left sm:text-left space-y-1">
+              <DialogTitle className="text-base font-semibold text-foreground tracking-tight">
+                {title ?? t('ed_default_title')}
+              </DialogTitle>
+            </DialogHeader>
+            <DialogDescription className="mt-2 max-h-[40vh] overflow-y-auto rounded-lg border border-destructive/15 bg-destructive/5 px-3 py-2.5 text-xs leading-relaxed text-foreground/80 break-words whitespace-pre-wrap">
+              {friendlyMessage}
+            </DialogDescription>
           </div>
         </div>
+
+        <DialogFooter className="flex justify-end pt-2 sm:justify-end">
+          <Button
+            onClick={onClose}
+            size="sm"
+            className="h-8 px-4 rounded-lg text-xs font-medium shadow-xs"
+          >
+            {t('ed_ok')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

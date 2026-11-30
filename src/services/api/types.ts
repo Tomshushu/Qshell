@@ -603,6 +603,13 @@ export interface LocalUploadStats {
 }
 
 /** Shell 输出数据 */
+export interface SerialCaptureStatus {
+  active: boolean;
+  filePath?: string | null;
+  mode: string;
+  bytesWritten: number;
+}
+
 export interface ShellOutputData {
   sessionId: string;
   data: string;
@@ -610,6 +617,8 @@ export interface ShellOutputData {
   sequence?: number;
   /** 串口会话的原始字节（Base64）；文本终端忽略该字段。 */
   rawData?: string;
+  /** 串口帧间隔毫秒数（Rust 读线程测得，用于按空闲超时断帧）。 */
+  gapMs?: number;
 }
 
 /** Shell 关闭数据 */
@@ -2109,6 +2118,25 @@ export interface BackendAdapter {
     cancelIap: (sessionId: string) => Promise<OperationResult>;
     /** 监听串口 IAP 固件升级实时进度事件 */
     onIapProgress: (callback: (data: SerialIapProgress) => void) => () => void;
+    /** 开启串口实时流式落盘 */
+    startCapture: (sessionId: string, filePath: string, mode?: 'text' | 'raw') => Promise<SerialCaptureStatus>;
+    /** 停止串口实时流式落盘 */
+    stopCapture: (sessionId: string) => Promise<SerialCaptureStatus>;
+    /** 查询串口实时流式落盘状态 */
+    getCaptureStatus: (sessionId: string) => Promise<SerialCaptureStatus>;
+    /** 一键执行 DTR / RTS 硬件复位或 Bootloader 下载组合时序预设 */
+    pulseResetPreset: (sessionId: string, preset: string) => Promise<void>;
+    /** 运行时热修改已打开串口的参数 */
+    reconfigure: (params: {
+      sessionId: string;
+      baudRate: number;
+      dataBits?: number;
+      stopBits?: number;
+      parity?: string;
+      flowControl?: string;
+    }) => Promise<void>;
+    /** 清空操作系统硬件串口 RX/TX 缓存与后端历史缓冲 */
+    clearBuffers: (sessionId: string, resetCounters?: boolean) => Promise<void>;
   };
   // ==================== 外部 MCP 插件中心（智能运维中枢） ====================
   mcpClient: {
