@@ -101,6 +101,7 @@ import { FileContextMenu } from './files/file-context-menu'
 import { FileDirectoryTree } from './files/file-directory-tree'
 import { FileToolbar } from './files/file-toolbar'
 import { InlineRenameInput } from '@/components/sftp/inline-rename-input'
+import { SftpOverwriteDialog } from '@/components/sftp/sftp-overwrite-dialog'
 import { validateFileName, getIconSizeClass } from '@/components/sftp/sftp-utils'
 
 function findTreeNode(root: TreeNode, path: string): TreeNode | null {
@@ -288,6 +289,8 @@ export function FilesModule({
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 删除失败独立存储：目录刷新会清空通用 error，不能让它吞掉删除结果
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [editContent, setEditContent] = useState('')
   const [editLoading, setEditLoading] = useState(false)
   // 预览对话框的查看模式：编辑在预览弹框内进行（与 SFTP 面板一致），不再有独立编辑器视图
@@ -360,6 +363,41 @@ export function FilesModule({
   const [renamingFile, setRenamingFile] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [permissionsFile, setPermissionsFile] = useState<FileEntry | null>(null)
+
+  // 单次覆盖确认：与 SFTP 面板共用 SftpOverwriteDialog，避免新建文件/重命名静默清空目标
+  type PendingOverwrite = {
+    title: string
+    description: string
+    resolve: (confirmed: boolean) => void
+  }
+  const [pendingOverwrite, setPendingOverwrite] = useState<PendingOverwrite | null>(null)
+  const pendingOverwriteRef = useRef<PendingOverwrite | null>(null)
+  pendingOverwriteRef.current = pendingOverwrite
+
+  const askOverwrite = useCallback((title: string, description: string): Promise<boolean> => {
+    return new Promise<boolean>((resolve) => {
+      const item: PendingOverwrite = { title, description, resolve }
+      pendingOverwriteRef.current = item
+      setPendingOverwrite(item)
+    })
+  }, [])
+
+  const handleOverwriteConfirm = useCallback(() => {
+    const cur = pendingOverwriteRef.current
+    if (!cur) return
+    pendingOverwriteRef.current = null
+    setPendingOverwrite(null)
+    cur.resolve(true)
+  }, [])
+
+  const handleOverwriteCancel = useCallback(() => {
+    const cur = pendingOverwriteRef.current
+    if (!cur) return
+    pendingOverwriteRef.current = null
+    setPendingOverwrite(null)
+    cur.resolve(false)
+  }, [])
+
   const treeLoadingRef = useRef(new Set<string>())
   // 目录树节点请求序号：force 重载会绕过 loading 去重，与进行中的同路径请求并发时，
   // 只允许最后一次请求写入，避免旧响应覆盖新树
@@ -998,9 +1036,10 @@ export function FilesModule({
       if (!isActiveRef.current || data.serverId !== serverId) return
       if (!data.failures || data.failures.length === 0) return
       const first = data.failures[0]
-      toastRef.current.warning(
-        `部分完成：成功 ${data.succeeded}，失败 ${data.failures.length}${first ? `（${first.path}: ${first.error}）` : ''}`,
-        5000,
+      const detail = first ? `（${first.path}: ${friendlyError(first.error).message}）` : ''
+      toastRef.current.error(
+        `部分完成：成功 ${data.succeeded}，失败 ${data.failures.length}${detail}`,
+        6000,
       )
     })
     return () => {
@@ -1864,6 +1903,16 @@ export function FilesModule({
           return
         }
       } else {
+        // 与 SFTP 面板一致：writeFile 会清空已存在文件，必须先确认覆盖
+        if (files.some(f => f.name === newItemName)) {
+          const ok = await askOverwrite(
+            t('sftp_create_file_overwrite_title'),
+            t('sftp_create_file_overwrite_desc')
+              .replace('{location}', currentPath)
+              .replace('{name}', newItemName),
+          )
+          if (!ok) return
+        }
         const result = await sshService.writeFile(serverId, fullPath, '')
         if (result.exitCode !== 0) {
           // B2: 新建文件分支应使用保存失败的错误码,而非 mkdir
@@ -1914,10 +1963,17 @@ export function FilesModule({
     // 冲突检查：目标文件名已存在
     const conflict = files.some(f => f.name === trimmed && f.path !== oldPath)
     if (conflict) {
-      toastRef.current.warning(t('sftp_create_folder_exists').replace('{name}', trimmed))
-      setRenamingFile(null)
-      setRenameValue('')
-      return
+      const ok = await askOverwrite(
+        t('sftp_rename_overwrite_title'),
+        t('sftp_rename_overwrite_desc')
+          .replace('{location}', parentPath)
+          .replace('{name}', trimmed),
+      )
+      if (!ok) {
+        setRenamingFile(null)
+        setRenameValue('')
+        return
+      }
     }
 
     const newPath = parentPath === '/' ? `/${trimmed}` : `${parentPath}/${trimmed}`
@@ -1926,7 +1982,6 @@ export function FilesModule({
       if (result.exitCode !== 0) {
         const errMsg = result.stderr || t('common_unknown_error')
         setError(`${t('fs_err_rename')}: ${errMsg}`)
-        toastRef.current.error(`${t('fs_err_rename')}: ${errMsg}`)
       } else {
         await fetchFiles(currentPath, { isRefresh: true })
         if (expandedPaths.has(parentPath)) {
@@ -1937,7 +1992,6 @@ export function FilesModule({
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('fs_err_rename')
       setError(msg)
-      toastRef.current.error(msg)
     } finally {
       setRenamingFile(null)
       setRenameValue('')
@@ -1957,6 +2011,8 @@ export function FilesModule({
     const present = new Set(files.map(f => f.path))
     const valid = paths.filter(p => present.has(p))
     if (valid.length === 0) return
+    // 新一轮删除开始时清掉上一次的删除错误
+    setDeleteError(null)
     // B4: 客户端预检危险根路径,弹 toast.warning 提示用户
     const hasDangerous = valid.some(p => isDangerousPath(p))
     if (hasDangerous) {
@@ -2023,7 +2079,7 @@ export function FilesModule({
 
     if (errors.length > 0) {
       console.warn('[ConfirmDelete] Deletion encountered errors:', errors)
-      setError(`${t('fs_err_delete')}\n${errors.join('\n')}`)
+      setDeleteError(`${t('fs_err_delete')}\n${errors.join('\n')}`)
     }
 
     // 计算下一个需要跳转的路径（如果是当前目录被删，回退到其父级目录）
@@ -2352,8 +2408,9 @@ export function FilesModule({
 
   // 格式化错误信息为友好的中文弹框内容（过滤网络连接/超时类错误，此类状态由工作区状态机/重连条承载，避免弹出侵入式全屏模态框）
   // 非激活状态（例如在终端敲命令、文件面板收起在后台时）静默记录错误，绝不弹出侵入式全屏模态框打断用户
-  const shouldShowDialog = Boolean(error && isActive && !isSftpConnectionError(error))
-  const formattedError = shouldShowDialog && error ? formatSftpError(error) : null
+  const effectiveError = deleteError ?? error
+  const shouldShowDialog = Boolean(effectiveError && isActive && !isSftpConnectionError(effectiveError))
+  const formattedError = shouldShowDialog && effectiveError ? formatSftpError(effectiveError) : null
 
   if (isTelnet || isNetwork) {
     return (
@@ -2438,7 +2495,18 @@ export function FilesModule({
           open={!!formattedError}
           title={formattedError?.title}
           message={formattedError?.message ?? ''}
-          onClose={() => setError(null)}
+          preformatted
+          onClose={() => {
+            setError(null)
+            setDeleteError(null)
+          }}
+        />
+
+        <SftpOverwriteDialog
+          pendingOverwrite={pendingOverwrite}
+          onConfirm={handleOverwriteConfirm}
+          onCancel={handleOverwriteCancel}
+          t={t}
         />
 
         {/* 文件表格 */}

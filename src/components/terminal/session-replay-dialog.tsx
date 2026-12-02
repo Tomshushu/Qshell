@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog'
-import { readFile, readTextFile } from '@tauri-apps/plugin-fs'
 import { dirname, join } from '@tauri-apps/api/path'
 import { Film, FolderOpen, Pause, Play, RotateCcw } from 'lucide-react'
 import {
@@ -24,7 +23,11 @@ import {
   type ParsedSessionReplay,
 } from '@/lib/session-replay'
 import { isTauri } from '@/services/api'
-import { resolveRecordingDirectory } from '@/lib/app-paths'
+import {
+  readAppBinaryFile,
+  readAppTextFile,
+  resolveRecordingDirectory,
+} from '@/lib/app-paths'
 
 const SPEEDS = [0.5, 1, 2, 4, 8] as const
 
@@ -82,7 +85,7 @@ export function SessionReplayDialog() {
   const loadFromPath = useCallback(
     async (filePath: string) => {
       try {
-        const text = await readTextFile(filePath)
+        const text = await readAppTextFile(filePath)
         const base = filePath.split(/[\\/]/).pop() || filePath
         let loadedParts: Record<number, Uint8Array> | undefined
         if (filePath.toLowerCase().endsWith('.jsonl')) {
@@ -94,7 +97,7 @@ export function SessionReplayDialog() {
               Array.from(partMap.entries()).map(async ([partNum, partFile]) => {
                 try {
                   const fullPartPath = await join(dir, partFile)
-                  resolved[partNum] = await readFile(fullPartPath)
+                  resolved[partNum] = await readAppBinaryFile(fullPartPath)
                 } catch {
                   // 分卷文件缺失时忽略，允许回放已有部分
                 }

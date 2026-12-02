@@ -1423,11 +1423,20 @@ impl SshManager {
             return Vec::new();
         }
 
-        let mut dead_servers = Vec::new();
+        const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
+        let mut set = tokio::task::JoinSet::new();
         for (server_id, conn, generation) in targets {
-            if !conn.is_connected() {
-                eprintln!("[SSH Probe] Detected dead connection for {} upon probe: connection handle closed", server_id);
-                Self::on_heartbeat_failure(&server_id, "connection handle closed", generation).await;
+            set.spawn(async move {
+                let alive = conn.probe_alive(PROBE_TIMEOUT).await;
+                (server_id, generation, alive)
+            });
+        }
+
+        let mut dead_servers = Vec::new();
+        while let Some(res) = set.join_next().await {
+            if let Ok((server_id, generation, false)) = res {
+                eprintln!("[SSH Probe] Detected dead connection for {} upon probe", server_id);
+                Self::on_heartbeat_failure(&server_id, "connection probe failed", generation).await;
                 dead_servers.push(server_id);
             }
         }

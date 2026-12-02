@@ -46,6 +46,14 @@ import type {
 export type { FileEntry, ServiceResourceRawMap, LogBookmark };
 export type { SshKey, SshKeyInput, SshKeyUpdate };
 
+export interface RecordingFileStatus {
+  recordingId: string;
+  part: number;
+  path: string;
+  sessionPath: string;
+  bytes: number;
+}
+
 export interface TagRow {
   id: string;
   name: string;
@@ -56,6 +64,13 @@ export interface SyncBackgroundItem {
   name: string;
   mediaType: "image" | "video";
   dataBase64: string;
+}
+
+export interface UserBackgroundItem {
+  id: string;
+  name: string;
+  path: string;
+  mediaType: "image" | "video";
 }
 import type {
   ConnectionState,
@@ -1869,8 +1884,44 @@ export interface BackendAdapter {
 
   // ==================== 终端自定义背景图片/视频 ====================
   backgrounds?: {
+    list: () => Promise<UserBackgroundItem[]>;
+    save: (kind: "image" | "video", fileName: string, bytes: Uint8Array) => Promise<string>;
+    delete: (path: string) => Promise<void>;
     listForSync: () => Promise<SyncBackgroundItem[]>;
     restore: (items: SyncBackgroundItem[]) => Promise<number>;
+  };
+
+  // ==================== 应用数据目录与本地录制/导出文件 ====================
+  appPaths?: {
+    resolveSubdir: (subdir: string, ensureExists?: boolean) => Promise<string>;
+    ensureDir: (path: string) => Promise<string>;
+    writeTextFile: (path: string, content: string, append?: boolean) => Promise<void>;
+    writeBinaryFile: (path: string, bytes: Uint8Array) => Promise<void>;
+    readTextFile: (path: string) => Promise<string>;
+    readBinaryFile: (path: string) => Promise<Uint8Array>;
+  };
+
+  // ==================== 常驻会话录制写引擎 ====================
+  recording?: {
+    open: (params: {
+      recordingId: string;
+      directory: string;
+      baseName: string;
+      maxBytes: number;
+      startedAtMs: number;
+      initialEventLine: string;
+    }) => Promise<RecordingFileStatus>;
+    append: (
+      recordingId: string,
+      bytes: Uint8Array,
+      options?: { stripAnsi?: boolean; atMs?: number },
+    ) => Promise<RecordingFileStatus>;
+    writeEvent: (recordingId: string, eventLine: string) => Promise<void>;
+    flush: (recordingId: string) => Promise<RecordingFileStatus>;
+    close: (
+      recordingId: string,
+      finalEventLine?: string,
+    ) => Promise<RecordingFileStatus | null>;
   };
 
   // ==================== 窗口管理（仅 Tauri） ====================

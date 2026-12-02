@@ -1,16 +1,20 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { toast } from '@/components/ui/toast'
 import { save as saveDialog } from '@tauri-apps/plugin-dialog'
-import { writeTextFile } from '@tauri-apps/plugin-fs'
-import { buildDefaultSavePath } from '@/lib/app-paths'
+import { buildDefaultSavePath, writeAppTextFile } from '@/lib/app-paths'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Camera, Download, Copy, X, Cpu, MemoryStick, Activity, Network, Container, AlertCircle, Server, Monitor, Clock, Terminal as TerminalIcon, Package, Wrench } from 'lucide-react'
 import { sshService } from '@/services/ssh-service'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { useModalStack } from '@/hooks/use-modal-stack'
 
 interface SnapshotRawData {
   serverId: string
@@ -74,15 +78,26 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
   const [snapshot, setSnapshot] = useState<SnapshotRawData | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const collectionSeqRef = useRef(0)
+  const collectIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  useModalStack('snapshot-modal', open, onClose)
+  const clearCollectTimer = useCallback(() => {
+    if (collectIntervalRef.current) {
+      clearInterval(collectIntervalRef.current)
+      collectIntervalRef.current = null
+    }
+  }, [])
 
   const startCollection = useCallback(async () => {
+    const seq = ++collectionSeqRef.current
+    clearCollectTimer()
+
     setStep('collecting')
     setCollectProgress(0)
     setCollectLabel(t('snap_collecting_system'))
     setSnapshot(null)
     setErrorMessage(null)
+    setCopied(false)
 
     const progressSteps = [
       { label: t('snap_collecting_system_info'), progress: 15 },
@@ -95,7 +110,8 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
 
     // Animate progress while the API call is in flight
     let currentStep = 0
-    const interval = setInterval(() => {
+    collectIntervalRef.current = setInterval(() => {
+      if (collectionSeqRef.current !== seq) return
       if (currentStep < progressSteps.length) {
         setCollectLabel(progressSteps[currentStep].label)
         setCollectProgress(progressSteps[currentStep].progress)
@@ -105,7 +121,8 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
 
     try {
       const result = await sshService.generateSnapshot(serverId)
-      clearInterval(interval)
+      if (collectionSeqRef.current !== seq) return
+      clearCollectTimer()
       setCollectProgress(100)
       setCollectLabel(t('snap_collecting_done'))
 
@@ -117,21 +134,29 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
         setStep('error')
       }
     } catch (e) {
-      clearInterval(interval)
+      if (collectionSeqRef.current !== seq) return
+      clearCollectTimer()
       setErrorMessage((e instanceof Error ? e.message : String(e)) || t('snap_err_failed'))
       setStep('error')
     }
-  }, [serverId, t])
+  }, [clearCollectTimer, serverId, t])
 
   useEffect(() => {
-    if (open) {
-      // 延后到宏任务开始采集，避免在 effect 内同步 setState 触发级联渲染
-      const timer = setTimeout(() => {
-        startCollection()
-      }, 0)
-      return () => clearTimeout(timer)
+    if (!open) {
+      collectionSeqRef.current += 1
+      clearCollectTimer()
+      return
     }
-  }, [open, startCollection])
+    // 延后到宏任务开始采集，避免在 effect 内同步 setState 触发级联渲染
+    const timer = setTimeout(() => {
+      startCollection()
+    }, 0)
+    return () => {
+      clearTimeout(timer)
+      collectionSeqRef.current += 1
+      clearCollectTimer()
+    }
+  }, [open, startCollection, clearCollectTimer])
 
   // 解析系统信息为结构化字段
   const systemInfo = useMemo(() => parseSystemInfo(snapshot?.systemInfoRaw), [snapshot?.systemInfoRaw])
@@ -181,7 +206,7 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
         ],
       })
       if (!filePath) return
-      await writeTextFile(filePath, json)
+      await writeAppTextFile(filePath, json)
       toast.success(`快照已成功保存至: ${filePath}`)
     } catch {
       // 降级回退到浏览器 Blob 下载（并延迟销毁 URL 避免提前回收）
@@ -204,11 +229,12 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
     }
   }
 
-  if (!open) return null
-
   return (
-    <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" className="bg-card border border-border/60 rounded-xl shadow-2xl w-[min(760px,calc(100vw-2rem))] h-[min(680px,calc(100vh-2rem))] flex flex-col overflow-hidden">
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose() }}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex flex-col w-[min(760px,calc(100vw-2rem))] h-[min(680px,calc(100vh-2rem))] max-w-none gap-0 overflow-hidden p-0"
+      >
         {/* 标题栏：固定不动 */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-border/60 bg-gradient-to-r from-primary/5 to-transparent flex-shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -216,8 +242,8 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
               <Camera className="h-4 w-4 text-primary" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold truncate">{t('snap_title')}</h2>
-              <p className="text-[11px] text-muted-foreground truncate">{serverName}</p>
+              <DialogTitle className="text-base font-semibold text-foreground truncate">{t('snap_title')}</DialogTitle>
+              <DialogDescription className="text-[11px] text-muted-foreground truncate">{serverName}</DialogDescription>
             </div>
           </div>
           <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={onClose}>
@@ -226,7 +252,7 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
         </div>
 
         {/* 中间内容区：可滚动，头部与底部按钮固定 */}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-5">
           {step === 'collecting' && (
             <div className="py-12">
               <div className="text-center mb-6">
@@ -244,10 +270,10 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
 
           {step === 'error' && (
             <div className="py-12 text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-500/10 mb-3">
-                <AlertCircle className="h-7 w-7 text-red-500" />
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-destructive/10 mb-3">
+                <AlertCircle className="h-7 w-7 text-destructive" />
               </div>
-              <p className="text-sm text-red-500 mb-4 max-w-md mx-auto">{errorMessage}</p>
+              <p className="text-sm text-destructive mb-4 max-w-md mx-auto">{errorMessage}</p>
               <Button variant="outline" size="sm" onClick={startCollection}>{t('snap_retry')}</Button>
             </div>
           )}
@@ -276,12 +302,12 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
                         'flex flex-col items-center gap-1 p-2 rounded-lg border text-center transition-colors',
                         item.ok
                           ? 'border-border/50 bg-muted/30'
-                          : 'border-red-200 bg-red-500/5'
+                          : 'border-destructive/20 bg-destructive/5'
                       )}
                     >
                       <div className={cn('flex-shrink-0', item.color)}>{item.icon}</div>
                       <span className="text-[10px] text-muted-foreground leading-tight line-clamp-2">{item.label}</span>
-                      <span className={cn('text-[10px] font-medium', item.ok ? 'text-emerald-600' : 'text-red-500')}>
+                      <span className={cn('text-[10px] font-medium', item.ok ? 'text-success' : 'text-destructive')}>
                         {item.ok ? '✓' : '✕'}
                       </span>
                     </div>
@@ -290,8 +316,8 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
 
                 {/* 结构化系统信息卡片：发行版/版本号/内核/架构/主机名/CPU/运行时间等 */}
                 {snapshot.systemInfoError ? (
-                  <div className="mt-3 p-3 rounded-lg border border-red-200 bg-red-500/5">
-                    <p className="text-xs text-red-500">{t('snap_system_info')}: {snapshot.systemInfoError}</p>
+                  <div className="mt-3 p-3 rounded-lg border border-destructive/20 bg-destructive/5">
+                    <p className="text-xs text-destructive">{t('snap_system_info')}: {snapshot.systemInfoError}</p>
                   </div>
                 ) : Object.keys(systemInfo).length > 0 ? (
                   <div className="mt-3 rounded-lg border border-border/50 bg-muted/20 overflow-hidden">
@@ -451,12 +477,12 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
 
                 {/* Show errors if any */}
                 {(snapshot.metricsError || snapshot.servicesError || snapshot.processesError || snapshot.portsError || snapshot.dockerError || snapshot.systemInfoError) && (
-                  <div className="mt-3 rounded-lg border border-red-200 bg-red-500/5 overflow-hidden">
-                    <div className="px-3 py-2 border-b border-red-200/50 bg-red-500/10 flex items-center gap-1.5">
-                      <AlertCircle className="h-3.5 w-3.5 text-red-500" />
-                      <span className="text-xs font-medium text-red-500">{t('snap_partial_error')}</span>
+                  <div className="mt-3 rounded-lg border border-destructive/20 bg-destructive/5 overflow-hidden">
+                    <div className="px-3 py-2 border-b border-destructive/20 bg-destructive/10 flex items-center gap-1.5">
+                      <AlertCircle className="h-3.5 w-3.5 text-destructive" />
+                      <span className="text-xs font-medium text-destructive">{t('snap_partial_error')}</span>
                     </div>
-                    <div className="p-3 space-y-1 text-xs text-red-500">
+                    <div className="p-3 space-y-1 text-xs text-destructive">
                       {snapshot.systemInfoError && <p>{t('snap_system_info')}: {snapshot.systemInfoError}</p>}
                       {snapshot.metricsError && <p>{t('snap_system_metrics')}: {snapshot.metricsError}</p>}
                       {snapshot.servicesError && <p>{t('snap_service_status')}: {snapshot.servicesError}</p>}
@@ -485,7 +511,7 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
                       </div>
                       <div className="p-3">
                         {item.error ? (
-                          <p className="text-xs text-red-500">{item.error}</p>
+                          <p className="text-xs text-destructive">{item.error}</p>
                         ) : item.raw ? (
                           <pre className="text-[11px] font-mono whitespace-pre-wrap text-muted-foreground">{item.raw}</pre>
                         ) : (
@@ -537,7 +563,7 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
             <Button size="sm" className="h-7" onClick={onClose}>{t('snap_close')}</Button>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -219,9 +219,9 @@ export function TerminalThemeDialog({ open, onOpenChange, windowMode = false, di
     }
   }
 
-  // 加载预置背景缩略图 URL（组件挂载时执行一次，结果缓存到 state）
+  // 仅在弹窗打开时按需加载预置背景缩略图 URL（结果缓存到 state，避免应用启动期无效解析）
   useEffect(() => {
-    if (PRESET_BACKGROUNDS.length === 0) return
+    if (!open || PRESET_BACKGROUNDS.length === 0 || presetBgUrls.size > 0) return
     let cancelled = false
     Promise.all(
       PRESET_BACKGROUNDS.map(async (preset) => [preset.id, await getPresetBackgroundUrl(preset)] as const),
@@ -231,7 +231,7 @@ export function TerminalThemeDialog({ open, onOpenChange, windowMode = false, di
       // 预置背景加载失败不阻塞对话框使用
     })
     return () => { cancelled = true }
-  }, [])
+  }, [open, presetBgUrls.size])
 
   // 导出全部自定义主题
   // 注意：customTerminalThemes 可能含旧版本持久化的扁平结构（无 ui/ansi 对象），
@@ -615,10 +615,11 @@ export function TerminalThemeDialog({ open, onOpenChange, windowMode = false, di
     await refreshUserBgs()
   }
 
-  // 组件挂载时加载用户图片库
+  // 仅在弹窗打开时加载用户图片库（避免应用启动阶段后台预扫触发无谓 I/O 与报错）
   useEffect(() => {
-    refreshUserBgs()
-  }, [refreshUserBgs])
+    if (!open) return
+    void refreshUserBgs()
+  }, [open, refreshUserBgs])
 
   // 更新背景配置项（type/image/videoPath/opacity/blur/size）。
   // 自定义主题：合并写入 theme.background；无任何媒体则删除 background。

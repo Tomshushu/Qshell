@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useModalStack } from "@/hooks/use-modal-stack";
 import { useModalStackStore } from "@/store/modal-stack-store";
-import { Z_LAYER } from "@/lib/z-layer";
 import {
   Plus,
   Loader2,
@@ -34,6 +33,7 @@ import {
   X,
   Filter,
   Highlighter,
+  HelpCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -107,11 +107,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { SerialPortInfo, SessionLoggingConfig } from "@/types";
 import { sshService } from "@/services/ssh-service";
-import { backend } from "@/services/api";
+import { backend, isTauri } from "@/services/api";
 import { useAppStore } from "@/store";
 import { shouldAutoRunTerminalCommand } from "@/services/ai/terminal-execution-policy";
 import { ConnectionState } from "@/services/ssh-connection-state";
-import { reconnectManager } from "@/services/reconnect-manager";
+import {
+  MAX_RECONNECT_ATTEMPTS,
+  reconnectManager,
+} from "@/services/reconnect-manager";
 import { useTranslation, translate } from "@/i18n";
 import { notifySystem } from "@/services/system-notification";
 import { QshellLoader } from "@/components/ui/qshell-loader";
@@ -154,17 +157,24 @@ import {
 import { getVideoSrc } from "@/lib/terminal-background";
 import { highlightKeywords } from "@/utils/terminal-highlighter";
 import {
+  MAX_RECORDING_BATCH_CHARS,
   redactCommandForSession,
   serializeSessionEvent,
+  takeRecordingBatch,
   type SessionEventType,
 } from "@/lib/session-recording";
-import { buildDefaultSavePath, resolveRecordingDirectory } from "@/lib/app-paths";
+import {
+  buildDefaultSavePath,
+  resolveRecordingDirectory,
+  writeAppBinaryFile,
+  writeAppTextFile,
+} from "@/lib/app-paths";
 
 import { useToast } from "@/components/ui/toast";
 import { playSound, SoundType } from "@/lib/sound";
 import { useShortcutStore } from "@/store/shortcut-store";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { writeFile } from "@tauri-apps/plugin-fs";
 import { join } from "@tauri-apps/api/path";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { readFile, stat } from "@tauri-apps/plugin-fs";
@@ -1127,16 +1137,30 @@ export function TerminalModule({
     sessionPath: string;
     startedAt: number;
     sessionId: string;
+    usingBackendEngine: boolean;
+  };
+  const closeBackendRecordingBestEffort = (
+    state: RecordingFileState | undefined,
+    reason: string,
+  ) => {
+    if (!state?.usingBackendEngine || !backend?.recording) return;
+    const endLine = serializeSessionEvent(state.startedAt, "session_end", {
+      parts: state.part,
+      bytesInLastPart: state.bytes,
+      reason,
+    });
+    void backend.recording.close(state.sessionId, endLine).catch(() => {});
   };
   const recordingFileStatesRef = useRef<Map<string, RecordingFileState>>(
     new Map(),
   );
   const recordingWriteChainsRef = useRef<Map<string, Promise<void>>>(new Map());
-  // 录制写入采用串行 Promise 链。磁盘或杀毒软件短暂变慢时，如果无限追加
-  // 闭包，日志内容会被整个保留在 JS 堆中，最终把长时间运行的工作台拖垮。
-  // 超过上限立即停止该终端录制，已排队内容仍会按原顺序尽力落盘。
+  // 录制写入采用聚合缓冲 + 串行冲刷协程：同一批 IPC 落盘期间到达的日志自动合并为一次写入，
+  // 避免高频日志流每个小包都触发 2 次独立 IPC 导致积压触发停录；同时保留 32 MiB 背压上限护栏。
+  const recordingFlushBuffersRef = useRef<Map<string, string[]>>(new Map());
+  const recordingFlushScheduledRef = useRef<Set<string>>(new Set());
   const recordingPendingCharsRef = useRef<Map<string, number>>(new Map());
-  const MAX_RECORDING_PENDING_CHARS = 8 * 1024 * 1024;
+  const MAX_RECORDING_PENDING_CHARS = 32 * 1024 * 1024;
   const recordingWriteErrorNotifiedRef = useRef<Set<string>>(new Set());
   const recordingPausedRef = useRef<Set<string>>(new Set());
   // 停止录制后仍保留最近一次日志路径，便于"打开日志文件"在停止后可用
@@ -1331,6 +1355,7 @@ export function TerminalModule({
   const terminalsRef = useRef<Map<string, TerminalInstance>>(new Map());
   const blockedNoticeRef = useRef<Map<string, string>>(new Map());
   const reconnectingRef = useRef<Set<string>>(new Set()); // 防止重连竞态
+  const autoShellRetryRef = useRef<Map<string, number>>(new Map());
   const isUnmountedRef = useRef(false);
   // H2 修复：rebuildInputFromBuffer 的 pending 标记。
   // 调历史/删词后设置此 flag，下一次用户实际输入字符时若 flag 仍为 true，
@@ -3701,11 +3726,12 @@ export function TerminalModule({
     ) => {
       const state = recordingFileStatesRef.current.get(termId);
       if (!state) return;
-      await writeTextFile(
-        state.sessionPath,
-        serializeSessionEvent(state.startedAt, type, payload),
-        { append: true },
-      );
+      const line = serializeSessionEvent(state.startedAt, type, payload);
+      if (state.usingBackendEngine && backend?.recording) {
+        await backend.recording.writeEvent(state.sessionId, line);
+      } else {
+        await writeAppTextFile(state.sessionPath, line, { append: true });
+      }
     },
     [],
   );
@@ -3818,7 +3844,7 @@ export function TerminalModule({
             state.directory,
             `${state.baseName}-part-${String(state.part).padStart(3, "0")}.log.txt`,
           );
-          await writeTextFile(state.path, "", { create: true });
+          await writeAppTextFile(state.path, "");
           recordingFilePathsRef.current.set(termId, state.path);
           await appendSessionEvent(termId, "part", {
             part: state.part,
@@ -3830,7 +3856,7 @@ export function TerminalModule({
         const fullBytes = encoder.encode(remaining).byteLength;
         if (fullBytes <= remainingBytes) {
           const offset = state.bytes;
-          await writeTextFile(state.path, remaining, { append: true });
+          await writeAppTextFile(state.path, remaining, { append: true });
           state.bytes += fullBytes;
           await appendSessionEvent(termId, "output", {
             part: state.part,
@@ -3865,7 +3891,7 @@ export function TerminalModule({
             state.directory,
             `${state.baseName}-part-${String(state.part).padStart(3, "0")}.log.txt`,
           );
-          await writeTextFile(state.path, "", { create: true });
+          await writeAppTextFile(state.path, "");
           recordingFilePathsRef.current.set(termId, state.path);
           await appendSessionEvent(termId, "part", {
             part: state.part,
@@ -3876,7 +3902,7 @@ export function TerminalModule({
         const chunk = chars.slice(0, fit).join("");
         const offset = state.bytes;
         const chunkBytes = encoder.encode(chunk).byteLength;
-        await writeTextFile(state.path, chunk, { append: true });
+        await writeAppTextFile(state.path, chunk, { append: true });
         state.bytes += chunkBytes;
         await appendSessionEvent(termId, "output", {
           part: state.part,
@@ -3887,6 +3913,94 @@ export function TerminalModule({
       }
     },
     [appendSessionEvent],
+  );
+
+  const flushRecordingQueue = useCallback(
+    (termId: string) => {
+      if (recordingFlushScheduledRef.current.has(termId)) return;
+      recordingFlushScheduledRef.current.add(termId);
+      const previous =
+        recordingWriteChainsRef.current.get(termId) ?? Promise.resolve();
+      const nextChain = previous
+        .then(async () => {
+          const encoder = new TextEncoder();
+          try {
+            while (true) {
+              const buffered = recordingFlushBuffersRef.current.get(termId);
+              if (!buffered || buffered.length === 0) break;
+              const batch = takeRecordingBatch(
+                buffered,
+                MAX_RECORDING_BATCH_CHARS,
+              );
+              if (!batch) continue;
+              try {
+                const state = recordingFileStatesRef.current.get(termId);
+                if (state?.usingBackendEngine && backend?.recording) {
+                  const nextStatus = await backend.recording.append(
+                    state.sessionId,
+                    encoder.encode(batch),
+                    {
+                      stripAnsi: true,
+                      atMs: Math.max(0, Date.now() - state.startedAt),
+                    },
+                  );
+                  if (recordingFileStatesRef.current.get(termId) === state) {
+                    state.part = nextStatus.part;
+                    state.path = nextStatus.path;
+                    state.bytes = nextStatus.bytes;
+                    recordingFilePathsRef.current.set(termId, nextStatus.path);
+                    recordingLastPathRef.current.set(termId, nextStatus.path);
+                  }
+                } else if (state) {
+                  const cleanBatch = stripAnsiForRecording(batch);
+                  if (cleanBatch) {
+                    await appendRecordingData(termId, cleanBatch);
+                  }
+                }
+              } finally {
+                const current = recordingPendingCharsRef.current.get(termId) ?? 0;
+                const remaining = Math.max(0, current - batch.length);
+                if (remaining > 0) {
+                  recordingPendingCharsRef.current.set(termId, remaining);
+                } else {
+                  recordingPendingCharsRef.current.delete(termId);
+                }
+              }
+            }
+          } finally {
+            recordingFlushScheduledRef.current.delete(termId);
+          }
+        })
+        .catch((error) => {
+          console.error(
+            "[Terminal Recording] failed to append output:",
+            error,
+          );
+          const failedState = recordingFileStatesRef.current.get(termId);
+          recordingFlushBuffersRef.current.delete(termId);
+          recordingFlushScheduledRef.current.delete(termId);
+          if (!recordingWriteErrorNotifiedRef.current.has(termId)) {
+            recordingWriteErrorNotifiedRef.current.add(termId);
+            const active = new Set(recordingTermIdsRef.current);
+            active.delete(termId);
+            recordingTermIdsRef.current = active;
+            recordingFileStatesRef.current.delete(termId);
+            recordingWriteChainsRef.current.delete(termId);
+            recordingPendingCharsRef.current.delete(termId);
+            closeBackendRecordingBestEffort(failedState, "write_error");
+            if (!isUnmountedRef.current) {
+              setRecordingTermIds(active);
+              toastRef.current.error(
+                t("term_recording_failed", {
+                  error: error instanceof Error ? error.message : String(error),
+                }),
+              );
+            }
+          }
+        });
+      recordingWriteChainsRef.current.set(termId, nextChain);
+    },
+    [appendRecordingData, t],
   );
 
   // 远端输出始终写入终端；用户上滚时由 writeTerminalOutput 保持视口位置。
@@ -4092,21 +4206,25 @@ export function TerminalModule({
         recordingTermIdsRef.current.has(termId) &&
         !recordingPausedRef.current.has(termId)
       ) {
-        if (recordingFileStatesRef.current.has(termId)) {
-          const previous =
-            recordingWriteChainsRef.current.get(termId) ?? Promise.resolve();
-          const recordableData = stripAnsiForRecording(outputData);
+        const activeRecordingState = recordingFileStatesRef.current.get(termId);
+        if (activeRecordingState) {
+          const recordableData = activeRecordingState.usingBackendEngine
+            ? outputData
+            : stripAnsiForRecording(outputData);
           if (recordableData) {
             const pendingChars = recordingPendingCharsRef.current.get(termId) ?? 0;
             if (pendingChars + recordableData.length > MAX_RECORDING_PENDING_CHARS) {
               // 录制不能反过来拖住 SSH/xterm 主链路。停止接收新的录制块，
-              // 让已有链条自然排空并释放闭包，避免磁盘变慢时无限涨内存。
+              // 清理待刷缓冲与状态，避免磁盘极慢时无限涨内存。
               const active = new Set(recordingTermIdsRef.current);
               active.delete(termId);
               recordingTermIdsRef.current = active;
+              recordingFlushBuffersRef.current.delete(termId);
+              recordingFlushScheduledRef.current.delete(termId);
               recordingPendingCharsRef.current.delete(termId);
               recordingFileStatesRef.current.delete(termId);
               recordingWriteChainsRef.current.delete(termId);
+              closeBackendRecordingBestEffort(activeRecordingState, "overflow");
               if (!recordingWriteErrorNotifiedRef.current.has(termId)) {
                 recordingWriteErrorNotifiedRef.current.add(termId);
                 if (!isUnmountedRef.current) {
@@ -4119,38 +4237,13 @@ export function TerminalModule({
                 termId,
                 pendingChars + recordableData.length,
               );
-            const write = previous
-              .then(() => appendRecordingData(termId, recordableData))
-              .catch((error) => {
-              console.error(
-                "[Terminal Recording] failed to append output:",
-                error,
-              );
-              if (!recordingWriteErrorNotifiedRef.current.has(termId)) {
-                recordingWriteErrorNotifiedRef.current.add(termId);
-                const active = new Set(recordingTermIdsRef.current);
-                active.delete(termId);
-                recordingTermIdsRef.current = active;
-                recordingFileStatesRef.current.delete(termId);
-                recordingWriteChainsRef.current.delete(termId);
-                recordingPendingCharsRef.current.delete(termId);
-                if (!isUnmountedRef.current) {
-                  setRecordingTermIds(active);
-                  toastRef.current.error(
-                    t("term_recording_failed", {
-                      error: error instanceof Error ? error.message : String(error),
-                    }),
-                  );
-                }
+              let bucket = recordingFlushBuffersRef.current.get(termId);
+              if (!bucket) {
+                bucket = [];
+                recordingFlushBuffersRef.current.set(termId, bucket);
               }
-              })
-              .finally(() => {
-                const current = recordingPendingCharsRef.current.get(termId) ?? 0;
-                const remaining = Math.max(0, current - recordableData.length);
-                if (remaining > 0) recordingPendingCharsRef.current.set(termId, remaining);
-                else recordingPendingCharsRef.current.delete(termId);
-              });
-            recordingWriteChainsRef.current.set(termId, write);
+              bucket.push(recordableData);
+              flushRecordingQueue(termId);
             }
           }
         }
@@ -4166,7 +4259,7 @@ export function TerminalModule({
       writeTerminalOutput(termId, term, outputData, !isSerialSession);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [appendRecordingData, writeTerminalOutput],
+    [flushRecordingQueue, writeTerminalOutput],
   );
 
   const startRecording = useCallback(
@@ -4221,30 +4314,42 @@ export function TerminalModule({
         if (expanded) baseName = expanded;
       }
 
-      const filePath = await join(directory, `${baseName}-part-001.log.txt`);
-      const sessionPath = await join(directory, `${baseName}.session.jsonl`);
+      let filePath = await join(directory, `${baseName}-part-001.log.txt`);
+      let sessionPath = await join(directory, `${baseName}.session.jsonl`);
       const startedAt = Date.now();
       const recordingSessionId = crypto.randomUUID();
+      const maxBytes = terminalRecordingMaxSizeMb * 1024 * 1024;
+      const initialEventLine = serializeSessionEvent(startedAt, "session_start", {
+        sessionId: recordingSessionId,
+        terminalId: termId,
+        shellSessionId:
+          terminalsRef.current.get(termId)?.sessionId ?? null,
+        serverId,
+        serverName: server?.name || "terminal",
+        host: server?.host,
+        port: server?.port,
+        username: server?.username,
+        encoding: terminalEncoding,
+        firstPart: `${baseName}-part-001.log.txt`,
+      });
+      const usingBackendEngine = Boolean(isTauri && backend?.recording);
 
       try {
-        await writeTextFile(filePath, "", { create: true });
-        await writeTextFile(
-          sessionPath,
-          serializeSessionEvent(startedAt, "session_start", {
-            sessionId: recordingSessionId,
-            terminalId: termId,
-            shellSessionId:
-              terminalsRef.current.get(termId)?.sessionId ?? null,
-            serverId,
-            serverName: server?.name || "terminal",
-            host: server?.host,
-            port: server?.port,
-            username: server?.username,
-            encoding: terminalEncoding,
-            firstPart: `${baseName}-part-001.log.txt`,
-          }),
-          { create: true },
-        );
+        if (usingBackendEngine && backend?.recording) {
+          const opened = await backend.recording.open({
+            recordingId: recordingSessionId,
+            directory,
+            baseName,
+            maxBytes,
+            startedAtMs: startedAt,
+            initialEventLine,
+          });
+          filePath = opened.path;
+          sessionPath = opened.sessionPath;
+        } else {
+          await writeAppTextFile(filePath, "");
+          await writeAppTextFile(sessionPath, initialEventLine);
+        }
       } catch (error) {
         if (!options?.silent) {
           toastRef.current.error(
@@ -4265,12 +4370,15 @@ export function TerminalModule({
         path: filePath,
         bytes: 0,
         part: 1,
-        maxBytes: terminalRecordingMaxSizeMb * 1024 * 1024,
+        maxBytes,
         sessionPath,
         startedAt,
         sessionId: recordingSessionId,
+        usingBackendEngine,
       });
       recordingWriteErrorNotifiedRef.current.delete(termId);
+      recordingFlushBuffersRef.current.delete(termId);
+      recordingFlushScheduledRef.current.delete(termId);
       recordingPendingCharsRef.current.set(termId, 0);
       recordingWriteChainsRef.current.set(termId, Promise.resolve());
       if (!options?.silent) {
@@ -4461,16 +4569,38 @@ export function TerminalModule({
         next.delete(termId);
         recordingTermIdsRef.current = next;
         if (fileState) {
+          flushRecordingQueue(termId);
           const previous =
             recordingWriteChainsRef.current.get(termId) ?? Promise.resolve();
           recordingWriteChainsRef.current.set(
             termId,
-            previous.then(() =>
-              appendSessionEvent(termId, "session_end", {
-                parts: fileState.part,
-                bytesInLastPart: fileState.bytes,
-              }),
-            ),
+            previous.then(async () => {
+              if (fileState.usingBackendEngine && backend?.recording) {
+                const finalLine = serializeSessionEvent(
+                  fileState.startedAt,
+                  "session_end",
+                  {
+                    parts: fileState.part,
+                    bytesInLastPart: fileState.bytes,
+                  },
+                );
+                const closed = await backend.recording.close(
+                  fileState.sessionId,
+                  finalLine,
+                );
+                if (closed) {
+                  fileState.part = closed.part;
+                  fileState.path = closed.path;
+                  fileState.bytes = closed.bytes;
+                  recordingLastPathRef.current.set(termId, closed.path);
+                }
+              } else {
+                await appendSessionEvent(termId, "session_end", {
+                  parts: fileState.part,
+                  bytesInLastPart: fileState.bytes,
+                });
+              }
+            }),
           );
         }
         // 等待已排队的追加写入完成，确保提示出现时文件包含最后一段输出。
@@ -4479,6 +4609,8 @@ export function TerminalModule({
         recordingFileStatesRef.current.delete(termId);
         recordingFilePathsRef.current.delete(termId);
         recordingWriteChainsRef.current.delete(termId);
+        recordingFlushBuffersRef.current.delete(termId);
+        recordingFlushScheduledRef.current.delete(termId);
         recordingPendingCharsRef.current.delete(termId);
         recordingWriteErrorNotifiedRef.current.delete(termId);
         if (recordingPausedRef.current.delete(termId)) {
@@ -4504,7 +4636,7 @@ export function TerminalModule({
         await startRecording(termId);
       }
     },
-    [startRecording, appendSessionEvent, t],
+    [startRecording, appendSessionEvent, flushRecordingQueue, t],
   );
 
   // 创建新终端
@@ -4790,31 +4922,7 @@ export function TerminalModule({
           return;
         }
         if (!result.success || !result.sessionId) {
-          xtermInfo.term.write("\r\x1b[2K");
-          xtermInfo.term.writeln(
-            `\r\n\x1b[31m${t("tm_reconnect_failed")}: ${friendlyError(result.error || '').message}\x1b[0m`,
-          );
-          xtermInfo.term.writeln(
-            "\x1b[33m" + t("tm_disconnected_hint") + "\x1b[0m",
-          );
-          xtermInfo.term.focus();
-          setTerminals((prev) => {
-            const next = new Map(prev);
-            const inst = next.get(termId);
-            if (inst) {
-              next.set(termId, {
-                ...inst,
-                status: "error",
-                error: result.error,
-              });
-            }
-            terminalsRef.current = next;
-            return next;
-          });
-          reconnectingRef.current.delete(termId);
-          onShellReady?.();
-          // 连接服务器失败：不自动重连，等待用户手动操作
-          return;
+          throw new Error(result.error || t("tm_err_shell"));
         }
 
         const sessionId = result.sessionId;
@@ -4955,7 +5063,8 @@ export function TerminalModule({
           return next;
         });
 
-        // 重连成功：重置全局 ReconnectManager 状态；自动重连成功时弹 toast 提示
+        // 重连成功：重置连续自动建壳失败计数与全局 ReconnectManager 状态；自动重连成功时弹 toast 提示
+        autoShellRetryRef.current.delete(termId);
         if (!isTelnet && !isSerial && !isLocalShell) {
           reconnectManager.reset(serverId);
         }
@@ -5468,10 +5577,51 @@ export function TerminalModule({
             // 忽略异常
           }
         });
+        reconnectingRef.current.delete(termId);
+
+        const instBeforeFail = terminalsRef.current.get(termId);
+        const nonRetryableShellErr =
+          /maxsessions|administratively prohibited|authentication|permission denied|host key|rejected|not authorized/i.test(
+            errMsg,
+          );
+        const shellRetries = autoShellRetryRef.current.get(termId) ?? 0;
+        const canContinueAutoReconnect =
+          isAutoReconnect &&
+          !isTelnet &&
+          !isSerial &&
+          !isLocalShell &&
+          terminalAutoReconnectRef.current &&
+          (instBeforeFail?.autoReconnect ?? true) &&
+          !manualDisconnectRef.current &&
+          !nonRetryableShellErr &&
+          shellRetries < MAX_RECONNECT_ATTEMPTS;
+
+        if (canContinueAutoReconnect) {
+          autoShellRetryRef.current.set(termId, shellRetries + 1);
+          setTerminals((prev) => {
+            const next = new Map(prev);
+            const inst = next.get(termId);
+            if (inst) {
+              next.set(termId, {
+                ...inst,
+                status: "reconnecting",
+                sessionId: null,
+              });
+            }
+            terminalsRef.current = next;
+            return next;
+          });
+          if (reconnectManager.getState(serverId).status === "idle") {
+            reconnectManager.scheduleNextAttempt(serverId, errMsg, null);
+          }
+          return;
+        }
+
+        autoShellRetryRef.current.delete(termId);
         // 关键修复：重连失败时终端视图仍停留在当前界面，绝不能移除 DOM 监听器（右键菜单、复制、回车等），
         // 确保用户仍可右键复制错误信息或按回车重试
         xtermInfo.term.writeln(
-          `\r\n\x1b[31m${t("tm_reconnect_failed")}: ${errMsg}\x1b[0m`,
+          `\r\n\x1b[31m${t("tm_reconnect_failed")}: ${friendlyError(errMsg).message || errMsg}\x1b[0m`,
         );
         xtermInfo.term.writeln(
           "\x1b[33m" + t("tm_disconnected_hint") + "\x1b[0m",
@@ -5486,7 +5636,6 @@ export function TerminalModule({
           terminalsRef.current = next;
           return next;
         });
-        reconnectingRef.current.delete(termId);
         onShellReady?.();
         // 连接服务器失败：不自动重连，等待用户手动操作
       }
@@ -5534,7 +5683,7 @@ export function TerminalModule({
 
     let lastStatus = "";
 
-    const unsubscribe = reconnectManager.subscribe(serverId, (state) => {
+    const applyReconnectState = (state: ReturnType<typeof reconnectManager.getState>) => {
       if (isUnmountedRef.current) return;
 
       if (state.status === "countdown") {
@@ -5588,22 +5737,43 @@ export function TerminalModule({
         toastRef.current.error(t("term_auto_reconnect_failed"));
       } else if (state.status === "idle") {
         // 如果服务器连接重新 Ready 且终端尚未恢复 Session，自动重连 Shell
+        // 注意：ReconnectManager 先于 Workspace 监听 ssh:state-changed，此处可能尚未写入 serverStates，
+        // 即使此处未命中，后续 isConnected effect 也会对 reconnecting 且无 sessionId 的终端兜底恢复。
         const serverState = useAppStore.getState().serverStates[serverId];
-        if (serverState?.state === ConnectionState.Ready) {
+        if (
+          serverState?.state === ConnectionState.Ready ||
+          isConnectedRef.current
+        ) {
           terminalsRef.current.forEach((inst, tId) => {
-            if (!inst.sessionId && inst.status !== "connected") {
-              reconnectTerminal(tId, true);
+            if (
+              !inst.sessionId &&
+              (inst.status === "reconnecting" ||
+                inst.status === "disconnected" ||
+                inst.status === "error") &&
+              !reconnectingRef.current.has(tId)
+            ) {
+              void reconnectTerminalRef.current(tId, true);
             }
           });
         }
       }
       lastStatus = state.status;
-    });
+    };
+
+    const unsubscribe = reconnectManager.subscribe(serverId, applyReconnectState);
+    // 订阅瞬间同步一次当前状态（防止在重连完成与组件重订阅窗口之间漏掉 idle 恢复）
+    const currentMgrState = reconnectManager.getState(serverId);
+    if (
+      currentMgrState.status !== "idle" ||
+      isConnectedRef.current
+    ) {
+      applyReconnectState(currentMgrState);
+    }
 
     return () => {
       unsubscribe();
     };
-  }, [serverId, server?.protocol, server?.targetType, reconnectTerminal, t]);
+  }, [serverId, server?.protocol, server?.targetType, reconnectTerminalRef, t]);
 
   // 初始化 xterm 和 SSH Shell
   const initTerminalAndShell = useCallback(
@@ -6758,6 +6928,46 @@ export function TerminalModule({
         outputWriteQueuesRef.current.delete(termId);
         outputWriteInFlightRef.current.delete(termId);
         xtermPendingCharsRef.current.delete(termId);
+        const recState = recordingFileStatesRef.current.get(termId);
+        if (recState) {
+          const active = new Set(recordingTermIdsRef.current);
+          active.delete(termId);
+          recordingTermIdsRef.current = active;
+          const remainingBucket = recordingFlushBuffersRef.current.get(termId);
+          const pendingText =
+            remainingBucket && remainingBucket.length > 0
+              ? remainingBucket.join("")
+              : "";
+          recordingFlushBuffersRef.current.delete(termId);
+          recordingFlushScheduledRef.current.delete(termId);
+          recordingPendingCharsRef.current.delete(termId);
+          recordingFileStatesRef.current.delete(termId);
+          recordingFilePathsRef.current.delete(termId);
+          const inFlight = recordingWriteChainsRef.current.get(termId);
+          recordingWriteChainsRef.current.delete(termId);
+          recordingPausedRef.current.delete(termId);
+          if (recState.usingBackendEngine && backend?.recording) {
+            const chain = inFlight ?? Promise.resolve();
+            void chain
+              .catch(() => {})
+              .then(async () => {
+                if (pendingText && backend?.recording) {
+                  await backend.recording.append(
+                    recState.sessionId,
+                    new TextEncoder().encode(pendingText),
+                    {
+                      stripAnsi: true,
+                      atMs: Math.max(0, Date.now() - recState.startedAt),
+                    },
+                  );
+                }
+              })
+              .catch(() => {})
+              .finally(() => {
+                closeBackendRecordingBestEffort(recState, "term_disposed");
+              });
+          }
+        }
       });
 
       // 等待一帧并等待字体加载完成，以防 Xterm 字符尺寸测量偏差导致汉字挤压
@@ -8043,10 +8253,26 @@ export function TerminalModule({
     if (isOpening) return;
     const termId = activeTermId;
     setCtxMenu(null);
+    const activeRecordingState = termId
+      ? recordingFileStatesRef.current.get(termId)
+      : undefined;
     let filePath = termId
-      ? (recordingFileStatesRef.current.get(termId)?.path ??
+      ? (activeRecordingState?.path ??
         recordingLastPathRef.current.get(termId))
       : undefined;
+    if (activeRecordingState?.usingBackendEngine && backend?.recording) {
+      try {
+        const flushed = await backend.recording.flush(
+          activeRecordingState.sessionId,
+        );
+        activeRecordingState.part = flushed.part;
+        activeRecordingState.path = flushed.path;
+        activeRecordingState.bytes = flushed.bytes;
+        filePath = flushed.path;
+      } catch {
+        // ignore flush failure and fall back to last known path
+      }
+    }
     if (!filePath) {
       const defaultDir = await resolveRecordingDirectory(terminalRecordingDirectory, false);
       const selected = await openDialog({
@@ -8147,7 +8373,7 @@ export function TerminalModule({
         ],
       });
       if (!filePath) return;
-      await writeTextFile(filePath, content, { create: true });
+      await writeAppTextFile(filePath, content);
       toastRef.current.success(t("term_export_saved", { path: filePath }));
     } catch (err) {
       toastRef.current.error(t("term_export_failed", {
@@ -8201,7 +8427,7 @@ export function TerminalModule({
         ],
       });
       if (!filePath) return;
-      await writeTextFile(filePath, content, { create: true });
+      await writeAppTextFile(filePath, content);
       toastRef.current.success(t("term_export_saved", { path: filePath }));
     } catch (err) {
       toastRef.current.error(t("term_export_failed", {
@@ -8701,10 +8927,15 @@ export function TerminalModule({
       pendingCommandRef.current.clear();
       // eslint-disable-next-line react-hooks/exhaustive-deps
       shellIntegrationRef.current.clear();
+      recordingFileStatesRef.current.forEach((state) => {
+        closeBackendRecordingBestEffort(state, "unmount");
+      });
       recordingTermIdsRef.current.clear();
       recordingFilePathsRef.current.clear();
       recordingFileStatesRef.current.clear();
       recordingWriteChainsRef.current.clear();
+      recordingFlushBuffersRef.current.clear();
+      recordingFlushScheduledRef.current.clear();
       recordingPendingCharsRef.current.clear();
       recordingWriteErrorNotifiedRef.current.clear();
       recordingPausedRef.current.clear();
@@ -8731,6 +8962,7 @@ export function TerminalModule({
       lastActivityTimesRef.current.clear();
       blockedNoticeRef.current.clear();
       reconnectingRef.current.clear();
+      autoShellRetryRef.current.clear();
       serialFileTransferActiveRef.current = false;
       serialAutoSendInFlightRef.current = false;
       if (serialAutoSendTimerRef.current) {
@@ -8786,22 +9018,66 @@ export function TerminalModule({
   // 在终端处于 error/disconnected 状态时无退避地向后端 spam createShell 请求
   const lastReconnectTimeRef = useRef(0);
   useEffect(() => {
-    if (isConnected && activeTermId && !connectionBlocked) {
-      // 用 ref 读取最新状态，不建立对 terminals 的响应式依赖
-      const inst = terminalsRef.current.get(activeTermId);
-      if (inst) {
-        if (inst.status === "disconnected" || inst.status === "error") {
-          // 底层连接已就绪(isConnected=true)，终端处于断连或错误状态时自动恢复 Shell 会话并解除阻塞
-          const now = Date.now();
-          if (now - lastReconnectTimeRef.current < 2000) return;
-          lastReconnectTimeRef.current = now;
-          reconnectTerminal(activeTermId);
-        } else if (inst.status === "connected") {
-          onShellReady?.();
-        }
+    if (!isConnected || !activeTermId || connectionBlocked) return;
+    // 用 ref 读取最新状态，不建立对 terminals 的响应式依赖
+    const shouldRecoverTerm = (inst: TerminalInstance | undefined): boolean => {
+      if (!inst) return false;
+      if (inst.status === "disconnected" || inst.status === "error") {
+        return true;
       }
+      if (
+        inst.status === "reconnecting" &&
+        !inst.sessionId &&
+        !reconnectingRef.current.has(activeTermId)
+      ) {
+        return (
+          serverFlags.isTelnetServer ||
+          serverFlags.isSerialServer ||
+          serverFlags.isLocalServer ||
+          !serverId ||
+          reconnectManager.getState(serverId).status === "idle"
+        );
+      }
+      return false;
+    };
+
+    const inst = terminalsRef.current.get(activeTermId);
+    if (!inst) return;
+    if (inst.status === "connected") {
+      onShellReady?.();
+      return;
     }
-  }, [isConnected, activeTermId, isActive, reconnectTerminal, onShellReady, connectionBlocked]);
+    if (!shouldRecoverTerm(inst)) return;
+
+    const now = Date.now();
+    const elapsed = now - lastReconnectTimeRef.current;
+    if (elapsed >= 2000) {
+      lastReconnectTimeRef.current = now;
+      void reconnectTerminalRef.current(activeTermId, true);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (isUnmountedRef.current || !isConnectedRef.current) return;
+      const latest = terminalsRef.current.get(activeTermId);
+      if (shouldRecoverTerm(latest)) {
+        lastReconnectTimeRef.current = Date.now();
+        void reconnectTerminalRef.current(activeTermId, true);
+      }
+    }, 2000 - elapsed);
+    return () => window.clearTimeout(timer);
+  }, [
+    isConnected,
+    activeTermId,
+    isActive,
+    reconnectTerminalRef,
+    onShellReady,
+    connectionBlocked,
+    serverId,
+    serverFlags.isTelnetServer,
+    serverFlags.isSerialServer,
+    serverFlags.isLocalServer,
+  ]);
 
   // 当活跃终端切换、可见性改变或模块激活时，立即调整大小并聚焦（0ms 同步 + 多帧双重保险）
   useEffect(() => {
@@ -10434,7 +10710,7 @@ export function TerminalModule({
         filters: [{ name: "Binary", extensions: ["bin"] }],
       });
       if (!path) return;
-      await writeFile(path, bytes);
+      await writeAppBinaryFile(path, bytes);
       toastRef.current.success(t("serial_export_saved", { path }));
     } catch (error) {
       toastRef.current.error(t("serial_export_failed", {
@@ -10460,7 +10736,7 @@ export function TerminalModule({
         filters: [{ name: "Text", extensions: ["txt", "log"] }],
       });
       if (!path) return;
-      await writeTextFile(path, text, { create: true });
+      await writeAppTextFile(path, text);
       toastRef.current.success(t("serial_export_saved", { path }));
     } catch (error) {
       toastRef.current.error(t("serial_export_failed", {
@@ -12390,8 +12666,7 @@ export function TerminalModule({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-4"
-            style={{ zIndex: Z_LAYER.MODAL }}
+            className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-in fade-in-0 duration-300"
             data-automation-dialog="true"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) {
@@ -12403,8 +12678,7 @@ export function TerminalModule({
               role="dialog"
               aria-modal="true"
               data-automation-dialog="true"
-              style={{ zIndex: Z_LAYER.MODAL_CONTENT }}
-              className="w-full max-w-sm rounded-xl border border-border bg-popover p-4 shadow-2xl text-xs space-y-3"
+              className="w-full max-w-[420px] space-y-4 glass-strong border border-border/60 rounded-2xl shadow-xl p-6 text-xs animate-in fade-in-0 zoom-in-95 duration-300"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && activeAutomationDialog.kind === "prompt") {
                   e.preventDefault();
@@ -12412,30 +12686,39 @@ export function TerminalModule({
                 }
               }}
             >
-              {activeAutomationDialog.title && (
-                <div className="font-semibold text-foreground text-sm truncate">
-                  {activeAutomationDialog.title}
+              <div className="flex items-start gap-3.5 pr-4">
+                <div className="shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                  <HelpCircle className="h-5 w-5" />
                 </div>
-              )}
-              <div className="text-foreground/90 whitespace-pre-wrap break-words leading-relaxed">
-                {activeAutomationDialog.message}
+                <div className="flex-1 min-w-0 pt-0.5">
+                  {activeAutomationDialog.title && (
+                    <div className="mb-1 text-base font-semibold text-foreground tracking-tight truncate">
+                      {activeAutomationDialog.title}
+                    </div>
+                  )}
+                  <div className="text-sm text-muted-foreground whitespace-pre-wrap break-words leading-relaxed">
+                    {activeAutomationDialog.message}
+                  </div>
+                </div>
               </div>
+
               {activeAutomationDialog.kind === "prompt" && (
                 <Input
                   autoFocus
                   type={activeAutomationDialog.secret ? "password" : "text"}
                   value={automationPromptValue}
                   onChange={(e) => setAutomationPromptValue(e.target.value)}
-                  className="h-8 text-xs"
+                  className="h-9 text-sm"
                 />
               )}
-              <div className="flex justify-end gap-2 pt-1">
+
+              <div className="flex justify-end gap-2 pt-2">
                 {activeAutomationDialog.kind === "prompt" && (
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
-                    className="h-7 text-xs"
+                    variant="outline"
+                    className="h-8 rounded-lg text-xs"
                     onClick={handleAutomationDialogCancel}
                   >
                     {t("common_cancel")}
@@ -12445,7 +12728,7 @@ export function TerminalModule({
                   type="button"
                   size="sm"
                   autoFocus={activeAutomationDialog.kind === "alert"}
-                  className="h-7 text-xs"
+                  className="h-8 rounded-lg text-xs"
                   onClick={handleAutomationDialogConfirm}
                 >
                   {t("common_confirm")}

@@ -2063,6 +2063,24 @@ impl SshTransport {
         !self.is_closed()
     }
 
+    /// 主动向远端发送 SSH keepalive/ping 探测真实网络连通性（不占用会话通道，避免触发 MaxSessions）。
+    /// 用于系统唤醒、网络切换后快速识别未收到 FIN/RST 的黑洞死连接。
+    pub async fn probe_alive(&self, timeout_dur: Duration) -> bool {
+        if !self.is_alive() {
+            return false;
+        }
+        let Ok(guard) = tokio::time::timeout(Duration::from_millis(250), self.handle.lock()).await else {
+            return self.is_alive();
+        };
+        if guard.is_closed() {
+            return false;
+        }
+        match tokio::time::timeout(timeout_dur, guard.send_ping()).await {
+            Ok(Ok(())) => !guard.is_closed(),
+            Ok(Err(_)) | Err(_) => false,
+        }
+    }
+
     /// 主动发送 SSH disconnect 消息
     pub async fn disconnect(&self) {
         let _ = self.handle.lock().await
@@ -3120,6 +3138,11 @@ impl SshConnection {
     /// Check if this connection is still alive.
     pub fn is_connected(&self) -> bool {
         self.transport.is_alive()
+    }
+
+    /// Actively probe underlying transport liveness with timeout.
+    pub async fn probe_alive(&self, timeout_dur: Duration) -> bool {
+        self.transport.probe_alive(timeout_dur).await
     }
 
     /// Get the server ID.

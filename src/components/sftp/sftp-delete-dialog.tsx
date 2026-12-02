@@ -1,5 +1,5 @@
-import { Trash2, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Trash2, Loader2 } from "lucide-react"
+import { cn } from "@/lib/utils"
 import {
   Dialog,
   DialogContent,
@@ -7,20 +7,20 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import type { LocalFileEntry, FileEntry } from "@/services/api/types";
-import type { DeleteProgressState } from "./sftp-types";
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import type { LocalFileEntry, FileEntry } from "@/services/api/types"
+import type { DeleteProgressState } from "./sftp-types"
 
 export interface SftpDeleteDialogProps {
-  open: boolean;
-  deleteTarget: LocalFileEntry | FileEntry | null;
-  deleteMultiPaths: string[] | null;
-  deletePending: boolean;
-  deleteProgress: DeleteProgressState | null;
-  onClose: () => void;
-  onConfirm: () => void;
-  t: (key: string) => string;
+  open: boolean
+  deleteTarget: LocalFileEntry | FileEntry | null
+  deleteMultiPaths: string[] | null
+  deletePending: boolean
+  deleteProgress: DeleteProgressState | null
+  onClose: () => void
+  onConfirm: () => void
+  t: (key: string) => string
 }
 
 export function SftpDeleteDialog({
@@ -37,24 +37,28 @@ export function SftpDeleteDialog({
     <Dialog
       open={open}
       onOpenChange={(isOpen) => {
-        if (isOpen || deletePending) return;
-        onClose();
+        if (isOpen || deletePending) return
+        onClose()
       }}
     >
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-[430px] p-6 gap-4 overflow-hidden">
+      <DialogContent
+        className="max-w-[420px] gap-4 overflow-hidden"
+        showCloseButton={false}
+        onInteractOutside={(e) => e.preventDefault()}
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
         <div className="flex items-start gap-3.5 pr-4">
           <div
             className={cn(
               "shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border transition-colors",
-              deletePending
-                ? "bg-red-500/10 text-red-500 border-red-500/20"
-                : "bg-destructive/10 text-destructive border-destructive/20",
+              "bg-destructive/10 text-destructive border-destructive/20",
             )}
           >
             {deletePending ? (
               <Loader2 className="h-5 w-5 animate-spin" />
             ) : (
-              <Trash2 className="h-5 w-5 text-destructive" />
+              <Trash2 className="h-5 w-5" />
             )}
           </div>
           <div className="flex-1 min-w-0 pt-0.5">
@@ -64,7 +68,7 @@ export function SftpDeleteDialog({
                   ? t("sftp_deleting_title")
                   : t("sftp_delete_confirm_title")}
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground leading-relaxed break-words">
+              <DialogDescription className="text-sm text-muted-foreground leading-relaxed break-words">
                 {deletePending
                   ? t("sftp_deleting_desc")
                   : deleteMultiPaths && deleteMultiPaths.length > 0
@@ -93,7 +97,7 @@ export function SftpDeleteDialog({
                   <span className="font-medium text-foreground">
                     {t("sftp_deleting_current")}
                   </span>
-                  <span className="shrink-0 font-mono font-semibold tabular-nums text-red-500">
+                  <span className="shrink-0 font-mono font-semibold tabular-nums text-destructive">
                     {deleteProgress
                       ? `${deleteProgress.current}/${deleteProgress.total}`
                       : "…"}
@@ -107,7 +111,7 @@ export function SftpDeleteDialog({
                 </div>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                <div className="h-full w-full animate-pulse rounded-full bg-gradient-to-r from-red-500/35 via-red-500 to-red-500/35" />
+                <div className="h-full w-full animate-pulse rounded-full bg-gradient-to-r from-destructive/35 via-destructive to-destructive/35" />
               </div>
             </div>
           ) : deleteMultiPaths && deleteMultiPaths.length > 0 ? (
@@ -154,5 +158,5 @@ export function SftpDeleteDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
