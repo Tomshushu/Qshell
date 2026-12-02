@@ -11183,6 +11183,7 @@ export function SftpPanel() {
         open={!!formattedSftpError}
         title={formattedSftpError?.title}
         message={formattedSftpError?.message ?? ''}
+        preformatted
         onClose={dismissSftpError}
       />
 

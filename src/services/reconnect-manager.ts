@@ -53,8 +53,38 @@ class ReconnectManager {
   private countdownTimers = new Map<string, ReturnType<typeof setInterval>>()
   private listeners = new Map<string, Set<Listener>>()
   private globalListeners = new Set<() => void>()
+  /**
+   * 重连轮次内已尝试次数（独立于 states 存储）：
+   * 后端 connect 失败会推送 Failed 事件并把 state 重置为 idle，
+   * 若把 attempt 存在 state 里会导致轮次进度丢失、退避重试无限循环。
+   */
+  private attemptCounters = new Map<string, number>()
+  /** 每次执行重试/取消/重置递增序号，用于隔离过期异步 reconnect/getState 续体 */
+  private operationEpochs = new Map<string, number>()
+  private pendingWakeRetryServers = new Set<string>()
   private lastTick = Date.now()
+  private lastWakeProbeAt = 0
   private isInitialized = false
+
+  private getBaseServerId(serverId: string): string {
+    if (serverId.startsWith('ws:')) return serverId.slice(3).split(':')[0]
+    if (serverId.startsWith('sftp:')) return serverId.slice(5)
+    return serverId
+  }
+
+  private isManualDisconnect(
+    serverId: string,
+    manualDisconnect: Record<string, boolean> = useAppStore.getState().manualDisconnect,
+  ): boolean {
+    const baseServerId = this.getBaseServerId(serverId)
+    return manualDisconnect[serverId] ?? manualDisconnect[baseServerId] ?? false
+  }
+
+  private bumpEpoch(serverId: string): number {
+    const next = (this.operationEpochs.get(serverId) ?? 0) + 1
+    this.operationEpochs.set(serverId, next)
+    return next
+  }
 
   constructor() {
     this.initSleepDetection()
@@ -91,15 +121,23 @@ class ReconnectManager {
       }, 1500)
     })
 
-    // 3. 标签页/窗口重新聚焦与可见
+    // 3. 标签页/窗口重新聚焦与可见（即使未触发浏览器 online 或未睡眠，外切 Wi-Fi/VPN 后回到窗口也做节流探活）
+    const triggerReturnProbe = (source: string) => {
+      const now = Date.now()
+      if (now >= this.lastWakeProbeAt && now - this.lastWakeProbeAt < 5000) return
+      this.lastWakeProbeAt = now
+      console.log(`[ReconnectManager] App returned (${source}). Checking connections...`)
+      void this.handleSystemWakeUp(source)
+    }
+
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        const now = Date.now()
-        if (now - this.lastTick > 2000) {
-          console.log('[ReconnectManager] App became visible. Checking connections...')
-          this.handleSystemWakeUp('visibility_change')
-        }
+        triggerReturnProbe('visibility_change')
       }
+    })
+
+    window.addEventListener('focus', () => {
+      triggerReturnProbe('window_focus')
     })
   }
 
@@ -121,7 +159,11 @@ class ReconnectManager {
       }
 
       if (data.state === ConnectionState.Failed) {
-        // 连接服务器失败：不自动重连，清空倒计时，状态重置为 idle 并记录错误
+        // 正在由 ReconnectManager 主动执行重试时，交由 executeReconnect/handleReconnectFailure 统一推进状态，避免短暂闪回 idle
+        if (current.status === 'reconnecting') {
+          return
+        }
+        // 首次连接服务器失败：不自动重连，清空倒计时，状态重置为 idle 并记录错误
         this.clearTimer(serverId)
         this.setState(serverId, {
           ...DEFAULT_STATE,
@@ -133,17 +175,13 @@ class ReconnectManager {
 
       if (data.state === ConnectionState.Disconnected) {
         const store = useAppStore.getState()
-        const baseServerId = serverId.startsWith('ws:')
-          ? serverId.slice(3).split(':')[0]
-          : serverId.startsWith('sftp:')
-            ? serverId.slice(5)
-            : serverId
+        const baseServerId = this.getBaseServerId(serverId)
         const server = store.servers.find((s) => s.id === baseServerId)
         // 形态位只判断串口；protocol === 'rdp' / 'vnc' / 纯 VNC 排除在 SSH 重连之外
         if (getServerConnectionFlags(server?.targetType, server?.protocol).isSerialServer || server?.protocol === 'rdp' || server?.protocol === 'vnc' || isPureVncServer(server)) {
           return
         }
-        const isManual = store.manualDisconnect[serverId] ?? false
+        const isManual = this.isManualDisconnect(serverId)
         const autoReconnectEnabled = store.terminalAutoReconnect ?? false
 
         // 检查是否支持自动重试
@@ -182,16 +220,22 @@ class ReconnectManager {
    * 系统休眠唤醒 / 网络恢复处理逻辑
    */
   public async handleSystemWakeUp(source: string) {
+    this.lastWakeProbeAt = Date.now()
     try {
       // 1. 调用 Rust 后端主动探针，并发秒级探测并清理死连接
       const deadServers = await sshService.probeConnections()
       if (deadServers && deadServers.length > 0) {
         console.log(`[ReconnectManager] probeConnections found ${deadServers.length} dead servers:`, deadServers)
-        // 对于当前打开但被判定为死连接的服务器，如果未被手动断开，自动触发重试
+        // 对于当前打开但被判定为死连接的服务器，仅在开启自动重连、未被手动断开且未因不可重试错误熔断时触发重试
         const store = useAppStore.getState()
+        const autoReconnectEnabled = store.terminalAutoReconnect ?? false
         for (const serverId of deadServers) {
-          const isManual = store.manualDisconnect[serverId] ?? false
-          if (!isManual) {
+          const state = this.getState(serverId)
+          if (
+            !this.isManualDisconnect(serverId, store.manualDisconnect) &&
+            autoReconnectEnabled &&
+            shouldRetry(state.errorKind ?? undefined)
+          ) {
             this.retryImmediately(serverId)
           }
         }
@@ -200,11 +244,33 @@ class ReconnectManager {
       console.error('[ReconnectManager] probeConnections failed on wake up:', err)
     }
 
-    // 2. 对于当前正处于倒计时中的会话，立即打断等待，执行重连
+    // 2. 对于当前正处于倒计时中的会话，立即打断等待，执行重连；
+    //    已耗尽重试次数的非手动断开会话仅在错误可重试且开启自动重连时开新一轮重试
+    const store = useAppStore.getState()
+    const autoReconnectEnabled = store.terminalAutoReconnect ?? false
     for (const [serverId, state] of this.states.entries()) {
+      const isManual = this.isManualDisconnect(serverId, store.manualDisconnect)
       if (state.status === 'countdown') {
+        if (isManual) {
+          this.cancelRetry(serverId)
+          continue
+        }
         console.log(`[ReconnectManager] Accelerating reconnect for ${serverId} on wake up (${source})`)
         this.retryImmediately(serverId)
+      } else if (state.status === 'exhausted') {
+        if (!isManual && autoReconnectEnabled && shouldRetry(state.errorKind ?? undefined)) {
+          console.log(`[ReconnectManager] Retrying exhausted session ${serverId} on wake up (${source})`)
+          this.retryImmediately(serverId)
+        }
+      } else if (
+        state.status === 'reconnecting' &&
+        (source === 'network_online' || source === 'clock_drift') &&
+        !isManual &&
+        autoReconnectEnabled &&
+        shouldRetry(state.errorKind ?? undefined)
+      ) {
+        // 旧网络下正在进行的连接超时失败后，基于新网络立即开新一轮重连
+        this.pendingWakeRetryServers.add(serverId)
       }
     }
   }
@@ -256,13 +322,13 @@ class ReconnectManager {
   ) {
     this.clearTimer(serverId)
 
+    const nextAttempt = (this.attemptCounters.get(serverId) ?? 0) + 1
     const current = this.getState(serverId)
-    const nextAttempt = current.attempt + 1
 
     if (nextAttempt > MAX_RECONNECT_ATTEMPTS) {
       this.setState(serverId, {
         status: 'exhausted',
-        attempt: current.attempt,
+        attempt: this.attemptCounters.get(serverId) ?? MAX_RECONNECT_ATTEMPTS,
         maxAttempts: MAX_RECONNECT_ATTEMPTS,
         remainingSec: 0,
         error: error ?? current.error,
@@ -271,6 +337,7 @@ class ReconnectManager {
       return
     }
 
+    this.attemptCounters.set(serverId, nextAttempt)
     const delaySec = RETRY_DELAYS_SEC[nextAttempt - 1] ?? 8
 
     this.setState(serverId, {
@@ -308,7 +375,14 @@ class ReconnectManager {
   public retryImmediately(serverId: string) {
     this.clearTimer(serverId)
     const current = this.getState(serverId)
-    const attempt = current.attempt === 0 ? 1 : current.attempt
+    // 已耗尽的轮次重新计数：手动重试或网络恢复触发的重试都应获得完整的新一轮机会
+    if (current.status === 'exhausted') {
+      this.attemptCounters.delete(serverId)
+    }
+    // 立即重试同样计入轮次次数（新轮次从第 1 次起算）
+    const counter = this.attemptCounters.get(serverId) ?? 0
+    const attempt = counter > 0 ? counter : 1
+    this.attemptCounters.set(serverId, attempt)
 
     this.setState(serverId, {
       ...current,
@@ -324,6 +398,7 @@ class ReconnectManager {
    * 执行实际连接动作
    */
   private async executeReconnect(serverId: string) {
+    const epoch = this.bumpEpoch(serverId)
     const current = this.getState(serverId)
     this.setState(serverId, {
       ...current,
@@ -333,24 +408,69 @@ class ReconnectManager {
 
     try {
       const res = await sshService.connect(serverId)
+      if (this.operationEpochs.get(serverId) !== epoch || this.isManualDisconnect(serverId)) {
+        return
+      }
       if (res.success) {
         this.reset(serverId)
       } else {
-        // 连接服务器失败：不进行自动重连，清空计时器并重置为 idle
-        this.clearTimer(serverId)
-        this.setState(serverId, {
-          ...DEFAULT_STATE,
-          error: res.error,
-          errorKind: null,
-        })
+        // 重连失败：若错误类型可重试（网络未就绪/超时等）且还有剩余次数，
+        // 继续按退避间隔重试，而不是直接放弃（否则切换网络后会永久卡死在断开界面）。
+        // 认证失败、HostKey 不匹配等不可恢复错误或次数耗尽才进入 exhausted 终态。
+        await this.handleReconnectFailure(serverId, res.error ?? null, epoch)
       }
     } catch (err: unknown) {
+      if (this.operationEpochs.get(serverId) !== epoch || this.isManualDisconnect(serverId)) {
+        return
+      }
       const msg = err instanceof Error ? err.message : String(err)
-      this.clearTimer(serverId)
+      await this.handleReconnectFailure(serverId, msg, epoch)
+    }
+  }
+
+  /**
+   * 重连失败统一处理：可重试错误继续退避重试，否则进入 exhausted 终态
+   */
+  private async handleReconnectFailure(serverId: string, error: string | null, epoch: number) {
+    if (this.operationEpochs.get(serverId) !== epoch || this.isManualDisconnect(serverId)) {
+      return
+    }
+    this.clearTimer(serverId)
+
+    // 从后端状态机拉取错误分类（connect 返回值不含 errorKind）
+    let errorKind: SshErrorKind | null = null
+    try {
+      const st = await sshService.getState(serverId)
+      if (this.operationEpochs.get(serverId) !== epoch || this.isManualDisconnect(serverId)) {
+        return
+      }
+      errorKind = (st.errorKind as SshErrorKind | null) ?? null
+      if (!error) error = st.error ?? null
+    } catch {
+      if (this.operationEpochs.get(serverId) !== epoch || this.isManualDisconnect(serverId)) {
+        return
+      }
+      // 拉取失败按保守策略继续重试
+    }
+
+    const wakeAccelerated = this.pendingWakeRetryServers.delete(serverId)
+    if (wakeAccelerated && shouldRetry(errorKind)) {
+      this.attemptCounters.delete(serverId)
+      this.retryImmediately(serverId)
+      return
+    }
+
+    const attempt = this.attemptCounters.get(serverId) ?? 0
+    if (shouldRetry(errorKind) && attempt < MAX_RECONNECT_ATTEMPTS) {
+      this.scheduleNextAttempt(serverId, error, errorKind)
+    } else {
       this.setState(serverId, {
-        ...DEFAULT_STATE,
-        error: msg,
-        errorKind: null,
+        status: 'exhausted',
+        attempt: Math.max(attempt, 1),
+        maxAttempts: MAX_RECONNECT_ATTEMPTS,
+        remainingSec: 0,
+        error,
+        errorKind,
       })
     }
   }
@@ -359,7 +479,10 @@ class ReconnectManager {
    * 取消自动重试（用户主动点击取消）
    */
   public cancelRetry(serverId: string) {
+    this.bumpEpoch(serverId)
     this.clearTimer(serverId)
+    this.attemptCounters.delete(serverId)
+    this.pendingWakeRetryServers.delete(serverId)
     this.setState(serverId, {
       status: 'idle',
       attempt: 0,
@@ -372,7 +495,10 @@ class ReconnectManager {
    * 重置服务器重连状态（连接成功或切换时）
    */
   public reset(serverId: string) {
+    this.bumpEpoch(serverId)
     this.clearTimer(serverId)
+    this.attemptCounters.delete(serverId)
+    this.pendingWakeRetryServers.delete(serverId)
     if (this.states.has(serverId)) {
       this.states.delete(serverId)
       // 通知该 serverId 的专属监听器

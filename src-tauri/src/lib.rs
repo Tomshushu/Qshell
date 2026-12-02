@@ -111,6 +111,11 @@ pub fn run() {
                     })
                     .await;
                     crate::local_shell::close_sessions_for_window(&label);
+                    let label_rec = label.clone();
+                    let _ = tokio::task::spawn_blocking(move || {
+                        crate::commands::recording::close_recordings_for_window(&label_rec);
+                    })
+                    .await;
                 });
             }
             _ => {}
@@ -570,8 +575,24 @@ pub fn run() {
             commands::bookmarks::bookmarks_list_all,
             commands::bookmarks::bookmarks_restore,
             // 终端自定义背景
+            commands::backgrounds::backgrounds_list,
+            commands::backgrounds::backgrounds_save,
+            commands::backgrounds::backgrounds_delete,
             commands::backgrounds::backgrounds_list_for_sync,
             commands::backgrounds::backgrounds_restore,
+            // 应用目录与录制/导出本地文件
+            commands::app_paths::app_resolve_subdir,
+            commands::app_paths::app_ensure_dir,
+            commands::app_paths::app_write_text_file,
+            commands::app_paths::app_write_binary_file,
+            commands::app_paths::app_read_text_file,
+            commands::app_paths::app_read_binary_file,
+            // 常驻会话录制写引擎
+            commands::recording::recording_open,
+            commands::recording::recording_append,
+            commands::recording::recording_event,
+            commands::recording::recording_flush,
+            commands::recording::recording_close,
             // 窗口管理
             commands::window::window_create,
             commands::window::window_list_all,
@@ -674,6 +695,7 @@ pub fn run() {
                 });
                 crate::serial::close_all_sessions();
                 crate::local_shell::close_all_sessions();
+                crate::commands::recording::close_all_recordings();
             }
         });
 }

@@ -95,10 +95,11 @@ export function ConfirmDialog({
     >
       <DialogContent
         className={cn('max-w-[420px] p-6 gap-4 overflow-hidden', widthClass)}
+        showCloseButton={false}
         onKeyDown={handleKeyDown}
-        onInteractOutside={(e) => { if (pending) e.preventDefault() }}
-        onPointerDownOutside={(e) => { if (pending) e.preventDefault() }}
-        onEscapeKeyDown={(e) => { if (pending) e.preventDefault() }}
+        onInteractOutside={(e) => { e.preventDefault() }}
+        onPointerDownOutside={(e) => { e.preventDefault() }}
+        onEscapeKeyDown={(e) => { if (pending || variant === 'destructive') e.preventDefault() }}
       >
         <div className="flex items-start gap-3.5 pr-4">
           <div className={cn(

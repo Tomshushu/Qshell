@@ -1,11 +1,20 @@
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { AlertTriangle } from "lucide-react"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+
 export interface SftpOverwriteDialogProps {
   /** 仅需 title/description 用于展示；确认/取消由 onConfirm/onCancel 回调负责 */
-  pendingOverwrite: { title?: string; description?: string } | null;
-  onConfirm: () => void;
-  onCancel: () => void;
-  t: (key: string) => string;
+  pendingOverwrite: { title?: string; description?: string } | null
+  onConfirm: () => void
+  onCancel: () => void
+  t: (key: string) => string
 }
 
 export function SftpOverwriteDialog({
@@ -18,38 +27,51 @@ export function SftpOverwriteDialog({
     <Dialog
       open={!!pendingOverwrite}
       onOpenChange={(open) => {
-        if (!open) onCancel();
+        if (!open) onCancel()
       }}
     >
-      <DialogContent className="max-w-md p-0 overflow-hidden gap-0 bg-background">
-        <div className="px-6 pt-5 pb-3">
-          <DialogTitle className="text-base font-semibold text-foreground">
-            {pendingOverwrite?.title ?? t("sftp_rename_overwrite_title")}
-          </DialogTitle>
+      <DialogContent
+        className="max-w-[420px] gap-4 overflow-hidden"
+        showCloseButton={false}
+        onInteractOutside={(e) => e.preventDefault()}
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
+        <div className="flex items-start gap-3.5 pr-4">
+          <div className="shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border border-warning/20 bg-warning/10 text-warning">
+            <AlertTriangle className="h-5 w-5" />
+          </div>
+          <div className="flex-1 min-w-0 pt-0.5">
+            <DialogHeader className="p-0 text-left sm:text-left space-y-1">
+              <DialogTitle className="text-base font-semibold text-foreground tracking-tight">
+                {pendingOverwrite?.title ?? t("sftp_rename_overwrite_title")}
+              </DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground leading-relaxed break-words">
+                {pendingOverwrite?.description ?? ""}
+              </DialogDescription>
+            </DialogHeader>
+          </div>
         </div>
-        <div className="px-6 pb-4">
-          <p className="min-w-0 max-w-full whitespace-pre-wrap break-words text-sm text-muted-foreground leading-relaxed [overflow-wrap:anywhere]">
-            {pendingOverwrite?.description ?? ""}
-          </p>
-        </div>
-        <div className="px-6 pb-5 flex flex-wrap justify-end gap-2">
+
+        <DialogFooter className="flex justify-end gap-2 pt-2 sm:justify-end">
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
+            className="h-8 rounded-lg text-xs"
             onClick={onCancel}
-            className="h-8 text-foreground hover:bg-muted"
           >
             {t("sftp_cancel")}
           </Button>
           <Button
+            variant="destructive"
             size="sm"
+            className="h-8 px-4 rounded-lg text-xs font-medium shadow-xs"
             onClick={onConfirm}
-            className="h-8 px-4 bg-red-500 hover:bg-red-600 text-white"
           >
             {t("sftp_overwrite")}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

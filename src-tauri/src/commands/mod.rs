@@ -44,6 +44,8 @@ pub mod local_shell;
 pub mod tags;
 pub mod updater;
 pub mod backgrounds;
+pub mod app_paths;
+pub mod recording;
 pub mod mcp_client;
 pub mod tray;
 pub mod desktop_integration;

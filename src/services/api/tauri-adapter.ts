@@ -71,7 +71,9 @@ import type {
   ForwardSpec,
   ForwardInfo,
   TagRow,
+  RecordingFileStatus,
   SyncBackgroundItem,
+  UserBackgroundItem,
   LogBookmark,
   McpPluginView,
   McpPluginConfigInput,
@@ -2422,11 +2424,110 @@ export const tauriAdapter: BackendAdapter = {
 
   // ==================== 终端自定义背景图片/视频 ====================
   backgrounds: {
+    async list(): Promise<UserBackgroundItem[]> {
+      return safeInvoke<UserBackgroundItem[]>("backgrounds_list");
+    },
+    async save(kind: "image" | "video", fileName: string, bytes: Uint8Array): Promise<string> {
+      const dotIdx = fileName.lastIndexOf(".");
+      const ext = dotIdx >= 0 ? fileName.slice(dotIdx).toLowerCase() : "";
+      const rawStem = dotIdx > 0 ? fileName.slice(0, dotIdx) : fileName;
+      const safeBase = (rawStem.replace(/[^\w.-]/g, "_") || "img").slice(-40);
+      try {
+        return await invoke<string>("backgrounds_save", bytes, {
+          headers: {
+            "x-bg-kind": kind,
+            "x-bg-ext": ext,
+            "x-bg-name-base": safeBase,
+          },
+        });
+      } catch (e) {
+        const message =
+          typeof e === "string" ? e : ((e as Error).message || String(e));
+        throw new Error(message, { cause: e });
+      }
+    },
+    async delete(path: string): Promise<void> {
+      await safeInvoke<void>("backgrounds_delete", { path });
+    },
     async listForSync(): Promise<SyncBackgroundItem[]> {
       return safeInvoke<SyncBackgroundItem[]>("backgrounds_list_for_sync");
     },
     async restore(items: SyncBackgroundItem[]): Promise<number> {
       return safeInvoke<number>("backgrounds_restore", { items });
+    },
+  },
+
+  // ==================== 应用数据目录与本地录制/导出文件 ====================
+  appPaths: {
+    async resolveSubdir(subdir: string, ensureExists = true): Promise<string> {
+      return safeInvoke<string>("app_resolve_subdir", { subdir, ensureExists });
+    },
+    async ensureDir(path: string): Promise<string> {
+      return safeInvoke<string>("app_ensure_dir", { path });
+    },
+    async writeTextFile(path: string, content: string, append = false): Promise<void> {
+      await safeInvoke<void>("app_write_text_file", { path, content, append });
+    },
+    async writeBinaryFile(path: string, bytes: Uint8Array): Promise<void> {
+      try {
+        await invoke<void>("app_write_binary_file", bytes, {
+          headers: {
+            "x-file-path": encodeURIComponent(path),
+          },
+        });
+      } catch (e) {
+        const message =
+          typeof e === "string" ? e : ((e as Error).message || String(e));
+        throw new Error(message, { cause: e });
+      }
+    },
+    async readTextFile(path: string): Promise<string> {
+      return safeInvoke<string>("app_read_text_file", { path });
+    },
+    async readBinaryFile(path: string): Promise<Uint8Array> {
+      const buf = await safeInvoke<ArrayBuffer>("app_read_binary_file", { path });
+      return new Uint8Array(buf);
+    },
+  },
+
+  // ==================== 常驻会话录制写引擎 ====================
+  recording: {
+    async open(params): Promise<RecordingFileStatus> {
+      return safeInvoke<RecordingFileStatus>("recording_open", params);
+    },
+    async append(
+      recordingId: string,
+      bytes: Uint8Array,
+      options?: { stripAnsi?: boolean; atMs?: number },
+    ): Promise<RecordingFileStatus> {
+      try {
+        return await invoke<RecordingFileStatus>("recording_append", bytes, {
+          headers: {
+            "x-recording-id": encodeURIComponent(recordingId),
+            "x-strip-ansi": options?.stripAnsi === false ? "0" : "1",
+            "x-at-ms": String(Math.max(0, Math.round(options?.atMs ?? 0))),
+          },
+        });
+      } catch (e) {
+        const message =
+          typeof e === "string" ? e : ((e as Error).message || String(e));
+        throw new Error(message, { cause: e });
+      }
+    },
+    async writeEvent(recordingId: string, eventLine: string): Promise<void> {
+      await safeInvoke<void>("recording_event", { recordingId, eventLine });
+    },
+    async flush(recordingId: string): Promise<RecordingFileStatus> {
+      return safeInvoke<RecordingFileStatus>("recording_flush", { recordingId });
+    },
+    async close(
+      recordingId: string,
+      finalEventLine?: string,
+    ): Promise<RecordingFileStatus | null> {
+      return safeInvoke<RecordingFileStatus | null>("recording_close", {
+        recordingId,
+        finalEventLine,
+      });
     },
   },
 

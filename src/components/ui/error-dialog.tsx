@@ -17,6 +17,8 @@ interface ErrorDialogProps {
   open: boolean
   title?: string
   message: string
+  /** 是否已经过上层（如 formatSftpError）友好化处理；为 true 时跳过二次友好化以保留逐条路径明细 */
+  preformatted?: boolean
   onClose: () => void
 }
 
@@ -24,18 +26,25 @@ export function ErrorDialog({
   open,
   title,
   message,
+  preformatted = false,
   onClose,
 }: ErrorDialogProps) {
   const { t } = useTranslation()
-  // 只向用户展示一句友好概括，底层技术信息不再暴露
-  const { message: friendlyMessage } = friendlyError(message)
+  // 未预先格式化的原始技术错误只展示友好概括；已经 formatSftpError 处理的多行业务错误则保留明细
+  const friendlyMessage = preformatted ? message : friendlyError(message).message
   // 错误对话框弹出时播放 Error 音，关闭时不响（避免干扰）
   useEffect(() => {
     if (open) playSound(SoundType.Error)
   }, [open])
   return (
     <Dialog open={open} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-w-[420px] gap-4 overflow-hidden">
+      <DialogContent
+        className="max-w-[420px] gap-4 overflow-hidden"
+        showCloseButton={false}
+        onInteractOutside={(e) => e.preventDefault()}
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
         <div className="flex items-start gap-3.5 pr-4">
           <div className="shrink-0 flex items-center justify-center h-10 w-10 rounded-xl border border-destructive/20 bg-destructive/10 text-destructive">
             <XCircle className="h-5 w-5" />
