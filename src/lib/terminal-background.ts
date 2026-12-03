@@ -1,20 +1,16 @@
 /**
- * 终端动态背景（视频）文件管理。
+ * 终端动态背景（视频）与用户图片库文件管理。
  *
- * 视频文件体积大（5-50MB），无法用 base64 内联到 localStorage。
- * 方案：保存到 Tauri appDataDir/backgrounds/ 目录，主题中只存文件名/路径。
+ * 所有磁盘读写与目录扫描均由 Rust 后端 commands 执行（appDataDir/backgrounds/），
+ * 避免前端 plugin-fs 在 Linux/Ubuntu 上触发 deny-webview-data-linux ($APPLOCALDATA == $APPDATA) 拦截；
  * 渲染时通过 convertFileSrc 转为 asset:// URL，由 webview 直接流式加载，不读入内存。
  *
  * GIF/动态 WebP 体积小（<5MB），仍用 base64 内联存储，复用现有图片上传流程。
  */
 
-import { appDataDir, join } from '@tauri-apps/api/path'
-import { mkdir, writeFile, remove, exists, readDir } from '@tauri-apps/plugin-fs'
 import { convertFileSrc } from '@tauri-apps/api/core'
+import { backend } from '@/services/api'
 import { translate } from '@/i18n'
-
-/** 视频文件目录名（相对 appDataDir） */
-const BG_DIR_NAME = 'backgrounds'
 
 /** 支持的视频扩展名 */
 const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.ogv', '.mov']
@@ -67,28 +63,27 @@ export function isImageFile(filename: string): boolean {
   return IMAGE_EXTENSIONS.some((ext) => lower.endsWith(ext))
 }
 
-/**
- * 获取背景文件目录绝对路径（appDataDir/backgrounds/），自动创建目录。
- * 非 Tauri 环境返回空字符串。
- */
-async function getBgDir(): Promise<string> {
-  if (!isTauri()) return ''
-  const dir = await appDataDir()
-  const bgDir = await join(dir, BG_DIR_NAME)
-  if (!(await exists(bgDir))) {
-    // 目录创建失败需抛出，否则后续 writeFile 会以更模糊的错误失败
-    await mkdir(bgDir, { recursive: true })
+async function saveMediaViaBackend(kind: 'image' | 'video', file: File): Promise<string> {
+  if (!backend?.backgrounds) {
+    throw new Error(translate('bg_err_desktop_only'))
   }
-  return bgDir
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  try {
+    return await backend.backgrounds.save(kind, file.name, bytes)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    throw new Error(
+      translate('bg_err_write_video_failed').replace('{path}', file.name).replace('{msg}', msg),
+      { cause: err },
+    )
+  }
 }
 
 /**
  * 将用户上传的视频背景文件保存至 appDataDir/backgrounds/ 目录。
- * 使用 fs.writeFile 离线保存，后续直接由 convertFileSrc 加载，
- * 避免 Data URL / Blob URL 跨页面丢失或占用大量内存。
  *
  * @param file 用户选择的原生 File 对象
- * @returns 保存后的绝对路径；非 Tauri 环境或失败返回空字符串
+ * @returns 保存后的绝对路径；非 Tauri 环境或失败抛出错误
  */
 export async function saveVideoBackground(file: File): Promise<string> {
   if (!isTauri()) {
@@ -101,24 +96,7 @@ export async function saveVideoBackground(file: File): Promise<string> {
   if (!VIDEO_EXTENSIONS.includes(ext)) {
     throw new Error(translate('bg_err_unsupported_video').replace('{ext}', ext))
   }
-  const bgDir = await getBgDir()
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
-  const filename = `bg-${id}${ext}`
-  const filePath = await join(bgDir, filename)
-  // 大文件分块写入，避免一次性 arrayBuffer 占用过多内存
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  try {
-    await writeFile(filePath, bytes)
-  } catch (err) {
-    // 写入失败时清理空文件，并附带路径信息便于排查
-    await remove(filePath).catch(() => {})
-    const msg = err instanceof Error ? err.message : String(err)
-    throw new Error(
-      translate('bg_err_write_video_failed').replace('{path}', filePath).replace('{msg}', msg),
-      { cause: err },
-    )
-  }
-  return filePath
+  return saveMediaViaBackend('video', file)
 }
 
 /**
@@ -126,11 +104,9 @@ export async function saveVideoBackground(file: File): Promise<string> {
  * 切换/清除背景时调用，避免磁盘残留无用文件。
  */
 export async function deleteVideoBackground(videoPath: string): Promise<void> {
-  if (!isTauri() || !videoPath) return
+  if (!isTauri() || !videoPath || !backend?.backgrounds) return
   try {
-    if (await exists(videoPath)) {
-      await remove(videoPath)
-    }
+    await backend.backgrounds.delete(videoPath)
   } catch {
     // 删除失败不阻塞（文件可能已被移走）
   }
@@ -178,60 +154,25 @@ export async function saveImageBackground(file: File): Promise<string> {
   if (!IMAGE_EXTENSIONS.includes(ext)) {
     throw new Error(translate('thm_bg_unsupported_format'))
   }
-  const bgDir = await getBgDir()
-  // 用时间戳+随机串生成稳定文件名，避免重名覆盖
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
-  const safeBase = (file.name.replace(/[^\w.-]/g, '_').replace(/\.[^.]+$/, '') || 'img').slice(-40)
-  const filename = `lib-${id}-${safeBase}${ext}`
-  const filePath = await join(bgDir, filename)
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  try {
-    await writeFile(filePath, bytes)
-  } catch (err) {
-    await remove(filePath).catch(() => {})
-    const msg = err instanceof Error ? err.message : String(err)
-    throw new Error(
-      translate('bg_err_write_video_failed').replace('{path}', filePath).replace('{msg}', msg),
-      { cause: err },
-    )
-  }
-  return filePath
+  return saveMediaViaBackend('image', file)
 }
 
 /**
- * 扫描 appDataDir/backgrounds/ 目录，自动识别并返回所有图片库条目。
- * 与视频文件共存于同目录，这里只筛出图片（按扩展名）。
+ * 扫描 appDataDir/backgrounds/ 目录，返回所有图片与视频库条目。
  * 非 Tauri 环境返回空数组。
  *
  * @returns UserBackground[]（按文件名排序）
  */
 export async function listUserBackgrounds(): Promise<UserBackground[]> {
-  if (!isTauri()) return []
-  const bgDir = await getBgDir()
-  let entries: Awaited<ReturnType<typeof readDir>>
-  try {
-    entries = await readDir(bgDir)
-  } catch {
-    // 目录尚不存在（从未上传过）时返回空列表
-    return []
-  }
-  const list: UserBackground[] = []
-  for (const entry of entries) {
-    if (entry.isDirectory) continue
-    const name = entry.name
-    const lower = name.toLowerCase()
-    const isImg = IMAGE_EXTENSIONS.some((ext) => lower.endsWith(ext))
-    const isVid = VIDEO_EXTENSIONS.some((ext) => lower.endsWith(ext))
-    if (!isImg && !isVid) continue
-    const path = await join(bgDir, name)
-    list.push({
-      id: name,
-      name,
-      path,
-      url: convertFileSrc(path),
-      type: isVid ? 'video' : 'image',
-    })
-  }
+  if (!isTauri() || !backend?.backgrounds) return []
+  const items = await backend.backgrounds.list()
+  const list: UserBackground[] = items.map((item) => ({
+    id: item.id,
+    name: item.name,
+    path: item.path,
+    url: convertFileSrc(item.path),
+    type: item.mediaType,
+  }))
   list.sort((a, b) => a.name.localeCompare(b.name))
   return list
 }
@@ -250,11 +191,9 @@ export function getUserImageSrc(path: string): string {
  * 不会校验该背景是否正被某主题使用——调用方应自行处理「正在使用则先清除」。
  */
 export async function deleteUserBackground(path: string): Promise<void> {
-  if (!isTauri() || !path) return
+  if (!isTauri() || !path || !backend?.backgrounds) return
   try {
-    if (await exists(path)) {
-      await remove(path)
-    }
+    await backend.backgrounds.delete(path)
   } catch {
     // 删除失败不阻塞
   }

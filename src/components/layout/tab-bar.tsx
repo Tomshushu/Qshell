@@ -166,7 +166,7 @@ export function TabBar() {
       {/* 中间区域：统一标签条（SFTP 固定标签由上方按钮承载，不在条内渲染） */}
       <TabStrip tabs={nonSftpTabs} className="flex-1 overflow-hidden" />
 
-      {/* 右侧：应用锁（Termius 风格离席锁定） */}
+      {/* 右侧：应用锁（离席安全锁定） */}
       <Button
         variant="ghost"
         size="sm"

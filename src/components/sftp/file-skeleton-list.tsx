@@ -8,7 +8,7 @@ interface FileSkeletonListProps {
 }
 
 /**
- * 现代文件目录加载骨架屏组件 (对标 Termius / VS Code)
+ * 现代文件目录加载骨架屏组件
  * 在冷加载未命中缓存时提供极速视觉占位，彻底消除"旧目录半透明卡顿停滞"的不适感
  */
 export function FileSkeletonList({

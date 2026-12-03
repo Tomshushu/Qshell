@@ -328,7 +328,7 @@ export function suggestHistory(
       daysAgo < 0.04 ? 36 : daysAgo < 7 ? 30 - daysAgo * 3 : Math.max(0, 10 - (daysAgo - 7))
 
     // 4. 主机与服务器隔离检查 (Server Isolation)
-    // 行业标杆实践（对标 Atuin host-filter 与 Termius Host 隔离）：
+    // 按主机隔离命令历史上下文（Host-scoped History Isolation）：
     // - 若当前处于特定主机 (curServerId 存在)，仅推荐在该主机真实执行过的历史；
     //   彻底杜绝 A 服务器专有的容器名、私有路径、数据库参数跨服渗透到 B 服务器。
     // - 若当前未指定主机（如本地未绑定上下文），仅排除那些明确打标在远程服务器的历史。

@@ -34,6 +34,7 @@ pub struct UpdateMetadata {
     pub date: Option<String>,
     pub body: Option<String>,
     pub raw_json: serde_json::Value,
+    pub download_url: String,
 }
 
 #[derive(Serialize)]
@@ -41,6 +42,7 @@ pub struct UpdateMetadata {
 pub struct CheckUpdateResponse {
     pub update: Option<UpdateMetadata>,
     pub report: UpdaterMirrorsReport,
+    pub active_channel: String,
 }
 
 /// 快速探测单个镜像源连通性与网络响应耗时（毫秒）
@@ -145,23 +147,25 @@ pub async fn check_update_with_mirror<R: Runtime>(
     let report = probe_updater_mirrors().await;
 
     // 决定实际优先查询的通道
-    let chosen = match preferred_channel.as_deref() {
-        Some("gitee") => "gitee",
-        Some("github") => "github",
-        _ => report.preferred.as_str(),
+    let explicit_channel = match preferred_channel.as_deref() {
+        Some("gitee") => Some("gitee"),
+        Some("github") => Some("github"),
+        _ => None,
     };
+    let chosen = explicit_channel.unwrap_or(report.preferred.as_str());
 
-    // 动态排列优先级端点：最快的排在第一位，备用排在第二位
-    let ordered_endpoints = if chosen == "github" {
-        vec![
+    // 手动指定通道时仅请求对应源，确保切换生效且不静默回退；自动模式按延迟优先并保留备用源
+    let ordered_endpoints = match explicit_channel {
+        Some("github") => vec![Url::parse(GITHUB_ENDPOINT).map_err(|e| e.to_string())?],
+        Some("gitee") => vec![Url::parse(GITEE_ENDPOINT).map_err(|e| e.to_string())?],
+        _ if chosen == "github" => vec![
             Url::parse(GITHUB_ENDPOINT).map_err(|e| e.to_string())?,
             Url::parse(GITEE_ENDPOINT).map_err(|e| e.to_string())?,
-        ]
-    } else {
-        vec![
+        ],
+        _ => vec![
             Url::parse(GITEE_ENDPOINT).map_err(|e| e.to_string())?,
             Url::parse(GITHUB_ENDPOINT).map_err(|e| e.to_string())?,
-        ]
+        ],
     };
 
     let mut builder = webview.updater_builder();
@@ -171,8 +175,15 @@ pub async fn check_update_with_mirror<R: Runtime>(
     let updater = builder.build().map_err(|e| e.to_string())?;
     let update = updater.check().await.map_err(|e| e.to_string())?;
 
+    let mut active_channel = chosen.to_string();
     let update_meta = if let Some(update) = update {
         let date_str = update.date.as_ref().map(|d| d.to_string());
+        let download_url = update.download_url.to_string();
+        if download_url.contains("github.com") {
+            active_channel = "github".to_string();
+        } else if download_url.contains("gitee.com") {
+            active_channel = "gitee".to_string();
+        }
         Some(UpdateMetadata {
             rid: webview.resources_table().add(update.clone()),
             current_version: update.current_version.clone(),
@@ -180,6 +191,7 @@ pub async fn check_update_with_mirror<R: Runtime>(
             date: date_str,
             body: update.body.clone(),
             raw_json: update.raw_json.clone(),
+            download_url,
         })
     } else {
         None
@@ -188,5 +200,6 @@ pub async fn check_update_with_mirror<R: Runtime>(
     Ok(CheckUpdateResponse {
         update: update_meta,
         report,
+        active_channel,
     })
 }

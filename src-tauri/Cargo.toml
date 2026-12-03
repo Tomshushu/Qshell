@@ -1,6 +1,6 @@
 [package]
 name = "qshell"
-version = "1.0.22"
+version = "1.0.23"
 description = "Qshell - Tauri Edition"
 authors = ["Qshell Community"]
 edition = "2021"
@@ -81,7 +81,7 @@ libloading = "0.8"
 
 # Windows API（用于获取全局鼠标位置和按键状态，支持跨窗口拖拽合并；磁盘空间查询）
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Storage_FileSystem", "Win32_Security_Authentication_Identity", "Win32_Security_Credentials"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Devices_Communication", "Win32_System_IO", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Storage_FileSystem", "Win32_Security_Authentication_Identity", "Win32_Security_Credentials"] }
 
 [profile.release]
 lto = true

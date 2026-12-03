@@ -49,16 +49,31 @@ function formatBytes(bytes: number): string {
 function MirrorStatusCard({
   report,
   preferredMirror,
+  activeChannel,
+  downloadUrl,
+  disabled,
   setPreferredMirror,
   onRefresh,
 }: {
   report: UpdaterMirrorsReport | null
   preferredMirror: PreferredMirror
+  activeChannel: 'gitee' | 'github' | null
+  downloadUrl?: string
+  disabled?: boolean
   setPreferredMirror: (mirror: PreferredMirror) => void
   onRefresh: () => void
 }) {
   const { t } = useTranslation()
   if (!report) return null
+
+  const currentChannel =
+    preferredMirror === 'auto' ? (activeChannel ?? report.preferred) : preferredMirror
+
+  const handleSelect = (mirror: PreferredMirror) => {
+    if (disabled) return
+    setPreferredMirror(mirror)
+    onRefresh()
+  }
 
   return (
     <div className="p-2.5 rounded-xl border border-border/70 bg-muted/20 text-xs space-y-2">
@@ -76,15 +91,13 @@ function MirrorStatusCard({
               <button
                 key={m}
                 type="button"
-                className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+                disabled={disabled}
+                className={`px-1.5 py-0.5 rounded text-[10px] transition-colors disabled:opacity-50 ${
                   active
                     ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                     : 'hover:bg-accent text-muted-foreground'
                 }`}
-                onClick={() => {
-                  setPreferredMirror(m)
-                  onRefresh()
-                }}
+                onClick={() => handleSelect(m)}
               >
                 {label}
               </button>
@@ -95,47 +108,72 @@ function MirrorStatusCard({
 
       <div className="grid grid-cols-2 gap-2 pt-0.5">
         {/* Gitee 节点 */}
-        <div
-          className={`flex items-center justify-between p-2 rounded-lg border text-[11px] transition-all ${
-            report.preferred === 'gitee'
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => handleSelect('gitee')}
+          className={`flex items-center justify-between p-2 rounded-lg border text-[11px] transition-all text-left cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+            currentChannel === 'gitee'
               ? 'border-emerald-500/50 bg-emerald-500/10 text-foreground font-medium shadow-2xs'
-              : 'border-border/60 bg-background/50 text-muted-foreground'
+              : 'border-border/60 bg-background/50 text-muted-foreground hover:bg-accent/50'
           }`}
         >
           <div className="flex items-center gap-1 min-w-0">
             <span className="truncate">{t('ota_mirror_gitee')}</span>
             {report.preferred === 'gitee' && (
-              <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500 text-white font-bold shrink-0">
+              <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-semibold shrink-0">
                 {t('ota_mirror_preferred')}
               </span>
             )}
+            {currentChannel === 'gitee' && (
+              <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500 text-white font-bold shrink-0">
+                {t('ota_mirror_active')}
+              </span>
+            )}
           </div>
-          <span className="font-mono text-[10px] shrink-0">
+          <span className="font-mono text-[10px] shrink-0 ml-1">
             {report.gitee.available ? `${report.gitee.latencyMs}ms` : t('ota_mirror_offline')}
           </span>
-        </div>
+        </button>
 
         {/* GitHub 节点 */}
-        <div
-          className={`flex items-center justify-between p-2 rounded-lg border text-[11px] transition-all ${
-            report.preferred === 'github'
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => handleSelect('github')}
+          className={`flex items-center justify-between p-2 rounded-lg border text-[11px] transition-all text-left cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+            currentChannel === 'github'
               ? 'border-emerald-500/50 bg-emerald-500/10 text-foreground font-medium shadow-2xs'
-              : 'border-border/60 bg-background/50 text-muted-foreground'
+              : 'border-border/60 bg-background/50 text-muted-foreground hover:bg-accent/50'
           }`}
         >
           <div className="flex items-center gap-1 min-w-0">
             <span className="truncate">{t('ota_mirror_github')}</span>
             {report.preferred === 'github' && (
-              <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500 text-white font-bold shrink-0">
+              <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-semibold shrink-0">
                 {t('ota_mirror_preferred')}
               </span>
             )}
+            {currentChannel === 'github' && (
+              <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500 text-white font-bold shrink-0">
+                {t('ota_mirror_active')}
+              </span>
+            )}
           </div>
-          <span className="font-mono text-[10px] shrink-0">
+          <span className="font-mono text-[10px] shrink-0 ml-1">
             {report.github.available ? `${report.github.latencyMs}ms` : t('ota_mirror_timeout')}
           </span>
-        </div>
+        </button>
       </div>
+
+      {downloadUrl && (
+        <div className="flex items-center gap-1.5 pt-1 border-t border-border/50 text-[10px] text-muted-foreground">
+          <span className="shrink-0 font-medium">{t('ota_download_url_label')}</span>
+          <span className="font-mono truncate select-all text-foreground/80" title={downloadUrl}>
+            {downloadUrl}
+          </span>
+        </div>
+      )}
     </div>
   )
 }
@@ -158,6 +196,7 @@ export function UpdateDialog() {
     skipVersion,
     preferredMirror,
     mirrorReport,
+    activeChannel,
     setPreferredMirror,
   } = useUpdaterStore()
 
@@ -240,8 +279,11 @@ export function UpdateDialog() {
               <MirrorStatusCard
                 report={mirrorReport}
                 preferredMirror={preferredMirror}
-                setPreferredMirror={setPreferredMirror}
+                activeChannel={activeChannel}
+                downloadUrl={updateInfo?.downloadUrl}
+                disabled={isDownloading}
                 onRefresh={() => void checkForUpdates(false)}
+                setPreferredMirror={setPreferredMirror}
               />
 
               {/* 备用直链下载 */}
@@ -307,8 +349,11 @@ export function UpdateDialog() {
               <MirrorStatusCard
                 report={mirrorReport}
                 preferredMirror={preferredMirror}
-                setPreferredMirror={setPreferredMirror}
+                activeChannel={activeChannel}
+                downloadUrl={updateInfo?.downloadUrl}
+                disabled={isDownloading}
                 onRefresh={() => void checkForUpdates(false)}
+                setPreferredMirror={setPreferredMirror}
               />
 
               <div className="flex justify-end pt-1">
@@ -339,8 +384,11 @@ export function UpdateDialog() {
               <MirrorStatusCard
                 report={mirrorReport}
                 preferredMirror={preferredMirror}
-                setPreferredMirror={setPreferredMirror}
+                activeChannel={activeChannel}
+                downloadUrl={updateInfo?.downloadUrl}
+                disabled={isDownloading}
                 onRefresh={() => void checkForUpdates(false)}
+                setPreferredMirror={setPreferredMirror}
               />
 
               {/* 更新日志详情 */}

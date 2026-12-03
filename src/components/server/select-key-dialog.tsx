@@ -255,7 +255,7 @@ export function SelectKeyDialog({
 
   return (
     <>
-      {/* 选择私钥模态框 (FinalShell 样式) */}
+      {/* 选择私钥模态框 */}
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-[480px] w-[min(480px,calc(100vw-2rem))] p-0 gap-0 overflow-hidden border border-border/80 bg-background rounded-xl shadow-2xl">
           <DialogHeader className="px-4 py-2.5 border-b border-border/60 bg-muted/20 flex flex-row items-center justify-between">
@@ -369,7 +369,7 @@ export function SelectKeyDialog({
         </DialogContent>
       </Dialog>
 
-      {/* 导入私钥模态框 (FinalShell 样式) */}
+      {/* 导入私钥模态框 */}
       <Dialog open={importKeyModalOpen} onOpenChange={setImportKeyModalOpen}>
         <DialogContent className="max-w-[400px] w-[min(400px,calc(100vw-2rem))] p-0 gap-0 overflow-hidden border border-border/80 bg-background rounded-xl shadow-2xl">
           <DialogHeader className="px-4 py-2.5 border-b border-border/60 bg-muted/20 flex flex-row items-center justify-between">

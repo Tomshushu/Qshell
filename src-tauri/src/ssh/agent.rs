@@ -1,6 +1,6 @@
 //! SSH Agent 客户端：跨平台（Unix ssh-agent + Windows Pageant）
 //!
-//! 对齐 Termius / MobaXterm / SecureCRT 的 Agent 认证能力：
+//! SSH Agent 认证能力实现：
 //! - Unix: 通过 `SSH_AUTH_SOCK` 环境变量连接 Unix domain socket
 //! - Windows: 优先连接系统 OpenSSH Agent 管道，兼容 Pageant/MobaXterm 管道
 //!

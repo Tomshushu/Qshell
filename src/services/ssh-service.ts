@@ -2381,7 +2381,7 @@ export const sshService = {
     return backend.backgrounds.restore(items);
   },
 
-  // ==================== SSH 密钥管理（对齐 Termius/MobaXterm/SecureCRT） ====================
+  // ==================== SSH 密钥管理 ====================
   /**
    * 在应用内生成 SSH 密钥对并保存为 OpenSSH 格式文件
    *
@@ -2420,7 +2420,7 @@ export const sshService = {
     return backend.ssh.keys.listPkcs11Identities(libraryPath, pin);
   },
 
-  // ==================== 串口 Serial / COM 协议（Xshell 级功能） ====================
+  // ==================== 串口 Serial / COM 协议 ====================
   /** 枚举系统中所有可用的物理与 USB 虚拟串口 */
   async listSerialPorts(): Promise<SerialPortInfo[]> {
     if (!backend) return [];
@@ -2550,7 +2550,8 @@ export const sshService = {
     try {
       let binary = '';
       for (let i = 0; i < bytes.length; i += 0x8000) {
-        binary += String.fromCharCode(...bytes.slice(i, i + 0x8000));
+        const chunk = bytes.slice(i, i + 0x8000).map((b) => b & 0xff);
+        binary += String.fromCharCode(...chunk);
       }
       await this.shellZmodemWrite(sessionId, btoa(binary));
       return { success: true };
@@ -2560,6 +2561,62 @@ export const sshService = {
   },
 
   // ==================== 串口 IAP 固件升级 ====================
+
+  async startSerialCapture(
+    sessionId: string,
+    filePath: string,
+    mode: 'text' | 'raw' = 'text',
+  ): Promise<import('./api/types').SerialCaptureStatus> {
+    if (!backend) throw new Error(NOT_AVAILABLE);
+    return backend.serial.startCapture(sessionId, filePath, mode);
+  },
+
+  async stopSerialCapture(sessionId: string): Promise<import('./api/types').SerialCaptureStatus> {
+    if (!backend) throw new Error(NOT_AVAILABLE);
+    return backend.serial.stopCapture(sessionId);
+  },
+
+  async getSerialCaptureStatus(sessionId: string): Promise<import('./api/types').SerialCaptureStatus> {
+    if (!backend) return { active: false, filePath: null, mode: 'text', bytesWritten: 0 };
+    return backend.serial.getCaptureStatus(sessionId);
+  },
+
+  async pulseSerialResetPreset(sessionId: string, preset: string): Promise<OperationResult> {
+    if (!backend) return { success: false, error: NOT_AVAILABLE };
+    try {
+      await backend.serial.pulseResetPreset(sessionId, preset);
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  },
+
+  async reconfigureSerial(params: {
+    sessionId: string;
+    baudRate: number;
+    dataBits?: number;
+    stopBits?: number;
+    parity?: string;
+    flowControl?: string;
+  }): Promise<OperationResult> {
+    if (!backend) return { success: false, error: NOT_AVAILABLE };
+    try {
+      await backend.serial.reconfigure(params);
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  },
+
+  async clearSerialBuffers(sessionId: string, resetCounters = false): Promise<OperationResult> {
+    if (!backend) return { success: false, error: NOT_AVAILABLE };
+    try {
+      await backend.serial.clearBuffers(sessionId, resetCounters);
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  },
 
   /** 解析本地固件（.bin 或 .hex），获取大小、CRC32、SHA256、HEX 基地址 */
   async parseFirmware(filePath: string): Promise<import('./api/types').FirmwareInfo> {

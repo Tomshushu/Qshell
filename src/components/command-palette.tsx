@@ -13,6 +13,7 @@ import {
   Settings as SettingsIcon,
   Upload,
   Terminal,
+  Cpu,
   FolderTree,
   Sun,
   Moon,
@@ -57,6 +58,8 @@ export function CommandPalette() {
   const openSettings = useSettingsDialogStore((s) => s.openSettings)
 
   const openTab = useAppStore((s) => s.openTab)
+  const openLocalTab = useAppStore((s) => s.openLocalTab)
+  const openSerialTab = useAppStore((s) => s.openSerialTab)
   const openSftpWithServers = useAppStore((s) => s.openSftpWithServers)
   const setTheme = useAppStore((s) => s.setTheme)
   const setUiStyle = useAppStore((s) => s.setUiStyle)
@@ -124,6 +127,22 @@ export function CommandPalette() {
       icon: <FolderTree className="h-4 w-4" />,
       run: () => openSftpWithServers([]),
     })
+    items.push({
+      id: 'local-terminal',
+      group: '操作',
+      label: '打开本地终端',
+      keywords: 'local shell terminal powershell cmd bash zsh 本地终端',
+      icon: <Terminal className="h-4 w-4 text-emerald-500" />,
+      run: () => openLocalTab(),
+    })
+    items.push({
+      id: 'serial-monitor',
+      group: '操作',
+      label: '打开串口调试',
+      keywords: 'serial com uart baud port 串口调试 串口工具',
+      icon: <Cpu className="h-4 w-4 text-amber-500" />,
+      run: () => openSerialTab(),
+    })
     // 外观 - 主题
     items.push({
       id: 'theme-light',
@@ -183,7 +202,7 @@ export function CommandPalette() {
       })
     }
     return items
-  }, [servers, serverGroups, openTab, openSftpWithServers, setTheme, setUiStyle, openSettings])
+  }, [servers, serverGroups, openTab, openLocalTab, openSerialTab, openSftpWithServers, setTheme, setUiStyle, openSettings])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()

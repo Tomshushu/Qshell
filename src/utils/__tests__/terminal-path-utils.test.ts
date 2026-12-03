@@ -3,6 +3,9 @@ import {
   isAbsolutePath,
   resolveRelativePath,
   extractPathFromShellTitle,
+  expandTildePath,
+  extractCommandFromPromptLine,
+  extractPathFromPromptLine,
 } from '../terminal-path-utils'
 
 describe('terminal-path-utils', () => {
@@ -81,6 +84,40 @@ describe('terminal-path-utils', () => {
       expect(extractPathFromShellTitle('Terminal 1')).toBeNull()
       expect(extractPathFromShellTitle('vim')).toBeNull()
       expect(extractPathFromShellTitle('user@host:~', '')).toBeNull() // no home provided
+    })
+  })
+
+  describe('expandTildePath', () => {
+    it('expands ~ and ~/subpath when homeDir is provided', () => {
+      expect(expandTildePath('~', '/home/ubuntu')).toBe('/home/ubuntu')
+      expect(expandTildePath('~/deploy/app', '/home/ubuntu/')).toBe('/home/ubuntu/deploy/app')
+      expect(expandTildePath('/var/log', '/home/ubuntu')).toBe('/var/log')
+      expect(expandTildePath('~/deploy', '')).toBeNull()
+    })
+  })
+
+  describe('extractCommandFromPromptLine', () => {
+    it('strips common shell prompt markers to return completed command text', () => {
+      expect(extractCommandFromPromptLine('ubuntu@box:/var/log$ cd /etc/nginx')).toBe('cd /etc/nginx')
+      expect(extractCommandFromPromptLine('[root@prod app]# cd ../logs')).toBe('cd ../logs')
+      expect(extractCommandFromPromptLine('ubuntu@box:~$ ')).toBe('')
+    })
+  })
+
+  describe('extractPathFromPromptLine', () => {
+    const home = '/home/ubuntu'
+
+    it('extracts directory paths from common SSH shell prompt lines', () => {
+      expect(extractPathFromPromptLine('ubuntu@server:/var/log/nginx$ ls -la', home)).toBe('/var/log/nginx')
+      expect(extractPathFromPromptLine('root@host:~/deploy# ', home)).toBe('/home/ubuntu/deploy')
+      expect(extractPathFromPromptLine('(venv) alice@prod:/opt/service$', home)).toBe('/opt/service')
+      expect(extractPathFromPromptLine('[root@prod /data/db]#', '/root')).toBe('/data/db')
+      expect(extractPathFromPromptLine('PS C:\\Users\\dev\\app> ', home)).toBe('C:\\Users\\dev\\app')
+    })
+
+    it('returns null for prompts that only show a relative basename or non-prompt text', () => {
+      expect(extractPathFromPromptLine('[root@prod nginx]# ', '/root')).toBeNull()
+      expect(extractPathFromPromptLine('Starting docker daemon...', home)).toBeNull()
     })
   })
 })

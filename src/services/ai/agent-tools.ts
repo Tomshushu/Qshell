@@ -9,6 +9,7 @@
  */
 
 import { backend, type ActiveMcpTool } from '@/services/api'
+import { sshService } from '@/services/ssh-service'
 import { useAppStore } from '@/store'
 import type { Server, ServerGroup } from '@/types'
 import type { AIExecutionMode } from '@/types/ai'
@@ -260,6 +261,58 @@ export const AGENT_TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'serial_read_output',
+      description:
+        '只读获取当前已连接串口工作台的最近终端输出缓冲、引脚信号（CTS/DSR/RI/CD）及累计收发流量，用于分析嵌入式日志、AT 响应或启动信息。',
+      parameters: {
+        type: 'object',
+        properties: {
+          sessionId: {
+            type: 'string',
+            description: '可选。指定串口会话 ID（serial- 前缀）；留空时自动匹配当前激活或唯一打开的串口标签页。',
+          },
+          maxLines: {
+            type: 'integer',
+            description: '返回末尾最大行数，默认 120 行，上限 400 行。',
+          },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'serial_send_command',
+      description:
+        '向当前已连接的串口会话发送受控单行查询或调试指令（如 AT+GMR、version、help、printenv 等）并等待回显。严禁发送擦除 Flash/出厂重置等破坏性指令。',
+      parameters: {
+        type: 'object',
+        properties: {
+          command: {
+            type: 'string',
+            description: '要发送到串口的单行指令正文（不含结尾换行符）。',
+          },
+          lineEnding: {
+            type: 'string',
+            enum: ['crlf', 'cr', 'lf', 'none'],
+            description: '换行后缀：crlf(\\r\\n, 默认)、cr(\\r)、lf(\\n) 或 none。',
+          },
+          waitMs: {
+            type: 'integer',
+            description: '发送后等待硬件回显的毫秒数，默认 600ms（范围 200–3000ms）。',
+          },
+          sessionId: {
+            type: 'string',
+            description: '可选。指定串口会话 ID；留空自动选取当前已连接的串口会话。',
+          },
+        },
+        required: ['command'],
+      },
+    },
+  },
 ]
 
 export interface AgentToolExecutionContext {
@@ -353,6 +406,8 @@ export function normalizeToolName(toolName: string): string {
   if (trimmed.includes('probe_server')) return 'probe_server'
   if (trimmed.includes('execute_readonly_command')) return 'execute_readonly_command'
   if (trimmed.includes('sftp_read_file')) return 'sftp_read_file'
+  if (trimmed.includes('serial_read_output')) return 'serial_read_output'
+  if (trimmed.includes('serial_send_command')) return 'serial_send_command'
   const mcpMatch = trimmed.match(/(mcp__[a-zA-Z0-9_-]+)/)
   if (mcpMatch) return mcpMatch[1]
   return trimmed
@@ -390,6 +445,7 @@ export function extractTextToolCalls(content: string): ExtractedToolCall[] {
         rawName.includes('probe') ||
         rawName.includes('command') ||
         rawName.includes('sftp') ||
+        rawName.includes('serial') ||
         rawName.includes('file'))
     ) {
       calls.push({
@@ -833,6 +889,156 @@ export async function executeAgentTool(
   // 直接通过 Rust MCP Client 引擎通信，不强依赖当前是否打开了 SSH 终端标签页
   if (normName.startsWith('mcp__')) {
     return executeExternalMcpTool(normName, args, context, startTime)
+  }
+
+  // 0.5 串口工作台直连工具：serial_read_output / serial_send_command（支持免建档瞬态串口）
+  if (normName === 'serial_read_output' || normName === 'serial_send_command') {
+    const appState = useAppStore.getState()
+    const requestedSid = typeof args.sessionId === 'string' ? args.sessionId.trim() : ''
+    let serialSid: string | undefined
+    if (requestedSid.startsWith('serial-')) {
+      serialSid = requestedSid
+    } else if (appState.activeTabId) {
+      serialSid = sshService.getTabSessionIds(appState.activeTabId).find((sid) => sid.startsWith('serial-'))
+    }
+    if (!serialSid && Array.isArray(appState.tabs)) {
+      for (const tab of appState.tabs) {
+        const candidate = sshService.getTabSessionIds(tab.id).find((sid) => sid.startsWith('serial-'))
+        if (candidate) {
+          serialSid = candidate
+          break
+        }
+      }
+    }
+
+    if (!serialSid) {
+      return {
+        success: false,
+        output: '💡 **当前没有已连接的串口会话**\n\n请先在串口工作台打开 COM / TTY 端口，再让 AI 读取日志或发送调试指令。',
+      }
+    }
+
+    if (normName === 'serial_read_output') {
+      const maxLines = Math.min(400, Math.max(10, typeof args.maxLines === 'number' ? args.maxLines : 120))
+      try {
+        const [historyRaw, signals, stats] = await Promise.all([
+          backend?.ssh?.getShellHistory ? backend.ssh.getShellHistory(serialSid) : Promise.resolve(''),
+          backend?.serial?.getSignals ? backend.serial.getSignals(serialSid).catch(() => null) : Promise.resolve(null),
+          backend?.serial?.getStats ? backend.serial.getStats(serialSid).catch(() => null) : Promise.resolve(null),
+        ])
+        const { clippedText } = clipFileLines(historyRaw || '', maxLines)
+        const metaParts: string[] = [`[Serial Session: ${serialSid}]`]
+        if (signals) {
+          metaParts.push(
+            `Signals: CTS=${signals.cts ? 1 : 0} DSR=${signals.dsr ? 1 : 0} CD=${signals.cd ? 1 : 0} RI=${signals.ri ? 1 : 0}`,
+          )
+        }
+        if (stats) {
+          metaParts.push(`Traffic: RX=${stats.rxBytes}B TX=${stats.txBytes}B`)
+        }
+        const report = `${metaParts.join(' | ')}\n\n${clippedText || '（当前串口接收缓冲为空）'}`
+        const policyRes = respond(report, {
+          tool: 'serial_read_output',
+          hostId: serialSid,
+          durationMs: Date.now() - startTime,
+          dangerous: isDangerMode,
+        })
+        return {
+          success: true,
+          output: policyRes.content[0].text,
+          rawTerminalOutput: report,
+          explanation: `只读采集串口会话 ${serialSid} 最近输出与硬件引脚状态`,
+        }
+      } catch (err: unknown) {
+        const msg = `读取串口输出失败: ${(err as Error)?.message || String(err)}`
+        const errRes = respondError(msg, { tool: 'serial_read_output', hostId: serialSid, dangerous: isDangerMode })
+        return { success: false, output: errRes.content[0].text }
+      }
+    }
+
+    // serial_send_command
+    const rawCmd = String(args.command || '').replace(/[\r\n]+$/, '')
+    if (!rawCmd.trim()) {
+      return { success: false, output: '错误：未提供要发送到串口的指令内容。' }
+    }
+    if (/[\r\n]/.test(rawCmd)) {
+      const blocked = '[安全网关拦截] 串口受控发送仅支持单行指令，禁止内嵌换行注入多条命令。'
+      const errRes = respondError(blocked, { tool: 'serial_send_command', hostId: serialSid, command: rawCmd, dangerous: isDangerMode })
+      return { success: false, output: errRes.content[0].text, commandRan: rawCmd }
+    }
+    const destructiveSerialRe = /\b(erase(_flash)?|flash_erase|nand\s+erase|sf\s+erase|spi_flash|reset_factory|factory_reset|restore_default|mkfs|format|rm\b|dd\s+if=|wipe|burn|program|flash\b|update_fw|reboot|reset\b|poweroff)\b/i
+    if (!isDangerMode && destructiveSerialRe.test(rawCmd)) {
+      const blocked = `[安全网关拦截] 检测到潜在破坏性串口指令 "${rawCmd}"，当前非危险模式已拦截发送。`
+      const errRes = respondError(blocked, { tool: 'serial_send_command', hostId: serialSid, command: rawCmd, dangerous: false })
+      return { success: false, output: errRes.content[0].text, commandRan: rawCmd }
+    }
+
+    const suffix =
+      args.lineEnding === 'cr'
+        ? '\r'
+        : args.lineEnding === 'lf'
+          ? '\n'
+          : args.lineEnding === 'none'
+            ? ''
+            : '\r\n'
+    const waitMs = Math.min(3000, Math.max(200, typeof args.waitMs === 'number' ? args.waitMs : 600))
+    try {
+      const [before, beforeStats] = await Promise.all([
+        backend?.ssh?.getShellHistory ? backend.ssh.getShellHistory(serialSid).catch(() => '') : Promise.resolve(''),
+        backend?.serial?.getStats ? backend.serial.getStats(serialSid).catch(() => null) : Promise.resolve(null),
+      ])
+      if (!backend?.ssh?.writeToShell) {
+        throw new Error('当前环境未提供串口写入能力')
+      }
+      const { serialTextWriteQueues } = await import('@/components/terminal/serial-write-queue')
+      const prevWrite = serialTextWriteQueues.get(serialSid) ?? Promise.resolve()
+      const writeJob = prevWrite
+        .catch(() => undefined)
+        .then(() => backend!.ssh.writeToShell(serialSid, `${rawCmd}${suffix}`))
+      serialTextWriteQueues.set(serialSid, writeJob)
+      try {
+        await writeJob
+      } finally {
+        if (serialTextWriteQueues.get(serialSid) === writeJob) {
+          serialTextWriteQueues.delete(serialSid)
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, waitMs))
+      const [after, afterStats] = await Promise.all([
+        backend?.ssh?.getShellHistory ? backend.ssh.getShellHistory(serialSid).catch(() => '') : Promise.resolve(''),
+        backend?.serial?.getStats ? backend.serial.getStats(serialSid).catch(() => null) : Promise.resolve(null),
+      ])
+      let delta = ''
+      if (afterStats && beforeStats && afterStats.rxBytes <= beforeStats.rxBytes) {
+        delta = ''
+      } else if (after.startsWith(before)) {
+        delta = after.slice(before.length)
+      } else if (afterStats && beforeStats && afterStats.rxBytes > beforeStats.rxBytes) {
+        const diff = Math.min(after.length, Math.max(256, afterStats.rxBytes - beforeStats.rxBytes))
+        delta = after.slice(-diff)
+      }
+      const resultText = delta.trim()
+        ? delta
+        : `已发送串口指令 "${rawCmd}" 并等待 ${waitMs}ms（未检测到新回显）。`
+      const policyRes = respond(resultText, {
+        tool: 'serial_send_command',
+        hostId: serialSid,
+        command: rawCmd,
+        durationMs: Date.now() - startTime,
+        dangerous: isDangerMode,
+      })
+      return {
+        success: true,
+        output: policyRes.content[0].text,
+        rawTerminalOutput: resultText,
+        commandRan: rawCmd,
+        explanation: `向串口会话 ${serialSid} 发送受控指令并收集回显`,
+      }
+    } catch (err: unknown) {
+      const msg = `串口指令发送失败: ${(err as Error)?.message || String(err)}`
+      const errRes = respondError(msg, { tool: 'serial_send_command', hostId: serialSid, command: rawCmd, dangerous: isDangerMode })
+      return { success: false, output: errRes.content[0].text, commandRan: rawCmd }
+    }
   }
 
   // 参数智能自愈：若模型在调用 probe_server 时传入了 command（如千问在深入排查时将命令写在 probe_server 中），

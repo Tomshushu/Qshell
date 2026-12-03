@@ -61,25 +61,27 @@ export function WorkspaceModuleModal({
     >
       {/* 半透明毛玻璃遮罩背景，点击外部关闭 */}
       <div
-        className="fixed inset-0 bg-black/45 backdrop-blur-xs transition-opacity animate-in fade-in-0 duration-150"
+        className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity animate-in fade-in-0 duration-300"
         onClick={onClose}
       />
 
       {/* 弹框主体 */}
       <div
         className={cn(
-          "relative z-10 flex flex-col bg-background/95 backdrop-blur-xl border border-border/80 shadow-2xl rounded-2xl overflow-hidden transition-all duration-200 animate-in fade-in-0 zoom-in-95",
+          "relative z-10 flex flex-col glass-strong border border-border/60 shadow-xl rounded-2xl overflow-hidden transition-all duration-300 animate-in fade-in-0 zoom-in-95",
           isMaximized
             ? "w-[calc(100vw-16px)] h-[calc(100vh-16px)] rounded-xl"
             : "w-[88vw] max-w-6xl h-[82vh] max-h-[920px]"
         )}
+        role="dialog"
+        aria-modal="true"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 标题栏 */}
         <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/40 select-none h-11 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             {icon && <span className="text-primary shrink-0">{icon}</span>}
-            <span className="font-semibold text-sm text-foreground truncate">
+            <span className="text-base font-semibold text-foreground tracking-tight truncate">
               {title}
             </span>
           </div>

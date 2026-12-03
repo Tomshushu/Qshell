@@ -1,11 +1,19 @@
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import type { PendingExtractConflict } from "./sftp-types";
+import { AlertTriangle } from "lucide-react"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import type { PendingExtractConflict } from "./sftp-types"
 
 export interface SftpExtractConflictDialogProps {
-  pendingExtractConflict: PendingExtractConflict | null;
-  onResolve: (action: "overwrite" | "keep" | "cancel") => void;
-  t: (key: string) => string;
+  pendingExtractConflict: PendingExtractConflict | null
+  onResolve: (action: "overwrite" | "keep" | "cancel") => void
+  t: (key: string) => string
 }
 
 export function SftpExtractConflictDialog({
@@ -17,50 +25,63 @@ export function SftpExtractConflictDialog({
     <Dialog
       open={!!pendingExtractConflict}
       onOpenChange={(open) => {
-        if (!open) onResolve("cancel");
+        if (!open) onResolve("cancel")
       }}
     >
-      <DialogContent className="max-w-md p-0 overflow-hidden gap-0 bg-background">
-        <div className="min-w-0 px-6 pt-5 pb-3">
-          <DialogTitle className="text-base font-semibold text-foreground">
-            {t("sftp_extract_conflict_title")}
-          </DialogTitle>
+      <DialogContent
+        className="max-w-[420px] gap-4 overflow-hidden"
+        showCloseButton={false}
+        onInteractOutside={(e) => e.preventDefault()}
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
+        <div className="flex items-start gap-3.5 pr-4">
+          <div className="shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border border-warning/20 bg-warning/10 text-warning">
+            <AlertTriangle className="h-5 w-5" />
+          </div>
+          <div className="flex-1 min-w-0 pt-0.5">
+            <DialogHeader className="p-0 text-left sm:text-left space-y-1">
+              <DialogTitle className="text-base font-semibold text-foreground tracking-tight">
+                {t("sftp_extract_conflict_title")}
+              </DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground leading-relaxed break-words">
+                {t("sftp_extract_conflict_description")}
+              </DialogDescription>
+            </DialogHeader>
+          </div>
         </div>
-        <div className="px-6 pb-4 space-y-2">
-          <p className="min-w-0 max-w-full whitespace-pre-wrap break-words text-sm text-muted-foreground leading-relaxed [overflow-wrap:anywhere]">
-            {t("sftp_extract_conflict_description")}
-          </p>
-          <p
-            className="truncate rounded bg-muted/60 px-2 py-1.5 font-mono text-xs"
-            title={pendingExtractConflict?.destination}
-          >
-            {pendingExtractConflict?.destination}
-          </p>
+
+        <div className="truncate rounded-lg border border-border/50 bg-muted/25 px-3 py-2 font-mono text-xs text-muted-foreground">
+          {pendingExtractConflict?.destination}
         </div>
-        <div className="px-6 pb-5 flex flex-wrap justify-end gap-2">
+
+        <DialogFooter className="flex flex-wrap justify-end gap-2 pt-2 sm:justify-end">
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
+            className="h-8 rounded-lg text-xs"
             onClick={() => onResolve("cancel")}
           >
             {t("sftp_cancel")}
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
+            className="h-8 rounded-lg text-xs"
             onClick={() => onResolve("keep")}
           >
             {t("sftp_extract_keep")}
           </Button>
           <Button
+            variant="destructive"
             size="sm"
-            className="bg-red-500 text-white hover:bg-red-600"
+            className="h-8 rounded-lg text-xs font-medium shadow-xs"
             onClick={() => onResolve("overwrite")}
           >
             {t("sftp_overwrite")}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

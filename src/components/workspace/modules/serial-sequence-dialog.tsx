@@ -27,6 +27,7 @@ import {
   appendChecksumToHex,
 } from "@/lib/serial-checksum";
 import { SelectPopover } from '@/components/ui/select-popover'
+import { matchesSerialAck } from '@/lib/serial-utils'
 
 export interface SerialSequenceItem {
   id: string;
@@ -37,6 +38,14 @@ export interface SerialSequenceItem {
   suffix: "\r\n" | "\n" | "\r" | "";
   delayMs: number;
   checksumType: SerialChecksumType;
+  /** 类 Modbus 半双工 Send-Ack 模式 */
+  waitAck?: boolean;
+  ackPattern?: string;
+  ackIsHex?: boolean;
+  ackUseRegex?: boolean;
+  ackTimeoutMs?: number;
+  maxRetries?: number;
+  onAckFail?: "stop" | "continue";
 }
 
 function isSerialSequenceItem(value: unknown): value is SerialSequenceItem {
@@ -60,6 +69,7 @@ interface SerialSequenceDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSendStep: (item: SerialSequenceItem) => Promise<boolean>;
+  onSubscribeRx?: (listener: (chunk: { text: string; rawBytes: Uint8Array }) => void) => () => void;
   isConnected: boolean;
 }
 
@@ -67,6 +77,7 @@ export function SerialSequenceDialog({
   open,
   onOpenChange,
   onSendStep,
+  onSubscribeRx,
   isConnected,
 }: SerialSequenceDialogProps) {
   const { language } = useTranslation();
@@ -89,7 +100,30 @@ export function SerialSequenceDialog({
   const [isLooping, setIsLooping] = useState(false);
   const [loopCountLimit, setLoopCountLimit] = useState(0); // 0 = 无限循环
   const [completedLoops, setCompletedLoops] = useState(0);
+  const [ackStatusText, setAckStatusText] = useState<string | null>(null);
   const isRunningRef = useRef(false);
+  const isConnectedRef = useRef(isConnected);
+  const activeRxUnsubRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    isConnectedRef.current = isConnected;
+    if (!isConnected && isRunningRef.current) {
+      isRunningRef.current = false;
+      activeRxUnsubRef.current?.();
+      activeRxUnsubRef.current = null;
+      setIsRunning(false);
+      setActiveStepIndex(null);
+      setAckStatusText(tr("串口已断开，序列已中止", "Serial disconnected, sequence stopped"));
+    }
+  }, [isConnected, tr]);
+
+  useEffect(() => {
+    return () => {
+      isRunningRef.current = false;
+      activeRxUnsubRef.current?.();
+      activeRxUnsubRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -101,8 +135,11 @@ export function SerialSequenceDialog({
 
   const stopExecution = useCallback(() => {
     isRunningRef.current = false;
+    activeRxUnsubRef.current?.();
+    activeRxUnsubRef.current = null;
     setIsRunning(false);
     setActiveStepIndex(null);
+    setAckStatusText(null);
   }, []);
 
   const runSequence = async (loop: boolean) => {
@@ -123,8 +160,98 @@ export function SerialSequenceDialog({
         if (!item.enabled || !item.payload.trim()) continue;
 
         setActiveStepIndex(i);
-        const success = await onSendStep(item);
-        if (!success) {
+        const useAck = Boolean(item.waitAck && item.ackPattern?.trim());
+        let stepSuccess = false;
+
+        if (!useAck) {
+          setAckStatusText(null);
+          stepSuccess = await onSendStep(item);
+        } else {
+          const ackPattern = item.ackPattern!.trim();
+          const ackIsHex = Boolean(item.ackIsHex);
+          const ackUseRegex = Boolean(item.ackUseRegex);
+          const timeoutMs = Math.min(30000, Math.max(50, item.ackTimeoutMs ?? 1000));
+          const maxRetries = Math.min(20, Math.max(0, item.maxRetries ?? 3));
+          const MAX_ACK_WINDOW = 16384;
+
+          for (let attempt = 0; attempt <= maxRetries && isRunningRef.current && isConnectedRef.current; attempt++) {
+            setAckStatusText(
+              attempt === 0
+                ? tr("等待应答...", "Waiting ACK...")
+                : tr(`重发中 (${attempt}/${maxRetries})...`, `Retry (${attempt}/${maxRetries})...`),
+            );
+            let rxText = "";
+            let rxBytesRing = new Uint8Array(0);
+            let matched = false;
+            let resolveWait: (() => void) | null = null;
+
+            const unsub = onSubscribeRx?.((chunk) => {
+              if (matched || !isRunningRef.current || !isConnectedRef.current) return;
+              if (ackIsHex) {
+                if (chunk.rawBytes.length > 0) {
+                  const combined = new Uint8Array(rxBytesRing.length + chunk.rawBytes.length);
+                  combined.set(rxBytesRing, 0);
+                  combined.set(chunk.rawBytes, rxBytesRing.length);
+                  rxBytesRing = combined.length > MAX_ACK_WINDOW
+                    ? combined.subarray(combined.length - MAX_ACK_WINDOW)
+                    : combined;
+                }
+              } else {
+                rxText += chunk.text;
+                if (rxText.length > MAX_ACK_WINDOW) {
+                  rxText = rxText.slice(-MAX_ACK_WINDOW);
+                }
+              }
+              if (matchesSerialAck(rxText, rxBytesRing, ackPattern, ackIsHex, ackUseRegex)) {
+                matched = true;
+                resolveWait?.();
+              }
+            });
+            activeRxUnsubRef.current = unsub ?? null;
+
+            const sent = await onSendStep(item);
+            if (!sent || !isConnectedRef.current) {
+              unsub?.();
+              activeRxUnsubRef.current = null;
+              stepSuccess = false;
+              isRunningRef.current = false;
+              break;
+            }
+
+            if (!matched && isRunningRef.current && isConnectedRef.current) {
+              await new Promise<void>((resolve) => {
+                resolveWait = resolve;
+                const deadline = Date.now() + timeoutMs;
+                const tick = () => {
+                  if (matched || !isRunningRef.current || !isConnectedRef.current || Date.now() >= deadline) {
+                    resolveWait = null;
+                    resolve();
+                    return;
+                  }
+                  setTimeout(tick, Math.min(40, Math.max(10, deadline - Date.now())));
+                };
+                setTimeout(tick, Math.min(40, timeoutMs));
+              });
+            }
+            unsub?.();
+            activeRxUnsubRef.current = null;
+            if (matched) {
+              stepSuccess = true;
+              setAckStatusText(tr("应答匹配 ✓", "ACK matched ✓"));
+              break;
+            }
+          }
+          if (!stepSuccess && isRunningRef.current && isConnectedRef.current) {
+            if (item.onAckFail === "continue") {
+              stepSuccess = true;
+              setAckStatusText(tr("应答超时，继续下一步", "ACK timeout, continuing"));
+            } else {
+              setAckStatusText(tr("应答超时，序列已中止", "ACK failed, sequence stopped"));
+            }
+          }
+        }
+
+        if (!stepSuccess) {
           isRunningRef.current = false;
           break;
         }
@@ -203,7 +330,7 @@ export function SerialSequenceDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!isRunning) onOpenChange(v); }}>
+    <Dialog open={open} onOpenChange={(v) => { if (!v && isRunning) stopExecution(); onOpenChange(v); }}>
       <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden bg-background">
         {/* 对话框顶栏 */}
         <DialogHeader className="px-5 pr-12 py-3.5 border-b border-border/60 bg-muted/15 select-none">
@@ -288,9 +415,10 @@ export function SerialSequenceDialog({
                     <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                       <input
                         type="checkbox"
+                        disabled={isRunning}
                         checked={item.enabled}
                         onChange={(e) => updateItem(item.id, { enabled: e.target.checked })}
-                        className="h-3.5 w-3.5 rounded border-border cursor-pointer accent-primary shrink-0"
+                        className="h-3.5 w-3.5 rounded border-border cursor-pointer accent-primary shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
                         title={tr("是否启用该步骤", "Enable this step")}
                       />
 
@@ -301,6 +429,7 @@ export function SerialSequenceDialog({
                       {/* 步骤名称输入 */}
                       <Input
                         value={item.name}
+                        disabled={isRunning}
                         onChange={(e) => updateItem(item.id, { name: e.target.value })}
                         placeholder={tr("指令备注名称", "Command label")}
                         className="h-7 text-xs flex-1 min-w-[110px] max-w-[180px] font-medium bg-background/80"
@@ -310,9 +439,10 @@ export function SerialSequenceDialog({
                       <div className="flex h-7 shrink-0 items-center rounded-lg bg-muted/70 p-0.5 ring-1 ring-border/50">
                         <button
                           type="button"
+                          disabled={isRunning}
                           onClick={() => updateItem(item.id, { type: "ascii" })}
                           className={cn(
-                            "h-6 rounded-md px-2 text-[10.5px] font-medium transition-all cursor-pointer",
+                            "h-6 rounded-md px-2 text-[10.5px] font-medium transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
                             item.type === "ascii"
                               ? "bg-background text-foreground font-semibold shadow-xs"
                               : "text-muted-foreground hover:text-foreground"
@@ -322,9 +452,10 @@ export function SerialSequenceDialog({
                         </button>
                         <button
                           type="button"
+                          disabled={isRunning}
                           onClick={() => updateItem(item.id, { type: "hex" })}
                           className={cn(
-                            "h-6 rounded-md px-2 text-[10.5px] font-medium transition-all cursor-pointer",
+                            "h-6 rounded-md px-2 text-[10.5px] font-medium transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
                             item.type === "hex"
                               ? "bg-background text-foreground font-semibold shadow-xs"
                               : "text-muted-foreground hover:text-foreground"
@@ -337,6 +468,7 @@ export function SerialSequenceDialog({
                       {/* 换行符（文本模式）或 校验算法（HEX 模式） */}
                       {item.type === "ascii" ? (
                         <SelectPopover
+                          disabled={isRunning}
                           value={item.suffix}
                           onChange={(v) => updateItem(item.id, { suffix: v as typeof item.suffix })}
                           options={[
@@ -351,6 +483,7 @@ export function SerialSequenceDialog({
                         />
                       ) : (
                         <SelectPopover
+                          disabled={isRunning}
                           value={item.checksumType}
                           onChange={(v) => updateItem(item.id, { checksumType: v as SerialChecksumType })}
                           options={SERIAL_CHECKSUM_OPTIONS.map((opt) => ({ value: opt.type, label: opt.label }))}
@@ -368,6 +501,7 @@ export function SerialSequenceDialog({
                           min={0}
                           max={60000}
                           step={50}
+                          disabled={isRunning}
                           value={item.delayMs}
                           onChange={(e) =>
                             updateItem(item.id, {
@@ -398,7 +532,7 @@ export function SerialSequenceDialog({
                           variant="ghost"
                           size="icon"
                           className="h-6.5 w-6.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                          disabled={index === 0}
+                          disabled={isRunning || index === 0}
                           onClick={() => moveItem(index, "up")}
                           title={tr("上移", "Move up")}
                         >
@@ -408,7 +542,7 @@ export function SerialSequenceDialog({
                           variant="ghost"
                           size="icon"
                           className="h-6.5 w-6.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                          disabled={index === items.length - 1}
+                          disabled={isRunning || index === items.length - 1}
                           onClick={() => moveItem(index, "down")}
                           title={tr("下移", "Move down")}
                         >
@@ -418,6 +552,7 @@ export function SerialSequenceDialog({
                           variant="ghost"
                           size="icon"
                           className="h-6.5 w-6.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                          disabled={isRunning}
                           onClick={() => duplicateItem(index)}
                           title={tr("复制为新步骤", "Duplicate step")}
                         >
@@ -427,6 +562,7 @@ export function SerialSequenceDialog({
                           variant="ghost"
                           size="icon"
                           className="h-6.5 w-6.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                          disabled={isRunning}
                           onClick={() => removeItem(item.id)}
                           title={tr("删除步骤", "Delete step")}
                         >
@@ -440,6 +576,7 @@ export function SerialSequenceDialog({
                       <div className="relative flex-1">
                         <Input
                           value={item.payload}
+                          disabled={isRunning}
                           onChange={(e) => updateItem(item.id, { payload: e.target.value })}
                           placeholder={
                             item.type === "hex"
@@ -453,6 +590,104 @@ export function SerialSequenceDialog({
                         <span className="text-[10.5px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0">
                           {tr("实际发送:", "Send:")} {previewHex}
                         </span>
+                      )}
+                    </div>
+                    {/* 类 Modbus 半双工 Send-Ack 应答配置行 */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+                      <label className="flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/30 px-2 py-0.5 text-muted-foreground hover:text-foreground cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          disabled={isRunning}
+                          checked={Boolean(item.waitAck)}
+                          onChange={(e) => updateItem(item.id, { waitAck: e.target.checked, ackTimeoutMs: item.ackTimeoutMs ?? 1000, maxRetries: item.maxRetries ?? 3, onAckFail: item.onAckFail ?? "stop" })}
+                          className="h-3 w-3 rounded accent-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                        />
+                        <span className="font-medium">{tr("等待应答 (Send-Ack)", "Wait ACK")}</span>
+                      </label>
+                      {item.waitAck && (
+                        <>
+                          <div className="flex h-6 shrink-0 items-center rounded-md bg-muted/60 p-0.5 ring-1 ring-border/50">
+                            <button
+                              type="button"
+                              disabled={isRunning}
+                              onClick={() => updateItem(item.id, { ackIsHex: false })}
+                              className={cn("h-5 rounded px-1.5 text-[10px] cursor-pointer disabled:opacity-50", !item.ackIsHex ? "bg-background text-foreground font-semibold shadow-2xs" : "text-muted-foreground")}
+                            >
+                              {tr("文本", "Text")}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isRunning}
+                              onClick={() => updateItem(item.id, { ackIsHex: true })}
+                              className={cn("h-5 rounded px-1.5 text-[10px] cursor-pointer disabled:opacity-50", item.ackIsHex ? "bg-background text-foreground font-semibold shadow-2xs" : "text-muted-foreground")}
+                            >
+                              HEX
+                            </button>
+                          </div>
+                          {!item.ackIsHex && (
+                            <button
+                              type="button"
+                              disabled={isRunning}
+                              onClick={() => updateItem(item.id, { ackUseRegex: !item.ackUseRegex })}
+                              className={cn(
+                                "h-6 rounded-md border px-1.5 font-mono text-[10px] transition-colors cursor-pointer disabled:opacity-50",
+                                item.ackUseRegex
+                                  ? "border-primary/40 bg-primary/15 text-primary font-semibold"
+                                  : "border-border/50 bg-muted/30 text-muted-foreground hover:text-foreground",
+                              )}
+                              title={tr("启用正则表达式匹配应答", "Match response using regular expression")}
+                            >
+                              .*
+                            </button>
+                          )}
+                          <Input
+                            disabled={isRunning}
+                            value={item.ackPattern ?? ""}
+                            onChange={(e) => updateItem(item.id, { ackPattern: e.target.value })}
+                            placeholder={
+                              item.ackIsHex
+                                ? tr("期望 HEX 序列 (如 01 03)", "Expect HEX bytes")
+                                : item.ackUseRegex
+                                  ? tr("期望正则 (如 OK|READY)", "Expect regex (e.g. OK|READY)")
+                                  : tr("期望应答正文 (如 AT+OK)", "Expect literal text (e.g. AT+OK)")
+                            }
+                            className="h-6 min-w-[140px] flex-1 font-mono text-[11px] bg-background"
+                          />
+                          <div className="flex items-center gap-1 rounded-md border border-border/50 bg-muted/30 px-1.5 py-0.5 font-mono text-[10.5px]">
+                            <span className="text-muted-foreground">{tr("超时", "Timeout")}</span>
+                            <Input
+                              type="number"
+                              min={50}
+                              max={30000}
+                              step={100}
+                              value={item.ackTimeoutMs ?? 1000}
+                              onChange={(e) => updateItem(item.id, { ackTimeoutMs: Math.max(50, parseInt(e.target.value, 10) || 1000) })}
+                              className="h-4.5 w-12 border-0 bg-transparent p-0 text-center text-[11px] shadow-none focus-visible:ring-0"
+                            />
+                            <span className="text-muted-foreground">ms</span>
+                          </div>
+                          <div className="flex items-center gap-1 rounded-md border border-border/50 bg-muted/30 px-1.5 py-0.5 font-mono text-[10.5px]">
+                            <span className="text-muted-foreground">{tr("重发", "Retry")}</span>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={20}
+                              value={item.maxRetries ?? 3}
+                              onChange={(e) => updateItem(item.id, { maxRetries: Math.min(20, Math.max(0, parseInt(e.target.value, 10) || 0)) })}
+                              className="h-4.5 w-8 border-0 bg-transparent p-0 text-center text-[11px] shadow-none focus-visible:ring-0"
+                            />
+                          </div>
+                          <SelectPopover
+                            value={item.onAckFail ?? "stop"}
+                            onChange={(v) => updateItem(item.id, { onAckFail: v === "continue" ? "continue" : "stop" })}
+                            options={[
+                              { value: "stop", label: tr("失败停止", "Stop on fail") },
+                              { value: "continue", label: tr("超时继续", "Continue on timeout") },
+                            ]}
+                            className="h-6 text-[10.5px]"
+                            panelClassName="w-36"
+                          />
+                        </>
                       )}
                     </div>
                   </div>
@@ -497,6 +732,7 @@ export function SerialSequenceDialog({
                 <span>
                   {tr("正在执行", "Running")} {isLooping ? `[${tr("第", "loop ")}${completedLoops + 1}${tr(" 轮", "")}]` : ""}
                   {activeStepIndex !== null ? ` (${tr("步骤", "step")} ${activeStepIndex + 1}/${items.length})` : ""}
+                  {ackStatusText ? ` · ${ackStatusText}` : ""}
                 </span>
               </div>
             )}

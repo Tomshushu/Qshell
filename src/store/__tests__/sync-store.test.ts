@@ -656,4 +656,164 @@ it('successfully backs up and restores serial macro sequences, serial send histo
 
     backupSpy.mockRestore()
   })
+
+  it('backs up and restores v1 AI settings, automation rules/macros/scripts, shortcuts, serial workbench prefs, and missing app preferences', async () => {
+    const { useAIStore } = await import('@/store/ai-store')
+    const { useShortcutStore } = await import('@/store/shortcut-store')
+    const { useUpdaterStore } = await import('@/store/updater-store')
+
+    useSyncStore.setState({
+      provider: 'gitee',
+      currentToken: 'valid_gitee_token',
+      currentUser: { id: 1, login: 'gitee_user', name: 'Gitee Tester', avatar_url: '', html_url: '' },
+      masterPassword: 'sync_test_pwd_123456',
+      syncPasswords: true,
+    })
+
+    // Setup AI v1 keys
+    localStorage.setItem(
+      'qshell_ai_settings_v1',
+      JSON.stringify({ provider: 'openai', apiKey: 'sk-v1-live', model: 'gpt-4o', temperature: 0.2 }),
+    )
+    localStorage.setItem(
+      'qshell_ai_configured_providers_v1',
+      JSON.stringify([{ id: 'p-1', provider: 'openai', apiKey: 'sk-v1-prov', model: 'gpt-4o', enabled: true }]),
+    )
+    localStorage.setItem('qshell_ai_master_enabled_v1', 'false')
+    localStorage.setItem('qshell_ai_show_floating_mascot_v1', 'false')
+
+    // Setup Automation rules / macros / scripts
+    const triggers = [{ id: 'tr-1', name: 'Auto Login', pattern: 'login:', actionType: 'send_text', payload: 'root', enabled: true, isRegex: false, caseSensitive: false, appendEnter: true, stopProcessing: false }]
+    const macros = [{ id: 'mc-1', name: 'Health Check', scope: 'all', loopCount: 1, steps: [], createdAt: 1000, updatedAt: 1000 }]
+    const scripts = [{ id: 'sc-1', name: 'Probe', code: 'log("ok")', updatedAt: 1000 }]
+    localStorage.setItem('qshell-automation-triggers', JSON.stringify(triggers))
+    localStorage.setItem('qshell-automation-macros', JSON.stringify(macros))
+    localStorage.setItem('qshell-automation-scripts', JSON.stringify(scripts))
+
+    // Setup custom shortcuts + fav cmds order + updater prefs
+    useShortcutStore.setState({ customBindings: { 'tab.close': 'Ctrl+Shift+W' } })
+    localStorage.setItem('qshell:fav_cmds_custom_order', JSON.stringify(['fav-2', 'fav-1']))
+    localStorage.setItem('qshell_updater_auto_check', 'false')
+    localStorage.setItem('qshell_updater_preferred_mirror', 'gitee')
+
+    // Setup Serial workbench prefs & scoped macros
+    localStorage.setItem('qshell_serial_macros:__global__', JSON.stringify([{ id: 'sm-g', name: 'Ping', type: 'ascii', payload: 'AT', suffix: '\r\n', checksumType: 'none' }]))
+    localStorage.setItem('qshell_serial_macros:srv-serial-9', JSON.stringify([{ id: 'sm-s', name: 'Read', type: 'hex', payload: '01 03', suffix: '', checksumType: 'modbus-crc16-le' }]))
+    localStorage.setItem('qshell_serial_binary_frame_cfg', JSON.stringify({ headerHex: 'AA 55', channels: [{ name: 'volt', type: 'f32_le', scale: 1 }] }))
+    localStorage.setItem('qshell_serial_log_hl_enabled', '1')
+    localStorage.setItem('qshell_serial_log_hl_rules', JSON.stringify([{ id: 'hl-1', pattern: 'ERROR', color: '#ef4444', enabled: true, isRegex: false, caseSensitive: false }]))
+    localStorage.setItem('qshell_serial_sidebar_sections', JSON.stringify({ basic: true, hardware: true, tools: false }))
+    localStorage.setItem('qshell_serial_usb_auto_reconnect', '0')
+    localStorage.setItem('qshell_serial_send_expanded', '1')
+    localStorage.setItem('qshell_quick_serial_defaults', JSON.stringify({ baudRate: 921600 }))
+
+    // Setup newly synced useAppStore fields
+    useAppStore.setState({
+      globalLogonScriptsConfig: { enabled: true, rules: [{ id: 'r1', pattern: 'Password:', response: 'secret', isRegex: false, enabled: true }] } as any,
+      sftpSymlinkPolicy: 'follow',
+      terminalShowTimestamps: true,
+      terminalComposeHistory: ['uname -a', 'df -h'],
+    })
+
+    // Backup
+    const backupRes = await useSyncStore.getState().backup()
+    expect(backupRes.success).toBe(true)
+
+    // Clear all local state & stores
+    localStorage.clear()
+    useShortcutStore.setState({ customBindings: {} })
+    useUpdaterStore.setState({ autoCheckOnStartup: true, preferredMirror: 'auto' })
+    useAIStore.setState({ enableAiGlobal: true, showFloatingMascot: true, configuredProviders: [] })
+    useAppStore.setState({
+      globalLogonScriptsConfig: { enabled: false, rules: [] } as any,
+      sftpSymlinkPolicy: 'skip',
+      terminalShowTimestamps: false,
+      terminalComposeHistory: [],
+    })
+
+    // Restore
+    const restoreRes = await useSyncStore.getState().restore('sync_test_pwd_123456')
+    expect(restoreRes.success).toBe(true)
+    expect(restoreRes.stats?.automationRules).toBe(3)
+    expect(restoreRes.stats?.customShortcuts).toBe(1)
+    expect(restoreRes.stats?.serialMacros).toBe(2)
+
+    // Verify AI v1 + in-memory store
+    expect(JSON.parse(localStorage.getItem('qshell_ai_settings_v1') || '{}').apiKey).toBe('sk-v1-live')
+    expect(localStorage.getItem('qshell_ai_master_enabled_v1')).toBe('false')
+    expect(useAIStore.getState().enableAiGlobal).toBe(false)
+    expect(useAIStore.getState().showFloatingMascot).toBe(false)
+    expect(useAIStore.getState().settings.model).toBe('gpt-4o')
+    expect(useAIStore.getState().configuredProviders).toHaveLength(1)
+
+    // Verify Automation, Shortcuts, Order, Updater
+    expect(JSON.parse(localStorage.getItem('qshell-automation-triggers') || '[]')).toEqual(triggers)
+    expect(JSON.parse(localStorage.getItem('qshell-automation-macros') || '[]')).toEqual(macros)
+    expect(JSON.parse(localStorage.getItem('qshell-automation-scripts') || '[]')).toEqual(scripts)
+    expect(useShortcutStore.getState().customBindings).toEqual({ 'tab.close': 'Ctrl+Shift+W' })
+    expect(JSON.parse(localStorage.getItem('qshell:fav_cmds_custom_order') || '[]')).toEqual(['fav-2', 'fav-1'])
+    expect(useUpdaterStore.getState().autoCheckOnStartup).toBe(false)
+    expect(useUpdaterStore.getState().preferredMirror).toBe('gitee')
+
+    // Verify Serial workbench presets & prefs
+    expect(JSON.parse(localStorage.getItem('qshell_serial_macros:__global__') || '[]')).toHaveLength(1)
+    expect(JSON.parse(localStorage.getItem('qshell_serial_macros:srv-serial-9') || '[]')).toHaveLength(1)
+    expect(JSON.parse(localStorage.getItem('qshell_serial_binary_frame_cfg') || '{}').headerHex).toBe('AA 55')
+    expect(localStorage.getItem('qshell_serial_log_hl_enabled')).toBe('1')
+    expect(JSON.parse(localStorage.getItem('qshell_serial_log_hl_rules') || '[]')).toHaveLength(1)
+    expect(JSON.parse(localStorage.getItem('qshell_serial_sidebar_sections') || '{}')).toEqual({ basic: true, hardware: true, tools: false })
+    expect(localStorage.getItem('qshell_serial_usb_auto_reconnect')).toBe('0')
+    expect(localStorage.getItem('qshell_serial_send_expanded')).toBe('1')
+    expect(JSON.parse(localStorage.getItem('qshell_quick_serial_defaults') || '{}').baudRate).toBe(921600)
+
+    // Verify AppStore prefs
+    expect(useAppStore.getState().sftpSymlinkPolicy).toBe('follow')
+    expect(useAppStore.getState().terminalShowTimestamps).toBe(true)
+    expect(useAppStore.getState().terminalComposeHistory).toEqual(['uname -a', 'df -h'])
+    expect((useAppStore.getState().globalLogonScriptsConfig as any).enabled).toBe(true)
+  })
+
+  it('strips extended server secrets and AI API keys when syncPasswords is false', async () => {
+    useSyncStore.setState({
+      provider: 'gitee',
+      currentToken: 'valid_gitee_token',
+      currentUser: { id: 1, login: 'gitee_user', name: 'Gitee Tester', avatar_url: '', html_url: '' },
+      masterPassword: 'sync_test_pwd_123456',
+      syncPasswords: false,
+    })
+
+    mockSshService.listServersForSync.mockResolvedValueOnce([
+      {
+        id: 'srv-sec',
+        name: 'Bastion Target',
+        host: '10.0.0.5',
+        port: 22,
+        username: 'ops',
+        authType: 'password',
+        password: 'ssh-password',
+        privateKeyPassphrase: 'key-pass',
+        vncPassword: 'vnc-secret',
+        proxyConfig: JSON.stringify({ type: 'socks5', host: 'proxy.local', port: 1080, password: 'proxy-secret' }),
+        fileTransferConfig: JSON.stringify({ protocol: 'ftp', password: 'ftp-secret' }),
+        credentialsConfig: JSON.stringify({ token: 'kube-token' }),
+        tags: '[]',
+      } as any,
+    ])
+    localStorage.setItem('qshell_ai_settings_v1', JSON.stringify({ provider: 'openai', apiKey: 'sk-secret', model: 'gpt-4o' }))
+    localStorage.setItem('qshell_ai_configured_providers_v1', JSON.stringify([{ id: 'p1', provider: 'openai', apiKey: 'sk-prov-secret', baseUrl: 'https://api.openai.com/v1' }]))
+
+    const backupRes = await useSyncStore.getState().backup()
+    expect(backupRes.success).toBe(true)
+
+    const { decryptData } = await import('@/utils/crypto-sync')
+    const decrypted = JSON.parse(await decryptData(mockRemote.content, 'sync_test_pwd_123456'))
+    const syncedServer = decrypted.servers[0]
+    expect(syncedServer.password).toBe('')
+    expect(syncedServer.vncPassword).toBe('')
+    expect(JSON.parse(syncedServer.proxyConfig)).toEqual({ type: 'socks5', host: 'proxy.local', port: 1080, password: '' })
+    expect(JSON.parse(syncedServer.fileTransferConfig)).toEqual({ protocol: 'ftp', password: '' })
+    expect(JSON.parse(syncedServer.credentialsConfig)).toEqual({ token: '' })
+    expect(decrypted.aiSettings).toEqual({ provider: 'openai', apiKey: '', model: 'gpt-4o' })
+    expect(decrypted.aiConfiguredProviders).toEqual([{ id: 'p1', provider: 'openai', apiKey: '', baseUrl: 'https://api.openai.com/v1' }])
+  })
 })

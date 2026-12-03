@@ -10,7 +10,7 @@ import {
 import { AppLockOverlay } from "./app-lock-overlay";
 import { AppLockSetupDialog } from "./app-lock-setup-dialog";
 
-describe("Application Lock (Termius-like App Lock)", () => {
+describe("Application Lock (App-Level Idle Security Lock)", () => {
   beforeEach(() => {
     useAppStore.setState({
       appLockEnabled: false,

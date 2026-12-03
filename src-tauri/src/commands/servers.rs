@@ -898,7 +898,7 @@ pub async fn servers_import(
         let mut errors = Vec::new();
         let mut imported_ids = Vec::new();
 
-        // 5. 逐条导入（Xshell/FinalShell 模式：密钥直接随服务器存储与内联关联）
+        // 5. 逐条导入（内联关联模式：密钥直接随服务器存储与关联）
         for (idx, mut server) in servers.into_iter().enumerate() {
             if let Some(ref pid) = server.auth_profile_id {
                 if !db::auth_profiles_exists(pid).unwrap_or(false) {

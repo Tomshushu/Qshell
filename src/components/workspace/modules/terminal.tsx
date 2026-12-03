@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useModalStack } from "@/hooks/use-modal-stack";
 import { useModalStackStore } from "@/store/modal-stack-store";
-import { Z_LAYER } from "@/lib/z-layer";
 import {
   Plus,
   Loader2,
@@ -15,6 +14,7 @@ import {
   Binary,
   Send,
   ChevronDown,
+  ChevronRight,
   Play,
   Pause,
   Cable,
@@ -25,12 +25,23 @@ import {
   RefreshCw,
   WifiOff,
   Download,
+  BookmarkPlus,
+  Activity,
+  HardDriveDownload,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
+  Filter,
+  Highlighter,
+  HelpCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   extractLocalProfileId,
   getServerConnectionFlags,
   isEphemeralLocalServerId,
+  isEphemeralSerialServerId,
+  isEphemeralVirtualServerId,
   parseLocalShellConfig,
   resolveServerForTab,
 } from "@/services/connection-targets";
@@ -39,6 +50,7 @@ import {
   type SerialSequenceItem,
 } from "./serial-sequence-dialog";
 import { SerialIapDialog } from "./serial-iap-dialog";
+import { SerialPlotter, type SerialPlotterHandle } from "./serial-plotter";
 import {
   createSendExpectState,
   processSendExpectChunk,
@@ -53,7 +65,23 @@ import {
   type SerialChecksumType,
   appendChecksumToHex,
 } from "@/lib/serial-checksum";
-import { decodeBase64Bytes, formatSerialHex } from "@/lib/serial-utils";
+import {
+  decodeBase64Bytes,
+  formatSerialHex,
+  formatSerialHexDual,
+  getSerialParityCode,
+  getSerialParityOptions,
+  getSerialStopBitOptions,
+  matchReconnectedSerialPort,
+  type SerialUsbTargetSpec,
+} from "@/lib/serial-utils";
+import {
+  DEFAULT_SERIAL_HIGHLIGHT_RULES,
+  SerialLineFilterStream,
+  highlightSerialLogText,
+  type SerialLogFilterConfig,
+  type SerialLogHighlightRule,
+} from "@/lib/serial-log-rules";
 import {
   clearOutputBusSession,
   dispatchTerminalOutputObservers,
@@ -77,16 +105,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { SessionLoggingConfig } from "@/types";
+import type { SerialPortInfo, SessionLoggingConfig } from "@/types";
 import { sshService } from "@/services/ssh-service";
-import { backend } from "@/services/api";
+import { backend, isTauri } from "@/services/api";
 import { useAppStore } from "@/store";
 import { shouldAutoRunTerminalCommand } from "@/services/ai/terminal-execution-policy";
 import { ConnectionState } from "@/services/ssh-connection-state";
-import { reconnectManager } from "@/services/reconnect-manager";
+import {
+  MAX_RECONNECT_ATTEMPTS,
+  reconnectManager,
+  useReconnectState,
+} from "@/services/reconnect-manager";
 import { useTranslation, translate } from "@/i18n";
 import { notifySystem } from "@/services/system-notification";
 import { QshellLoader } from "@/components/ui/qshell-loader";
+import { SelectPopover } from "@/components/ui/select-popover";
 import {
   matchHints,
   applyHint,
@@ -125,17 +158,24 @@ import {
 import { getVideoSrc } from "@/lib/terminal-background";
 import { highlightKeywords } from "@/utils/terminal-highlighter";
 import {
+  MAX_RECORDING_BATCH_CHARS,
   redactCommandForSession,
   serializeSessionEvent,
+  takeRecordingBatch,
   type SessionEventType,
 } from "@/lib/session-recording";
-import { buildDefaultSavePath, resolveRecordingDirectory } from "@/lib/app-paths";
+import {
+  buildDefaultSavePath,
+  resolveRecordingDirectory,
+  writeAppBinaryFile,
+  writeAppTextFile,
+} from "@/lib/app-paths";
 
 import { useToast } from "@/components/ui/toast";
 import { playSound, SoundType } from "@/lib/sound";
 import { useShortcutStore } from "@/store/shortcut-store";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { writeFile } from "@tauri-apps/plugin-fs";
 import { join } from "@tauri-apps/api/path";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { readFile, stat } from "@tauri-apps/plugin-fs";
@@ -197,6 +237,7 @@ import {
   TerminalRecordingBadge,
   TerminalHintPanel,
   SerialQuickSendEditor,
+  type SerialMacroItem,
   normalizeShellCommandText,
   formatTerminalPasteData,
   TerminalConnectionOverlay,
@@ -209,6 +250,9 @@ import { useTerminalLockStore } from "@/store/terminal-lock-store";
 import {
   extractPathFromShellTitle,
   resolveRelativePath,
+  expandTildePath,
+  extractPathFromPromptLine,
+  resolveSubmittedCommand,
 } from "@/utils/terminal-path-utils";
 
 export {
@@ -279,7 +323,8 @@ export function TerminalModule({
   onReconnect,
   onOpenSftpPanel,
 }: TerminalModuleProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const tr = useCallback((zh: string, en: string) => (language.startsWith("zh") ? zh : en), [language]);
   const { toast } = useToast();
   const toastRef = useLatestRef(toast);
   const onReconnectRef = useLatestRef(onReconnect);
@@ -302,6 +347,13 @@ export function TerminalModule({
   );
   // Phase 0：连接形态统一由能力表派生；此处刻意不传 osType，保持与原有 targetType/protocol 判断等价
   const serverFlags = getServerConnectionFlags(server?.targetType, server?.protocol);
+  const isSshReconnectTarget = Boolean(
+    serverId &&
+      !serverFlags.isTelnetServer &&
+      !serverFlags.isSerialServer &&
+      !serverFlags.isLocalServer,
+  );
+  const reconnectState = useReconnectState(isSshReconnectTarget ? serverId : null);
   const isLocalServerRef = useLatestRef(serverFlags.isLocalServer);
   const canTransferFiles = Boolean(
     baseServerId &&
@@ -312,13 +364,16 @@ export function TerminalModule({
       server.protocol !== "local",
   );
   const canTransferFilesRef = useLatestRef(canTransferFiles);
+  const canTransferZmodem = Boolean(
+    baseServerId && server && !serverFlags.isLocalServer && server.protocol !== "local",
+  );
   const isSerialConsole = serverFlags.isSerialServer;
   const serialToolbarAvailable = (termId: string | null, terminalMap: Map<string, TerminalInstance>) =>
     Boolean(termId && terminalMap.get(termId)?.status === "connected");
   const serialConfigSummary = useMemo(() => {
     try {
       const config = server?.serialConfig ? JSON.parse(server.serialConfig) : {};
-      const parity = config.parity === "odd" ? "O" : config.parity === "even" ? "E" : "N";
+      const parity = getSerialParityCode(config.parity);
       return {
         frame: `${config.dataBits || 8}${parity}${config.stopBits || 1}`,
         flow: config.flowControl === "hardware" ? "RTS/CTS" : config.flowControl === "software" ? "XON/XOFF" : t("serial_none"),
@@ -333,6 +388,191 @@ export function TerminalModule({
   const [activeTermId, setActiveTermId] = useState<string | null>(null);
   const activeTermIdRef = useRef(activeTermId);
   const [editServerOpen, setEditServerOpen] = useState(false);
+  const [availableSerialPorts, setAvailableSerialPorts] = useState<SerialPortInfo[]>([]);
+  const [loadingSerialPorts, setLoadingSerialPorts] = useState(false);
+  const [serialConfigDirty, setSerialConfigDirty] = useState(false);
+  const [baudInputText, setBaudInputText] = useState("115200");
+  const [serialSidebarCollapsed, setSerialSidebarCollapsed] = useState(false);
+  const [serialSidebarSections, setSerialSidebarSections] = useState<{
+    basic: boolean;
+    hardware: boolean;
+    tools: boolean;
+  }>(() => {
+    try {
+      const saved = localStorage.getItem("qshell_serial_sidebar_sections");
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<Record<"basic" | "hardware" | "tools", unknown>>;
+        return {
+          basic: typeof parsed.basic === "boolean" ? parsed.basic : true,
+          hardware: typeof parsed.hardware === "boolean" ? parsed.hardware : false,
+          tools: typeof parsed.tools === "boolean" ? parsed.tools : true,
+        };
+      }
+    } catch {
+      /* ignore */
+    }
+    return { basic: true, hardware: false, tools: true };
+  });
+  const toggleSerialSidebarSection = useCallback((section: "basic" | "hardware" | "tools") => {
+    setSerialSidebarSections((prev) => {
+      const next = { ...prev, [section]: !prev[section] };
+      try {
+        localStorage.setItem("qshell_serial_sidebar_sections", JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+  const SERIAL_BAUD_PRESETS = useMemo(
+    () => [1200, 2400, 4800, 9600, 19200, 38400, 57600, 74880, 115200, 230400, 460800, 921600, 1000000, 1500000, 2000000, 3000000, 4000000],
+    [],
+  );
+
+  const parsedSerialConfig = useMemo(() => {
+    let raw: Record<string, unknown> = {};
+    if (server?.serialConfig) {
+      try {
+        raw = JSON.parse(server.serialConfig) || {};
+      } catch {
+        raw = {};
+      }
+    }
+    return {
+      raw,
+      portName: (typeof raw.portName === "string" ? raw.portName : server?.host) || "",
+      baudRate: typeof raw.baudRate === "number" && raw.baudRate > 0 ? raw.baudRate : server?.port || 115200,
+      dataBits: typeof raw.dataBits === "number" ? raw.dataBits : 8,
+      stopBits: typeof raw.stopBits === "number" ? raw.stopBits : 1,
+      parity: typeof raw.parity === "string" ? raw.parity : "none",
+      flowControl: typeof raw.flowControl === "string" ? raw.flowControl : "none",
+      deviceVid: typeof raw.deviceVid === "number" ? raw.deviceVid : undefined,
+      devicePid: typeof raw.devicePid === "number" ? raw.devicePid : undefined,
+      deviceSerialNumber: typeof raw.deviceSerialNumber === "string" ? raw.deviceSerialNumber : undefined,
+    };
+  }, [server?.serialConfig, server?.host, server?.port]);
+  const parsedSerialConfigRef = useLatestRef(parsedSerialConfig);
+
+  const refreshSerialPorts = useCallback(async () => {
+    if (!isSerialConsole) return;
+    setLoadingSerialPorts(true);
+    try {
+      const ports = await sshService.listSerialPorts();
+      setAvailableSerialPorts(Array.isArray(ports) ? ports : []);
+    } catch {
+      setAvailableSerialPorts([]);
+    } finally {
+      setLoadingSerialPorts(false);
+    }
+  }, [isSerialConsole]);
+
+  useEffect(() => {
+    setBaudInputText(String(parsedSerialConfig.baudRate));
+  }, [parsedSerialConfig.baudRate]);
+
+  useEffect(() => {
+    if (isSerialConsole) {
+      void refreshSerialPorts();
+    }
+  }, [isSerialConsole, refreshSerialPorts]);
+
+  const applySerialConfigChange = useCallback(
+    async (
+      patch: Partial<{
+        portName: string;
+        baudRate: number;
+        dataBits: number;
+        stopBits: number;
+        parity: string;
+        flowControl: string;
+        encoding: string;
+        newlineMode: string;
+        charDelayMs: number;
+        lineDelayMs: number;
+        localEcho: boolean;
+        dtr: boolean;
+        rts: boolean;
+        deviceVid?: number;
+        devicePid?: number;
+        deviceSerialNumber?: string;
+      }>,
+    ) => {
+      let usbPatch: Partial<{ deviceVid?: number; devicePid?: number; deviceSerialNumber?: string }> = {};
+      if (patch.portName !== undefined && patch.deviceSerialNumber === undefined && patch.deviceVid === undefined) {
+        const matched = availableSerialPorts.find((pt) => pt.portName === patch.portName);
+        usbPatch = {
+          deviceVid: matched?.vid ?? undefined,
+          devicePid: matched?.pid ?? undefined,
+          deviceSerialNumber: matched?.serialNumber ?? undefined,
+        };
+      }
+      const nextCfg = {
+        ...parsedSerialConfig.raw,
+        portName: parsedSerialConfig.portName,
+        baudRate: parsedSerialConfig.baudRate,
+        dataBits: parsedSerialConfig.dataBits,
+        stopBits: parsedSerialConfig.stopBits,
+        parity: parsedSerialConfig.parity,
+        flowControl: parsedSerialConfig.flowControl,
+        ...usbPatch,
+        ...patch,
+      };
+      const nextJson = JSON.stringify(nextCfg);
+      const nextTitle = nextCfg.portName
+        ? `${nextCfg.portName} · ${nextCfg.baudRate}`
+        : undefined;
+      if (isEphemeralSerialServerId(baseServerId) && currentTabMeta?.id) {
+        useAppStore
+          .getState()
+          .updateTabSerialConfig(currentTabMeta.id, nextJson, nextTitle);
+      } else if (baseServerId && !isEphemeralVirtualServerId(baseServerId)) {
+        const updates = {
+          host: nextCfg.portName,
+          port: nextCfg.baudRate,
+          serialConfig: nextJson,
+        };
+        useAppStore.getState().updateServer(baseServerId, updates);
+        void sshService.updateServer(baseServerId, updates).catch(() => {});
+      }
+
+      const hardwareParamChanged =
+        patch.portName !== undefined ||
+        patch.baudRate !== undefined ||
+        patch.dataBits !== undefined ||
+        patch.stopBits !== undefined ||
+        patch.parity !== undefined ||
+        patch.flowControl !== undefined;
+
+      const activeInst = activeTermId ? terminalsRef.current.get(activeTermId) : undefined;
+      const activeSid = activeTermId ? xtermInstances.current.get(activeTermId)?.sessionId : null;
+      if (hardwareParamChanged && activeInst?.status === "connected" && activeSid) {
+        if (patch.portName && patch.portName !== parsedSerialConfig.portName) {
+          setSerialConfigDirty(true);
+          return;
+        }
+        const reconf = await sshService.reconfigureSerial({
+          sessionId: activeSid,
+          baudRate: nextCfg.baudRate,
+          dataBits: nextCfg.dataBits,
+          stopBits: nextCfg.stopBits,
+          parity: nextCfg.parity,
+          flowControl: nextCfg.flowControl,
+        });
+        if (reconf.success) {
+          setSerialConfigDirty(false);
+          toastRef.current.success(
+            t("serial_hot_reconfigured", {
+              summary: `${nextCfg.baudRate} ${nextCfg.dataBits}${getSerialParityCode(nextCfg.parity)}${nextCfg.stopBits}`,
+            }),
+            1800,
+          );
+        } else {
+          setSerialConfigDirty(true);
+        }
+      }
+    },
+    [parsedSerialConfig, availableSerialPorts, baseServerId, currentTabMeta?.id, activeTermId, t],
+  );
   useEffect(() => {
     activeTermIdRef.current = activeTermId;
   }, [activeTermId]);
@@ -376,7 +616,7 @@ export function TerminalModule({
     new Set(),
   );
 
-  // 应用锁：触发全局应用锁（Termius 风格）
+  // 应用锁：触发全局应用锁
   const handleTriggerAppLock = useCallback(() => {
     const { appLockEnabled, appLockPasswordHash, lockApp } = useAppStore.getState();
     if (appLockEnabled && appLockPasswordHash) {
@@ -468,7 +708,7 @@ export function TerminalModule({
   }>({ cts: false, dsr: false, ri: false, cd: false });
   const [serialTimestampMode, setSerialTimestampMode] = useState(false);
   const [serialHexViewMode, setSerialHexViewMode] = useState(false);
-  const [serialQuickSendOpen, setSerialQuickSendOpen] = useState(false);
+  const [serialQuickSendOpen, setSerialQuickSendOpen] = useState(true);
   const [serialSendText, setSerialSendText] = useState("");
   const [serialSendType, setSerialSendType] = useState<"ascii" | "hex">("ascii");
   const [serialSendSuffix, setSerialSendSuffix] = useState<"\r\n" | "\n" | "\r" | "">("\r\n");
@@ -484,7 +724,6 @@ export function TerminalModule({
   const [serialEncodingLabel, setSerialEncodingLabel] = useState("utf-8");
   const [serialLocalEcho, setSerialLocalEcho] = useState(false);
   const [serialDisplayPaused, setSerialDisplayPaused] = useState(false);
-  const [serialStats, setSerialStats] = useState({ rxBytes: 0, txBytes: 0, rxRate: 0, txRate: 0 });
   const [serialFileProgress, setSerialFileProgress] = useState<{
     name: string;
     sent: number;
@@ -506,7 +745,7 @@ export function TerminalModule({
   const hexAnalysis = useMemo(() => {
     if (serialSendType !== "hex") return null;
     const clean = serialSendText.replace(/[^0-9a-fA-F]/g, "");
-    const hasInvalid = /[^0-9a-fA-F\s]/.test(serialSendText);
+    const hasInvalid = /[^0-9a-fA-F\s,;:-]/.test(serialSendText);
     const isOdd = clean.length % 2 !== 0;
     const bytes = Math.floor(clean.length / 2);
     let checksumResult = "";
@@ -523,17 +762,262 @@ export function TerminalModule({
   const serialLocalEchoRef = useLatestRef(serialLocalEcho);
   const serialDisplayPausedRef = useLatestRef(serialDisplayPaused);
   const serialPausedOutputRef = useRef(new Map<string, string>());
-  const serialStatsSampleRef = useRef<{ sessionId: string; rxBytes: number; txBytes: number; at: number } | null>(null);
   const serialLineDelayRef = useLatestRef(serialLineDelay);
   const serialCharDelayRef = useLatestRef(serialCharDelay);
   const serialEncodingLabelRef = useLatestRef(serialEncodingLabel);
 
   // MED-2：串口 ref 同步 useEffect 已由 useLatestRef 取代（声明见上方），删除此处重复同步
+  const [serialHexDualMode, setSerialHexDualMode] = useState(true);
+  const [serialFrameTimeoutMs, setSerialFrameTimeoutMs] = useState(0);
+  const [serialPlotterOpen, setSerialPlotterOpen] = useState(false);
+  const serialPlotterRef = useRef<SerialPlotterHandle | null>(null);
+  const serialRxListenersRef = useRef(
+    new Set<(chunk: { text: string; rawBytes: Uint8Array }) => void>(),
+  );
+  const serialHexOffsetRef = useRef(new Map<string, number>());
+  const [serialStripControlChars, setSerialStripControlChars] = useState(false);
+  const [serialCaptureStatus, setSerialCaptureStatus] = useState<{
+    active: boolean;
+    filePath?: string | null;
+    mode: string;
+    bytesWritten: number;
+  }>({ active: false, filePath: null, mode: "text", bytesWritten: 0 });
+  const [serialMacros, setSerialMacros] = useState<SerialMacroItem[]>(() => {
+    const storageKey =
+      baseServerId && !isEphemeralVirtualServerId(baseServerId)
+        ? `qshell_serial_macros:${baseServerId}`
+        : "qshell_serial_macros:__global__";
+    try {
+      const raw =
+        localStorage.getItem(storageKey) ||
+        localStorage.getItem("qshell_serial_macros:__global__");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      /* ignore */
+    }
+    return [
+      { id: "preset-at", name: "AT 握手", type: "ascii", payload: "AT", suffix: "\r\n", checksumType: "none" },
+      { id: "preset-ver", name: "查询固件", type: "ascii", payload: "AT+GMR", suffix: "\r\n", checksumType: "none" },
+      { id: "preset-rst", name: "模块重启", type: "ascii", payload: "AT+RST", suffix: "\r\n", checksumType: "none" },
+    ];
+  });
   const serialTimestampModeRef = useLatestRef(serialTimestampMode);
   const serialHexViewModeRef = useLatestRef(serialHexViewMode);
+  const serialHexDualModeRef = useLatestRef(serialHexDualMode);
+  const serialFrameTimeoutMsRef = useLatestRef(serialFrameTimeoutMs);
+  const serialStripControlCharsRef = useLatestRef(serialStripControlChars);
 
+  // 串口自定义日志高亮 + 实时行过滤（保留未过滤全量环形缓存，关闭过滤可无损还原）
+  const [serialLogHighlightEnabled, setSerialLogHighlightEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("qshell_serial_log_hl_enabled") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [serialLogHighlightRules, setSerialLogHighlightRules] = useState<SerialLogHighlightRule[]>(() => {
+    try {
+      const raw = localStorage.getItem("qshell_serial_log_hl_rules");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      /* ignore */
+    }
+    return DEFAULT_SERIAL_HIGHLIGHT_RULES;
+  });
+  const [serialLogFilterOpen, setSerialLogFilterOpen] = useState(false);
+  const [serialLogFilter, setSerialLogFilter] = useState<SerialLogFilterConfig>({
+    enabled: false,
+    pattern: "",
+    mode: "include",
+    isRegex: false,
+    caseSensitive: false,
+  });
+  const [serialNewHlPattern, setSerialNewHlPattern] = useState("");
+  const [serialNewHlColor, setSerialNewHlColor] = useState("#38bdf8");
+  const serialLogHighlightEnabledRef = useLatestRef(serialLogHighlightEnabled);
+  const serialLogHighlightRulesRef = useLatestRef(serialLogHighlightRules);
+  const serialLogFilterRef = useLatestRef(serialLogFilter);
+  const serialFilterStreamRef = useRef(new SerialLineFilterStream());
+  const serialRawLogRingRef = useRef(new Map<string, string>());
+
+  const persistSerialHighlightRules = useCallback((nextRules: SerialLogHighlightRule[]) => {
+    setSerialLogHighlightRules(nextRules);
+    try {
+      localStorage.setItem("qshell_serial_log_hl_rules", JSON.stringify(nextRules));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const toggleSerialHighlightEnabled = useCallback((force?: boolean) => {
+    setSerialLogHighlightEnabled((prev) => {
+      const next = typeof force === "boolean" ? force : !prev;
+      try {
+        localStorage.setItem("qshell_serial_log_hl_enabled", next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+
+  const replaySerialFilteredLog = useCallback(
+    (
+      termId: string,
+      nextFilter: SerialLogFilterConfig,
+      hlEnabled: boolean,
+      hlRules: SerialLogHighlightRule[],
+    ) => {
+      if (serialHexViewModeRef.current) return;
+      const inst = xtermInstances.current.get(termId);
+      if (!inst) return;
+      const rawAll = serialRawLogRingRef.current.get(termId) ?? "";
+      serialFilterStreamRef.current.reset();
+      inst.term.clear();
+      if (!rawAll) return;
+      const filtered = serialFilterStreamRef.current.filterAllText(rawAll, nextFilter);
+      const highlighted = highlightSerialLogText(filtered, hlRules, hlEnabled);
+      if (highlighted) {
+        inst.term.write(highlighted);
+      }
+    },
+    [],
+  );
+
+  // USB 拔插自动重连守护：意外拔出时非阻塞轮询检测同设备上线后自动恢复连接
+  const [serialAutoReconnect, setSerialAutoReconnect] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem("qshell_serial_usb_auto_reconnect");
+      return raw !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const serialAutoReconnectRef = useLatestRef(serialAutoReconnect);
+  const [serialUsbWaiting, setSerialUsbWaiting] = useState<{
+    termId: string;
+    target: SerialUsbTargetSpec;
+  } | null>(null);
+
+  const handleSerialDisconnectWatchdog = useCallback(
+    (termId: string): boolean => {
+      if (
+        !isSerialConsole ||
+        !serialAutoReconnectRef.current ||
+        isUnmountedRef.current ||
+        manualDisconnectRef.current
+      ) {
+        return false;
+      }
+      const cfg = parsedSerialConfigRef.current;
+      if (!cfg.portName.trim()) return false;
+      const inst = xtermInstances.current.get(termId);
+      inst?.term.writeln(
+        `\r\n\x1b[33m${tr("[USB 守护] 串口已断开，正在后台等待设备重新上线...", "[USB Watchdog] Port disconnected, waiting for device to return...")}\x1b[0m`,
+      );
+      setSerialUsbWaiting({
+        termId,
+        target: {
+          portName: cfg.portName,
+          deviceVid: cfg.deviceVid,
+          devicePid: cfg.devicePid,
+          deviceSerialNumber: cfg.deviceSerialNumber,
+        },
+      });
+      setTerminals((prev) => {
+        const next = new Map(prev);
+        const it = next.get(termId);
+        if (it) {
+          next.set(termId, { ...it, status: "disconnected", sessionId: null });
+        }
+        terminalsRef.current = next;
+        return next;
+      });
+      useAppStore.getState().setServerState(serverId, ConnectionState.Disconnected);
+      if (baseServerId && baseServerId !== serverId) {
+        useAppStore.getState().setServerState(baseServerId, ConnectionState.Disconnected);
+      }
+      return true;
+    },
+    [isSerialConsole, serverId, baseServerId, tr],
+  );
+
+  const persistSerialMacros = useCallback(
+    (nextMacros: SerialMacroItem[]) => {
+      setSerialMacros(nextMacros);
+      const storageKey =
+        baseServerId && !isEphemeralVirtualServerId(baseServerId)
+          ? `qshell_serial_macros:${baseServerId}`
+          : "qshell_serial_macros:__global__";
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(nextMacros));
+      } catch {
+        /* ignore */
+      }
+    },
+    [baseServerId],
+  );
+
+  const handleSaveEphemeralSerialAsDevice = useCallback(async () => {
+    if (!parsedSerialConfig.portName.trim()) {
+      toastRef.current.warning(t("serial_select_port_hint"));
+      return;
+    }
+    const newId = `server-${crypto.randomUUID()}`;
+    const deviceName = `${parsedSerialConfig.portName} (${parsedSerialConfig.baudRate})`;
+    const newServer = {
+      id: newId,
+      name: deviceName,
+      host: parsedSerialConfig.portName,
+      port: parsedSerialConfig.baudRate,
+      username: "",
+      authType: "password" as const,
+      tags: ["serial"],
+      favorite: false,
+      status: "unknown" as const,
+      targetType: "serial" as const,
+      protocol: "serial" as const,
+      protocols: ["serial" as const],
+      serialConfig: JSON.stringify(parsedSerialConfig),
+      connectionTimeout: 30,
+    };
+    try {
+      const res = await sshService.addServer(newServer);
+      if (!res.success) {
+        toastRef.current.error(res.error || "Save failed");
+        return;
+      }
+      useAppStore.getState().addServer({
+        ...newServer,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+      try {
+        localStorage.setItem(`qshell_serial_macros:${newId}`, JSON.stringify(serialMacros));
+      } catch {
+        /* ignore */
+      }
+      toastRef.current.success(t("serial_saved_device", { name: deviceName }));
+    } catch (err) {
+      toastRef.current.error(err instanceof Error ? err.message : String(err));
+    }
+  }, [parsedSerialConfig, serialMacros, t]);
+
+  const initializedSerialKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!server || !serverFlags.isSerialServer) return;
+    if (!server || !serverFlags.isSerialServer) {
+      initializedSerialKeyRef.current = null;
+      return;
+    }
+    const initKey = `${baseServerId || server.id}`;
+    if (initializedSerialKeyRef.current === initKey) return;
+    initializedSerialKeyRef.current = initKey;
     try {
       const config = server.serialConfig ? JSON.parse(server.serialConfig) : {};
       setSerialEncodingLabel(config.encoding || "utf-8");
@@ -552,7 +1036,7 @@ export function TerminalModule({
       setSerialBreakDuration(250);
       setSerialLocalEcho(false);
     }
-  }, [server?.targetType, server?.protocol, server?.serialConfig]);
+  }, [server, serverFlags.isSerialServer, baseServerId]);
 
   const serialNewlineModeRef = useLatestRef(serialNewlineMode);
 
@@ -661,16 +1145,30 @@ export function TerminalModule({
     sessionPath: string;
     startedAt: number;
     sessionId: string;
+    usingBackendEngine: boolean;
+  };
+  const closeBackendRecordingBestEffort = (
+    state: RecordingFileState | undefined,
+    reason: string,
+  ) => {
+    if (!state?.usingBackendEngine || !backend?.recording) return;
+    const endLine = serializeSessionEvent(state.startedAt, "session_end", {
+      parts: state.part,
+      bytesInLastPart: state.bytes,
+      reason,
+    });
+    void backend.recording.close(state.sessionId, endLine).catch(() => {});
   };
   const recordingFileStatesRef = useRef<Map<string, RecordingFileState>>(
     new Map(),
   );
   const recordingWriteChainsRef = useRef<Map<string, Promise<void>>>(new Map());
-  // 录制写入采用串行 Promise 链。磁盘或杀毒软件短暂变慢时，如果无限追加
-  // 闭包，日志内容会被整个保留在 JS 堆中，最终把长时间运行的工作台拖垮。
-  // 超过上限立即停止该终端录制，已排队内容仍会按原顺序尽力落盘。
+  // 录制写入采用聚合缓冲 + 串行冲刷协程：同一批 IPC 落盘期间到达的日志自动合并为一次写入，
+  // 避免高频日志流每个小包都触发 2 次独立 IPC 导致积压触发停录；同时保留 32 MiB 背压上限护栏。
+  const recordingFlushBuffersRef = useRef<Map<string, string[]>>(new Map());
+  const recordingFlushScheduledRef = useRef<Set<string>>(new Set());
   const recordingPendingCharsRef = useRef<Map<string, number>>(new Map());
-  const MAX_RECORDING_PENDING_CHARS = 8 * 1024 * 1024;
+  const MAX_RECORDING_PENDING_CHARS = 32 * 1024 * 1024;
   const recordingWriteErrorNotifiedRef = useRef<Set<string>>(new Set());
   const recordingPausedRef = useRef<Set<string>>(new Set());
   // 停止录制后仍保留最近一次日志路径，便于"打开日志文件"在停止后可用
@@ -685,10 +1183,14 @@ export function TerminalModule({
   // 记录终端 cwd 并对外推送变化事件；仅当是活跃终端时推送（文件面板跟随活跃终端）
   const recordTerminalCwd = useCallback((termId: string, cwd: string) => {
     if (!cwd) return;
-    terminalCwdRef.current.set(termId, cwd);
+    const expanded = expandTildePath(cwd, homeDirRef.current) || cwd;
+    terminalCwdRef.current.set(termId, expanded);
     // 文件面板只认绝对路径；home 未就绪时的 `~` 占位形式仅内部补全使用，不外推
-    if (termId === activeTermIdRef.current && cwd.startsWith("/")) {
-      onCwdChangeRef.current?.(cwd);
+    if (
+      termId === activeTermIdRef.current &&
+      (expanded.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(expanded))
+    ) {
+      onCwdChangeRef.current?.(expanded);
     }
   }, []);
   const shellIntegrationRef = useRef<
@@ -861,6 +1363,7 @@ export function TerminalModule({
   const terminalsRef = useRef<Map<string, TerminalInstance>>(new Map());
   const blockedNoticeRef = useRef<Map<string, string>>(new Map());
   const reconnectingRef = useRef<Set<string>>(new Set()); // 防止重连竞态
+  const autoShellRetryRef = useRef<Map<string, number>>(new Map());
   const isUnmountedRef = useRef(false);
   // H2 修复：rebuildInputFromBuffer 的 pending 标记。
   // 调历史/删词后设置此 flag，下一次用户实际输入字符时若 flag 仍为 true，
@@ -2303,7 +2806,11 @@ export function TerminalModule({
           const terminal = Array.from(xtermInstances.current.values()).find(
             (instance) => instance.sessionId === currentSid,
           )?.term;
-          terminal?.write(cleanData);
+          const echoText = cleanData
+            .replace(/\x7f/g, "\b \b")
+            .replace(/\r(?!\n)/g, "\r\n")
+            .replace(/(?<!\r)\n/g, "\r\n");
+          terminal?.write(`\x1b[90m${echoText}\x1b[0m`);
         }
       }).catch((error) => {
         toastRef.current.error(error instanceof Error ? error.message : String(error));
@@ -2401,7 +2908,7 @@ export function TerminalModule({
   );
 
   // 标准 POSIX 终端中断控制（Ctrl+C / SIGINT）：
-  // 遵循行业标准行为（对标 VS Code / Xshell / Windows Terminal）：
+  // 遵循标准终端选择与复制交互约定：
   // 1. 立即清空当前终端的前端待渲染队列（消除任何未消费的排队延迟）
   // 2. 解除高水位暂停状态并通知后端
   // 3. 向后端/远程发送 \x03 (SIGINT)，触发远端 POSIX TTY 驱动排空并杀死正在运行的命令
@@ -3227,11 +3734,12 @@ export function TerminalModule({
     ) => {
       const state = recordingFileStatesRef.current.get(termId);
       if (!state) return;
-      await writeTextFile(
-        state.sessionPath,
-        serializeSessionEvent(state.startedAt, type, payload),
-        { append: true },
-      );
+      const line = serializeSessionEvent(state.startedAt, type, payload);
+      if (state.usingBackendEngine && backend?.recording) {
+        await backend.recording.writeEvent(state.sessionId, line);
+      } else {
+        await writeAppTextFile(state.sessionPath, line, { append: true });
+      }
     },
     [],
   );
@@ -3285,9 +3793,14 @@ export function TerminalModule({
       // 仅对「纯路径」形式的 cd 做乐观推导：含变量($)、命令连接(&&/;)、管道(|)、
       // 重定向(>)、通配(*?)、反引号、多参数(空格)或 `cd -` 时跳过，避免记录错误
       // cwd（这类情况交给后续 Shell 标题更新纠正，最终以 statInfo 校验兜底）。
-      if (/^cd(\s+|$)/i.test(clean)) {
-        const target = clean.replace(/^cd\s*/i, "").trim().replace(/^['"]|['"]$/g, "");
-        const isSimplePath = !!target && !/[\s$&|;<>*?`]/.test(target) && !target.startsWith("-");
+      if (/^(?:cd|pushd)(\s+|$)/i.test(clean)) {
+        const rawArg = clean.replace(/^(?:cd|pushd)\s*/i, "").trim();
+        const quotedMatch = rawArg.match(/^(['"])(.*)\1$/);
+        const target = quotedMatch ? quotedMatch[2] : rawArg;
+        const isSimplePath =
+          !!target &&
+          (quotedMatch ? !/[$&|;<>*?`]/.test(target) : !/[\s$&|;<>*?`]/.test(target)) &&
+          !target.startsWith("-");
         if (!target || target === "~") {
           // home 已知用绝对路径；未知时记录 shell 语义的 `~`（补全侧 toShellPath 支持
           // `"$HOME/..."` 展开），保证 cd 链条不断裂，后续相对推导不会落到错误基准。
@@ -3339,7 +3852,7 @@ export function TerminalModule({
             state.directory,
             `${state.baseName}-part-${String(state.part).padStart(3, "0")}.log.txt`,
           );
-          await writeTextFile(state.path, "", { create: true });
+          await writeAppTextFile(state.path, "");
           recordingFilePathsRef.current.set(termId, state.path);
           await appendSessionEvent(termId, "part", {
             part: state.part,
@@ -3351,7 +3864,7 @@ export function TerminalModule({
         const fullBytes = encoder.encode(remaining).byteLength;
         if (fullBytes <= remainingBytes) {
           const offset = state.bytes;
-          await writeTextFile(state.path, remaining, { append: true });
+          await writeAppTextFile(state.path, remaining, { append: true });
           state.bytes += fullBytes;
           await appendSessionEvent(termId, "output", {
             part: state.part,
@@ -3386,7 +3899,7 @@ export function TerminalModule({
             state.directory,
             `${state.baseName}-part-${String(state.part).padStart(3, "0")}.log.txt`,
           );
-          await writeTextFile(state.path, "", { create: true });
+          await writeAppTextFile(state.path, "");
           recordingFilePathsRef.current.set(termId, state.path);
           await appendSessionEvent(termId, "part", {
             part: state.part,
@@ -3397,7 +3910,7 @@ export function TerminalModule({
         const chunk = chars.slice(0, fit).join("");
         const offset = state.bytes;
         const chunkBytes = encoder.encode(chunk).byteLength;
-        await writeTextFile(state.path, chunk, { append: true });
+        await writeAppTextFile(state.path, chunk, { append: true });
         state.bytes += chunkBytes;
         await appendSessionEvent(termId, "output", {
           part: state.part,
@@ -3410,9 +3923,97 @@ export function TerminalModule({
     [appendSessionEvent],
   );
 
+  const flushRecordingQueue = useCallback(
+    (termId: string) => {
+      if (recordingFlushScheduledRef.current.has(termId)) return;
+      recordingFlushScheduledRef.current.add(termId);
+      const previous =
+        recordingWriteChainsRef.current.get(termId) ?? Promise.resolve();
+      const nextChain = previous
+        .then(async () => {
+          const encoder = new TextEncoder();
+          try {
+            while (true) {
+              const buffered = recordingFlushBuffersRef.current.get(termId);
+              if (!buffered || buffered.length === 0) break;
+              const batch = takeRecordingBatch(
+                buffered,
+                MAX_RECORDING_BATCH_CHARS,
+              );
+              if (!batch) continue;
+              try {
+                const state = recordingFileStatesRef.current.get(termId);
+                if (state?.usingBackendEngine && backend?.recording) {
+                  const nextStatus = await backend.recording.append(
+                    state.sessionId,
+                    encoder.encode(batch),
+                    {
+                      stripAnsi: true,
+                      atMs: Math.max(0, Date.now() - state.startedAt),
+                    },
+                  );
+                  if (recordingFileStatesRef.current.get(termId) === state) {
+                    state.part = nextStatus.part;
+                    state.path = nextStatus.path;
+                    state.bytes = nextStatus.bytes;
+                    recordingFilePathsRef.current.set(termId, nextStatus.path);
+                    recordingLastPathRef.current.set(termId, nextStatus.path);
+                  }
+                } else if (state) {
+                  const cleanBatch = stripAnsiForRecording(batch);
+                  if (cleanBatch) {
+                    await appendRecordingData(termId, cleanBatch);
+                  }
+                }
+              } finally {
+                const current = recordingPendingCharsRef.current.get(termId) ?? 0;
+                const remaining = Math.max(0, current - batch.length);
+                if (remaining > 0) {
+                  recordingPendingCharsRef.current.set(termId, remaining);
+                } else {
+                  recordingPendingCharsRef.current.delete(termId);
+                }
+              }
+            }
+          } finally {
+            recordingFlushScheduledRef.current.delete(termId);
+          }
+        })
+        .catch((error) => {
+          console.error(
+            "[Terminal Recording] failed to append output:",
+            error,
+          );
+          const failedState = recordingFileStatesRef.current.get(termId);
+          recordingFlushBuffersRef.current.delete(termId);
+          recordingFlushScheduledRef.current.delete(termId);
+          if (!recordingWriteErrorNotifiedRef.current.has(termId)) {
+            recordingWriteErrorNotifiedRef.current.add(termId);
+            const active = new Set(recordingTermIdsRef.current);
+            active.delete(termId);
+            recordingTermIdsRef.current = active;
+            recordingFileStatesRef.current.delete(termId);
+            recordingWriteChainsRef.current.delete(termId);
+            recordingPendingCharsRef.current.delete(termId);
+            closeBackendRecordingBestEffort(failedState, "write_error");
+            if (!isUnmountedRef.current) {
+              setRecordingTermIds(active);
+              toastRef.current.error(
+                t("term_recording_failed", {
+                  error: error instanceof Error ? error.message : String(error),
+                }),
+              );
+            }
+          }
+        });
+      recordingWriteChainsRef.current.set(termId, nextChain);
+    },
+    [appendRecordingData, t],
+  );
+
   // 远端输出始终写入终端；用户上滚时由 writeTerminalOutput 保持视口位置。
   const writeShellOutput = useCallback(
-    (termId: string, term: Terminal, data: string, rawData?: string) => {
+    (termId: string, term: Terminal, data: string, rawData?: string, gapMs?: number) => {
       let outputData = data;
       const inst = xtermInstances.current.get(termId);
       const sid = inst?.sessionId;
@@ -3447,22 +4048,57 @@ export function TerminalModule({
 
       const isSerialSession = serverFlags.isSerialServer;
       if (isSerialSession) {
+        const rxChunkBytes = rawData ? decodeBase64Bytes(rawData) : new TextEncoder().encode(data);
+        if (serialRxListenersRef.current.size > 0) {
+          serialRxListenersRef.current.forEach((listener) => {
+            try {
+              listener({ text: data, rawBytes: rxChunkBytes });
+            } catch {
+              // ignore listener error
+            }
+          });
+        }
+        serialPlotterRef.current?.pushTextChunk(data);
+        serialPlotterRef.current?.pushRawBytes(rxChunkBytes);
+        if (serialStripControlCharsRef.current && !serialHexViewModeRef.current) {
+          outputData = outputData.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001a\u001c-\u001f\u007f]/g, "");
+        }
+        const hasFrameGap =
+          serialFrameTimeoutMsRef.current > 0 &&
+          typeof gapMs === "number" &&
+          gapMs >= serialFrameTimeoutMsRef.current;
         if (serialHexViewModeRef.current) {
-          const bytes = rawData ? decodeBase64Bytes(rawData) : new TextEncoder().encode(data);
-          // 用数组 push + join 替代逐字节字符串拼接，避免高速串口下 O(n²) 复制卡死主线程
-          const hexParts: string[] = [];
-          for (let i = 0; i < bytes.length; i++) {
-            const hex = bytes[i].toString(16).toUpperCase().padStart(2, "0");
-            hexParts.push(hex, " ");
-            if ((i + 1) % 16 === 0) hexParts.push("\r\n");
+          const bytes = rxChunkBytes;
+          const prevOffset = serialHexOffsetRef.current.get(termId) ?? 0;
+          let hexBody = serialHexDualModeRef.current
+            ? formatSerialHexDual(bytes, prevOffset)
+            : formatSerialHex(bytes);
+          serialHexOffsetRef.current.set(termId, prevOffset + bytes.length);
+          if (!serialHexDualModeRef.current && hexBody && !hexBody.endsWith("\r\n")) {
+            hexBody = `${hexBody}\r\n`;
           }
-          outputData = hexParts.join("");
+          if (serialTimestampModeRef.current && bytes.length > 0) {
+            const now = new Date();
+            const ts = `\x1b[90m[${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0")}]\x1b[0m `;
+            if (serialHexDualModeRef.current) {
+              hexBody = hexBody.replace(/(^|\r\n)(?=[^\r\n])/g, `$1${ts}`);
+            } else {
+              hexBody = ts + hexBody;
+            }
+          }
+          outputData = hasFrameGap && bytes.length > 0 ? `\r\n${hexBody}` : hexBody;
         } else {
-          // 换行模式转换
+          if (hasFrameGap && !(serialLineStartMapRef.current.get(termId) ?? true)) {
+            outputData = `\r\n${outputData}`;
+            serialLineStartMapRef.current.set(termId, true);
+          }
+          // xterm 默认不启用 convertEol，按模式规范化换行避免阶梯错行或覆写同行
           if (serialNewlineModeRef.current === "crlf" || serialNewlineModeRef.current === "auto") {
             outputData = outputData.replace(/(?<!\r)\n/g, "\r\n");
           } else if (serialNewlineModeRef.current === "lf") {
-            outputData = outputData.replace(/\r\n/g, "\n");
+            outputData = outputData.replace(/(?<!\r)\n/g, "\r\n");
+          } else if (serialNewlineModeRef.current === "cr") {
+            outputData = outputData.replace(/\r(?!\n)/g, "\r\n");
           }
 
           // 毫秒时间戳前缀注入
@@ -3491,6 +4127,28 @@ export function TerminalModule({
             }
             serialLineStartMapRef.current.set(termId, atStart);
             outputData = tsParts.join("");
+          }
+
+          // 保存全量串口原文，再应用过滤与高亮规则（关闭过滤可无损还原）
+          if (outputData) {
+            const MAX_SERIAL_LOG_RING = 256 * 1024;
+            const prevLog = serialRawLogRingRef.current.get(termId) ?? "";
+            let nextLog = prevLog + outputData;
+            if (nextLog.length > MAX_SERIAL_LOG_RING) {
+              nextLog = nextLog.slice(-MAX_SERIAL_LOG_RING);
+            }
+            serialRawLogRingRef.current.set(termId, nextLog);
+
+            const filterCfg = serialLogFilterRef.current;
+            if (filterCfg.enabled && filterCfg.pattern.trim()) {
+              outputData = serialFilterStreamRef.current.pushChunk(outputData, filterCfg);
+              if (!outputData) return;
+            }
+            outputData = highlightSerialLogText(
+              outputData,
+              serialLogHighlightRulesRef.current,
+              serialLogHighlightEnabledRef.current,
+            );
           }
         }
       } else {
@@ -3556,21 +4214,25 @@ export function TerminalModule({
         recordingTermIdsRef.current.has(termId) &&
         !recordingPausedRef.current.has(termId)
       ) {
-        if (recordingFileStatesRef.current.has(termId)) {
-          const previous =
-            recordingWriteChainsRef.current.get(termId) ?? Promise.resolve();
-          const recordableData = stripAnsiForRecording(outputData);
+        const activeRecordingState = recordingFileStatesRef.current.get(termId);
+        if (activeRecordingState) {
+          const recordableData = activeRecordingState.usingBackendEngine
+            ? outputData
+            : stripAnsiForRecording(outputData);
           if (recordableData) {
             const pendingChars = recordingPendingCharsRef.current.get(termId) ?? 0;
             if (pendingChars + recordableData.length > MAX_RECORDING_PENDING_CHARS) {
               // 录制不能反过来拖住 SSH/xterm 主链路。停止接收新的录制块，
-              // 让已有链条自然排空并释放闭包，避免磁盘变慢时无限涨内存。
+              // 清理待刷缓冲与状态，避免磁盘极慢时无限涨内存。
               const active = new Set(recordingTermIdsRef.current);
               active.delete(termId);
               recordingTermIdsRef.current = active;
+              recordingFlushBuffersRef.current.delete(termId);
+              recordingFlushScheduledRef.current.delete(termId);
               recordingPendingCharsRef.current.delete(termId);
               recordingFileStatesRef.current.delete(termId);
               recordingWriteChainsRef.current.delete(termId);
+              closeBackendRecordingBestEffort(activeRecordingState, "overflow");
               if (!recordingWriteErrorNotifiedRef.current.has(termId)) {
                 recordingWriteErrorNotifiedRef.current.add(termId);
                 if (!isUnmountedRef.current) {
@@ -3583,38 +4245,13 @@ export function TerminalModule({
                 termId,
                 pendingChars + recordableData.length,
               );
-            const write = previous
-              .then(() => appendRecordingData(termId, recordableData))
-              .catch((error) => {
-              console.error(
-                "[Terminal Recording] failed to append output:",
-                error,
-              );
-              if (!recordingWriteErrorNotifiedRef.current.has(termId)) {
-                recordingWriteErrorNotifiedRef.current.add(termId);
-                const active = new Set(recordingTermIdsRef.current);
-                active.delete(termId);
-                recordingTermIdsRef.current = active;
-                recordingFileStatesRef.current.delete(termId);
-                recordingWriteChainsRef.current.delete(termId);
-                recordingPendingCharsRef.current.delete(termId);
-                if (!isUnmountedRef.current) {
-                  setRecordingTermIds(active);
-                  toastRef.current.error(
-                    t("term_recording_failed", {
-                      error: error instanceof Error ? error.message : String(error),
-                    }),
-                  );
-                }
+              let bucket = recordingFlushBuffersRef.current.get(termId);
+              if (!bucket) {
+                bucket = [];
+                recordingFlushBuffersRef.current.set(termId, bucket);
               }
-              })
-              .finally(() => {
-                const current = recordingPendingCharsRef.current.get(termId) ?? 0;
-                const remaining = Math.max(0, current - recordableData.length);
-                if (remaining > 0) recordingPendingCharsRef.current.set(termId, remaining);
-                else recordingPendingCharsRef.current.delete(termId);
-              });
-            recordingWriteChainsRef.current.set(termId, write);
+              bucket.push(recordableData);
+              flushRecordingQueue(termId);
             }
           }
         }
@@ -3630,7 +4267,7 @@ export function TerminalModule({
       writeTerminalOutput(termId, term, outputData, !isSerialSession);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [appendRecordingData, writeTerminalOutput],
+    [flushRecordingQueue, writeTerminalOutput],
   );
 
   const startRecording = useCallback(
@@ -3685,30 +4322,42 @@ export function TerminalModule({
         if (expanded) baseName = expanded;
       }
 
-      const filePath = await join(directory, `${baseName}-part-001.log.txt`);
-      const sessionPath = await join(directory, `${baseName}.session.jsonl`);
+      let filePath = await join(directory, `${baseName}-part-001.log.txt`);
+      let sessionPath = await join(directory, `${baseName}.session.jsonl`);
       const startedAt = Date.now();
       const recordingSessionId = crypto.randomUUID();
+      const maxBytes = terminalRecordingMaxSizeMb * 1024 * 1024;
+      const initialEventLine = serializeSessionEvent(startedAt, "session_start", {
+        sessionId: recordingSessionId,
+        terminalId: termId,
+        shellSessionId:
+          terminalsRef.current.get(termId)?.sessionId ?? null,
+        serverId,
+        serverName: server?.name || "terminal",
+        host: server?.host,
+        port: server?.port,
+        username: server?.username,
+        encoding: terminalEncoding,
+        firstPart: `${baseName}-part-001.log.txt`,
+      });
+      const usingBackendEngine = Boolean(isTauri && backend?.recording);
 
       try {
-        await writeTextFile(filePath, "", { create: true });
-        await writeTextFile(
-          sessionPath,
-          serializeSessionEvent(startedAt, "session_start", {
-            sessionId: recordingSessionId,
-            terminalId: termId,
-            shellSessionId:
-              terminalsRef.current.get(termId)?.sessionId ?? null,
-            serverId,
-            serverName: server?.name || "terminal",
-            host: server?.host,
-            port: server?.port,
-            username: server?.username,
-            encoding: terminalEncoding,
-            firstPart: `${baseName}-part-001.log.txt`,
-          }),
-          { create: true },
-        );
+        if (usingBackendEngine && backend?.recording) {
+          const opened = await backend.recording.open({
+            recordingId: recordingSessionId,
+            directory,
+            baseName,
+            maxBytes,
+            startedAtMs: startedAt,
+            initialEventLine,
+          });
+          filePath = opened.path;
+          sessionPath = opened.sessionPath;
+        } else {
+          await writeAppTextFile(filePath, "");
+          await writeAppTextFile(sessionPath, initialEventLine);
+        }
       } catch (error) {
         if (!options?.silent) {
           toastRef.current.error(
@@ -3729,12 +4378,15 @@ export function TerminalModule({
         path: filePath,
         bytes: 0,
         part: 1,
-        maxBytes: terminalRecordingMaxSizeMb * 1024 * 1024,
+        maxBytes,
         sessionPath,
         startedAt,
         sessionId: recordingSessionId,
+        usingBackendEngine,
       });
       recordingWriteErrorNotifiedRef.current.delete(termId);
+      recordingFlushBuffersRef.current.delete(termId);
+      recordingFlushScheduledRef.current.delete(termId);
       recordingPendingCharsRef.current.set(termId, 0);
       recordingWriteChainsRef.current.set(termId, Promise.resolve());
       if (!options?.silent) {
@@ -3925,16 +4577,38 @@ export function TerminalModule({
         next.delete(termId);
         recordingTermIdsRef.current = next;
         if (fileState) {
+          flushRecordingQueue(termId);
           const previous =
             recordingWriteChainsRef.current.get(termId) ?? Promise.resolve();
           recordingWriteChainsRef.current.set(
             termId,
-            previous.then(() =>
-              appendSessionEvent(termId, "session_end", {
-                parts: fileState.part,
-                bytesInLastPart: fileState.bytes,
-              }),
-            ),
+            previous.then(async () => {
+              if (fileState.usingBackendEngine && backend?.recording) {
+                const finalLine = serializeSessionEvent(
+                  fileState.startedAt,
+                  "session_end",
+                  {
+                    parts: fileState.part,
+                    bytesInLastPart: fileState.bytes,
+                  },
+                );
+                const closed = await backend.recording.close(
+                  fileState.sessionId,
+                  finalLine,
+                );
+                if (closed) {
+                  fileState.part = closed.part;
+                  fileState.path = closed.path;
+                  fileState.bytes = closed.bytes;
+                  recordingLastPathRef.current.set(termId, closed.path);
+                }
+              } else {
+                await appendSessionEvent(termId, "session_end", {
+                  parts: fileState.part,
+                  bytesInLastPart: fileState.bytes,
+                });
+              }
+            }),
           );
         }
         // 等待已排队的追加写入完成，确保提示出现时文件包含最后一段输出。
@@ -3943,6 +4617,8 @@ export function TerminalModule({
         recordingFileStatesRef.current.delete(termId);
         recordingFilePathsRef.current.delete(termId);
         recordingWriteChainsRef.current.delete(termId);
+        recordingFlushBuffersRef.current.delete(termId);
+        recordingFlushScheduledRef.current.delete(termId);
         recordingPendingCharsRef.current.delete(termId);
         recordingWriteErrorNotifiedRef.current.delete(termId);
         if (recordingPausedRef.current.delete(termId)) {
@@ -3968,7 +4644,7 @@ export function TerminalModule({
         await startRecording(termId);
       }
     },
-    [startRecording, appendSessionEvent, t],
+    [startRecording, appendSessionEvent, flushRecordingQueue, t],
   );
 
   // 创建新终端
@@ -4034,6 +4710,30 @@ export function TerminalModule({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverId, terminals.size, connectionBlocked, connectionBlockedReason]);
 
+  // 取消自动重连：停止底层倒计时并退回断开态（保留历史输出，允许随时手动重连）
+  const handleCancelAutoReconnect = useCallback(
+    (termId: string) => {
+      if (serverId) {
+        reconnectManager.cancelRetry(serverId);
+      }
+      setTerminals((prev) => {
+        const next = new Map(prev);
+        const inst = next.get(termId);
+        if (inst) {
+          next.set(termId, {
+            ...inst,
+            status: "disconnected",
+            autoReconnect: false,
+            reconnectAttempt: 0,
+          });
+        }
+        terminalsRef.current = next;
+        return next;
+      });
+    },
+    [serverId],
+  );
+
   // 重连终端
   // isAutoReconnect=true 表示由自动重连定时器触发；false（默认）表示用户手动触发
   const reconnectTerminal = useCallback(
@@ -4047,7 +4747,7 @@ export function TerminalModule({
         ? appState.tabs.find((t) => t.id === tabId)
         : undefined;
       const currentServer =
-        server || resolveServerForTab(appState.servers, baseServerId, tabMeta);
+        resolveServerForTab(appState.servers, baseServerId, tabMeta) || server;
       const currentFlags = getServerConnectionFlags(currentServer?.targetType, currentServer?.protocol);
       const host = currentServer?.host;
       const port = currentServer?.port || 22;
@@ -4083,13 +4783,18 @@ export function TerminalModule({
         return;
       }
 
-      // 清理旧连接
+      // 先清理旧连接订阅再 await 关闭旧串口 / 本地 Shell 会话，防止关闭过程中旧事件误报断开并确保 OS 句柄释放
+      const oldSessionId = xtermInfo.sessionId;
       if (xtermInfo.cleanup) {
         xtermInfo.cleanup(true);
       }
+      if ((isSerial || isLocalShell) && oldSessionId) {
+        xtermInfo.sessionId = undefined;
+        await sshService.closeShell(oldSessionId).catch(() => {});
+      }
 
       let serialCfg: SerialOpenConfig = {
-        portName: host || "COM1",
+        portName: host || (isEphemeralSerialServerId(baseServerId) ? "" : "COM1"),
         baudRate: currentServer?.port || 115200,
         dataBits: 8,
         stopBits: 1,
@@ -4106,6 +4811,16 @@ export function TerminalModule({
         } catch {
           // 忽略异常
         }
+      }
+
+      if (isSerial && !serialCfg.portName.trim()) {
+        xtermInfo.term.writeln(`\r\n\x1b[33m${t("serial_select_port_hint")}\x1b[0m`);
+        reconnectingRef.current.delete(termId);
+        onShellReady?.();
+        return;
+      }
+      if (isSerial) {
+        setSerialConfigDirty(false);
       }
 
       // E2：手动重连进度反馈在终端内输出进度信息
@@ -4239,31 +4954,7 @@ export function TerminalModule({
           return;
         }
         if (!result.success || !result.sessionId) {
-          xtermInfo.term.write("\r\x1b[2K");
-          xtermInfo.term.writeln(
-            `\r\n\x1b[31m${t("tm_reconnect_failed")}: ${friendlyError(result.error || '').message}\x1b[0m`,
-          );
-          xtermInfo.term.writeln(
-            "\x1b[33m" + t("tm_disconnected_hint") + "\x1b[0m",
-          );
-          xtermInfo.term.focus();
-          setTerminals((prev) => {
-            const next = new Map(prev);
-            const inst = next.get(termId);
-            if (inst) {
-              next.set(termId, {
-                ...inst,
-                status: "error",
-                error: result.error,
-              });
-            }
-            terminalsRef.current = next;
-            return next;
-          });
-          reconnectingRef.current.delete(termId);
-          onShellReady?.();
-          // 连接服务器失败：不自动重连，等待用户手动操作
-          return;
+          throw new Error(result.error || t("tm_err_shell"));
         }
 
         const sessionId = result.sessionId;
@@ -4398,13 +5089,15 @@ export function TerminalModule({
               status: "connected",
               reconnectAttempt: 0,
               autoReconnect: true,
+              hasConnectedOnce: true,
             });
           }
           terminalsRef.current = next;
           return next;
         });
 
-        // 重连成功：重置全局 ReconnectManager 状态；自动重连成功时弹 toast 提示
+        // 重连成功：重置连续自动建壳失败计数与全局 ReconnectManager 状态；自动重连成功时弹 toast 提示
+        autoShellRetryRef.current.delete(termId);
         if (!isTelnet && !isSerial && !isLocalShell) {
           reconnectManager.reset(serverId);
         }
@@ -4446,7 +5139,7 @@ export function TerminalModule({
                 pendingBuffer = pendingBuffer.slice(-MAX_PENDING_BUFFER);
               }
             } else {
-              writeShellOutput(termId, xtermInfo.term, data.data, data.rawData);
+              writeShellOutput(termId, xtermInfo.term, data.data, data.rawData, data.gapMs);
             }
           }
         });
@@ -4510,12 +5203,13 @@ export function TerminalModule({
           if (data.sessionId === sessionId) {
             sessionCleanup();
             if (isUnmountedRef.current) return;
-            // 检查是否应该自动重连：全局开关开启、终端标记允许、组件未卸载、非手动断开
-            // 串口设备拔出（device_disconnected）除外：设备不在位时重连必然失败，
-            // 只会触发有限次数的无意义重试与 toast 刷屏，等待用户重新插入后手动重连
+            if (isSerial && handleSerialDisconnectWatchdog(termId)) {
+              return;
+            }
             const inst = terminalsRef.current.get(termId);
             const shouldAuto =
               !isLocalShell &&
+              !isSerial &&
               terminalAutoReconnectRef.current &&
               inst?.autoReconnect &&
               !isUnmountedRef.current &&
@@ -4569,6 +5263,9 @@ export function TerminalModule({
           if (data.sessionId === sessionId) {
             sessionCleanup();
             if (isUnmountedRef.current) return;
+            if (isSerial && handleSerialDisconnectWatchdog(termId)) {
+              return;
+            }
             xtermInfo.term.writeln(
               `\r\n\x1b[31m${t("tm_connection_failed") || "连接异常"}: ${friendlyError(data.error || '').message}\x1b[0m`,
             );
@@ -4578,6 +5275,7 @@ export function TerminalModule({
             // 串口设备拔出（device_disconnected）：设备不在位时重连必然失败，跳过自动重连
             const shouldAuto =
               !isLocalShell &&
+              !isSerial &&
               terminalAutoReconnectRef.current &&
               inst?.autoReconnect &&
               !isUnmountedRef.current &&
@@ -4657,19 +5355,34 @@ export function TerminalModule({
           if (tabId) {
             automationRegistry.recordUserInput(tabId, data);
           }
-          const submittedCommand =
-            data === "\r" || data === "\n"
-              ? currentInputRef.current.trim()
-              : "";
-          if (data === "\r" || data === "\n") {
+          const isEnterSubmit = data === "\r" || data === "\n";
+          let submittedCommand = "";
+          if (isEnterSubmit) {
+            const tForCmd = xtermInstances.current.get(termId)?.term;
+            const bufLineText = (() => {
+              if (!tForCmd) return null;
+              try {
+                const buf = tForCmd.buffer.active;
+                return buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) ?? null;
+              } catch {
+                return null;
+              }
+            })();
+            submittedCommand = resolveSubmittedCommand(
+              bufLineText,
+              currentInputRef.current,
+              needsRebuildRef.current,
+            );
+          }
+          if (isEnterSubmit) {
             // 回车执行命令：记录到历史，再清空输入追踪
             // 注：customKeyEventHandler 对 Enter 做智能判断——命令完整匹配或
             // 非命令阶段时放行执行，仅前缀补全模式才拦截；此处即真正执行命令
-            if (currentInputRef.current.trim()) {
+            if (submittedCommand) {
               const curCwd =
                 terminalCwdRef.current.get(termId) ?? homeDirRef.current;
               rememberSubmittedCommand(termId, submittedCommand);
-              recordCommand(currentInputRef.current, {
+              recordCommand(submittedCommand, {
                 serverId: baseServerId || serverId,
                 cwd: curCwd,
               });
@@ -4897,10 +5610,51 @@ export function TerminalModule({
             // 忽略异常
           }
         });
+        reconnectingRef.current.delete(termId);
+
+        const instBeforeFail = terminalsRef.current.get(termId);
+        const nonRetryableShellErr =
+          /maxsessions|administratively prohibited|authentication|permission denied|host key|rejected|not authorized/i.test(
+            errMsg,
+          );
+        const shellRetries = autoShellRetryRef.current.get(termId) ?? 0;
+        const canContinueAutoReconnect =
+          isAutoReconnect &&
+          !isTelnet &&
+          !isSerial &&
+          !isLocalShell &&
+          terminalAutoReconnectRef.current &&
+          (instBeforeFail?.autoReconnect ?? true) &&
+          !manualDisconnectRef.current &&
+          !nonRetryableShellErr &&
+          shellRetries < MAX_RECONNECT_ATTEMPTS;
+
+        if (canContinueAutoReconnect) {
+          autoShellRetryRef.current.set(termId, shellRetries + 1);
+          setTerminals((prev) => {
+            const next = new Map(prev);
+            const inst = next.get(termId);
+            if (inst) {
+              next.set(termId, {
+                ...inst,
+                status: "reconnecting",
+                sessionId: null,
+              });
+            }
+            terminalsRef.current = next;
+            return next;
+          });
+          if (reconnectManager.getState(serverId).status === "idle") {
+            reconnectManager.scheduleNextAttempt(serverId, errMsg, null);
+          }
+          return;
+        }
+
+        autoShellRetryRef.current.delete(termId);
         // 关键修复：重连失败时终端视图仍停留在当前界面，绝不能移除 DOM 监听器（右键菜单、复制、回车等），
         // 确保用户仍可右键复制错误信息或按回车重试
         xtermInfo.term.writeln(
-          `\r\n\x1b[31m${t("tm_reconnect_failed")}: ${errMsg}\x1b[0m`,
+          `\r\n\x1b[31m${t("tm_reconnect_failed")}: ${friendlyError(errMsg).message || errMsg}\x1b[0m`,
         );
         xtermInfo.term.writeln(
           "\x1b[33m" + t("tm_disconnected_hint") + "\x1b[0m",
@@ -4915,7 +5669,6 @@ export function TerminalModule({
           terminalsRef.current = next;
           return next;
         });
-        reconnectingRef.current.delete(termId);
         onShellReady?.();
         // 连接服务器失败：不自动重连，等待用户手动操作
       }
@@ -4933,6 +5686,26 @@ export function TerminalModule({
 
   const reconnectTerminalRef = useLatestRef(reconnectTerminal);
 
+  // 本地终端切换解释器：进去后随时切换 PowerShell / CMD / Git Bash / WSL / zsh / bash / fish
+  useEffect(() => {
+    if (!serverFlags.isLocalServer || !tabId) return;
+    const handleSwitchLocalShell = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tabId?: string; profileId?: string; label?: string }>).detail;
+      if (!detail || detail.tabId !== tabId) return;
+      const targetTermId = activeTermIdRef.current || terminalsRef.current.keys().next().value;
+      if (!targetTermId) return;
+      const inst = xtermInstances.current.get(targetTermId);
+      if (inst && detail.label) {
+        inst.term.writeln(`\r\n\x1b[90m[${detail.label}]\x1b[0m`);
+      }
+      void reconnectTerminalRef.current(targetTermId);
+    };
+    window.addEventListener("qshell:switch-local-shell", handleSwitchLocalShell);
+    return () => {
+      window.removeEventListener("qshell:switch-local-shell", handleSwitchLocalShell);
+    };
+  }, [serverFlags.isLocalServer, tabId, reconnectTerminalRef]);
+
   // 订阅全局统一 ReconnectManager，使终端内状态、重试倒计时与顶部工作台标签完全同步收敛
   useEffect(() => {
     if (!serverId) return;
@@ -4943,7 +5716,7 @@ export function TerminalModule({
 
     let lastStatus = "";
 
-    const unsubscribe = reconnectManager.subscribe(serverId, (state) => {
+    const applyReconnectState = (state: ReturnType<typeof reconnectManager.getState>) => {
       if (isUnmountedRef.current) return;
 
       if (state.status === "countdown") {
@@ -4997,22 +5770,43 @@ export function TerminalModule({
         toastRef.current.error(t("term_auto_reconnect_failed"));
       } else if (state.status === "idle") {
         // 如果服务器连接重新 Ready 且终端尚未恢复 Session，自动重连 Shell
+        // 注意：ReconnectManager 先于 Workspace 监听 ssh:state-changed，此处可能尚未写入 serverStates，
+        // 即使此处未命中，后续 isConnected effect 也会对 reconnecting 且无 sessionId 的终端兜底恢复。
         const serverState = useAppStore.getState().serverStates[serverId];
-        if (serverState?.state === ConnectionState.Ready) {
+        if (
+          serverState?.state === ConnectionState.Ready ||
+          isConnectedRef.current
+        ) {
           terminalsRef.current.forEach((inst, tId) => {
-            if (!inst.sessionId && inst.status !== "connected") {
-              reconnectTerminal(tId, true);
+            if (
+              !inst.sessionId &&
+              (inst.status === "reconnecting" ||
+                inst.status === "disconnected" ||
+                inst.status === "error") &&
+              !reconnectingRef.current.has(tId)
+            ) {
+              void reconnectTerminalRef.current(tId, true);
             }
           });
         }
       }
       lastStatus = state.status;
-    });
+    };
+
+    const unsubscribe = reconnectManager.subscribe(serverId, applyReconnectState);
+    // 订阅瞬间同步一次当前状态（防止在重连完成与组件重订阅窗口之间漏掉 idle 恢复）
+    const currentMgrState = reconnectManager.getState(serverId);
+    if (
+      currentMgrState.status !== "idle" ||
+      isConnectedRef.current
+    ) {
+      applyReconnectState(currentMgrState);
+    }
 
     return () => {
       unsubscribe();
     };
-  }, [serverId, server?.protocol, server?.targetType, reconnectTerminal, t]);
+  }, [serverId, server?.protocol, server?.targetType, reconnectTerminalRef, t]);
 
   // 初始化 xterm 和 SSH Shell
   const initTerminalAndShell = useCallback(
@@ -5554,7 +6348,7 @@ export function TerminalModule({
             return false;
           }
 
-          // 断连 / 错误 / 重连中 / 未建立连接状态下按 Enter 触发重连（对标 Electerm / Tabby / FinalShell）
+          // 断连 / 错误 / 重连中 / 未建立连接状态下按 Enter 触发重连
           if (
             (event.key === "Enter" || event.code === "Enter" || event.code === "NumpadEnter") &&
             !event.shiftKey &&
@@ -6167,6 +6961,46 @@ export function TerminalModule({
         outputWriteQueuesRef.current.delete(termId);
         outputWriteInFlightRef.current.delete(termId);
         xtermPendingCharsRef.current.delete(termId);
+        const recState = recordingFileStatesRef.current.get(termId);
+        if (recState) {
+          const active = new Set(recordingTermIdsRef.current);
+          active.delete(termId);
+          recordingTermIdsRef.current = active;
+          const remainingBucket = recordingFlushBuffersRef.current.get(termId);
+          const pendingText =
+            remainingBucket && remainingBucket.length > 0
+              ? remainingBucket.join("")
+              : "";
+          recordingFlushBuffersRef.current.delete(termId);
+          recordingFlushScheduledRef.current.delete(termId);
+          recordingPendingCharsRef.current.delete(termId);
+          recordingFileStatesRef.current.delete(termId);
+          recordingFilePathsRef.current.delete(termId);
+          const inFlight = recordingWriteChainsRef.current.get(termId);
+          recordingWriteChainsRef.current.delete(termId);
+          recordingPausedRef.current.delete(termId);
+          if (recState.usingBackendEngine && backend?.recording) {
+            const chain = inFlight ?? Promise.resolve();
+            void chain
+              .catch(() => {})
+              .then(async () => {
+                if (pendingText && backend?.recording) {
+                  await backend.recording.append(
+                    recState.sessionId,
+                    new TextEncoder().encode(pendingText),
+                    {
+                      stripAnsi: true,
+                      atMs: Math.max(0, Date.now() - recState.startedAt),
+                    },
+                  );
+                }
+              })
+              .catch(() => {})
+              .finally(() => {
+                closeBackendRecordingBestEffort(recState, "term_disposed");
+              });
+          }
+        }
       });
 
       // 等待一帧并等待字体加载完成，以防 Xterm 字符尺寸测量偏差导致汉字挤压
@@ -6392,7 +7226,7 @@ export function TerminalModule({
         } else if (isSerial) {
           // ===== Serial 串口路径：直连本地/USB串口硬件，跳过 SSH 与 MOTD =====
           let serialCfg: SerialOpenConfig = {
-            portName: host || "COM1",
+            portName: host || (isEphemeralSerialServerId(baseServerId) ? "" : "COM1"),
             baudRate: currentServer?.port || 115200,
             dataBits: 8,
             stopBits: 1,
@@ -6409,6 +7243,21 @@ export function TerminalModule({
             } catch {
               // 忽略异常
             }
+          }
+
+          if (!serialCfg.portName.trim()) {
+            term.writeln(`\x1b[90m${t("serial_select_port_hint")}\x1b[0m`);
+            setTerminals((prev) => {
+              const next = new Map(prev);
+              const inst = next.get(termId);
+              if (inst) {
+                next.set(termId, { ...inst, status: "disconnected" });
+              }
+              terminalsRef.current = next;
+              return next;
+            });
+            onShellReady?.();
+            return;
           }
 
           term.writeln(
@@ -6768,6 +7617,7 @@ export function TerminalModule({
               status: "connected",
               reconnectAttempt: 0,
               autoReconnect: true,
+              hasConnectedOnce: true,
             });
           }
           terminalsRef.current = next;
@@ -6809,7 +7659,7 @@ export function TerminalModule({
                 pendingBuffer = pendingBuffer.slice(-MAX_PENDING_BUFFER);
               }
             } else {
-              writeShellOutput(termId, term, data.data, data.rawData);
+              writeShellOutput(termId, term, data.data, data.rawData, data.gapMs);
             }
           }
         });
@@ -6905,11 +7755,13 @@ export function TerminalModule({
             // 断线后回调闭包继续保留终端和 sessionId。
             sessionCleanup();
             if (isUnmountedRef.current) return;
-            // 检查是否应该自动重连：全局开关开启、终端标记允许、组件未卸载、非手动断开
-            // 串口设备拔出（device_disconnected）除外：设备不在位时重连必然失败
+            if (isSerial && handleSerialDisconnectWatchdog(termId)) {
+              return;
+            }
             const inst = terminalsRef.current.get(termId);
             const shouldAuto =
               !isLocalShell &&
+              !isSerial &&
               terminalAutoReconnectRef.current &&
               inst?.autoReconnect &&
               !isUnmountedRef.current &&
@@ -6963,6 +7815,9 @@ export function TerminalModule({
           if (data.sessionId === sessionId) {
             sessionCleanup();
             if (isUnmountedRef.current) return;
+            if (isSerial && handleSerialDisconnectWatchdog(termId)) {
+              return;
+            }
             term.writeln(`\r\n\x1b[31m${t("tm_connection_failed") || "连接异常"}: ${friendlyError(data.error || '').message}\x1b[0m`);
             // E1：Shell 错误也属于断线场景，补充 toast.warning 提示
             toastRef.current.warning(t("tm_disconnected"));
@@ -6982,6 +7837,7 @@ export function TerminalModule({
             // 串口设备拔出（device_disconnected）：设备不在位时重连必然失败，跳过自动重连
             const shouldAuto =
               !isLocalShell &&
+              !isSerial &&
               terminalAutoReconnectRef.current &&
               inst?.autoReconnect &&
               !isUnmountedRef.current &&
@@ -7064,11 +7920,26 @@ export function TerminalModule({
           }
           if (data === "\r" || data === "\n") {
             // 回车执行命令：记录到历史（附带主机与工作目录上下文），再清空输入追踪
-            if (currentInputRef.current.trim()) {
+            const tForCmd = xtermInstances.current.get(termId)?.term;
+            const bufLineText = (() => {
+              if (!tForCmd) return null;
+              try {
+                const buf = tForCmd.buffer.active;
+                return buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) ?? null;
+              } catch {
+                return null;
+              }
+            })();
+            const effectiveCmd = resolveSubmittedCommand(
+              bufLineText,
+              currentInputRef.current,
+              needsRebuildRef.current,
+            );
+            if (effectiveCmd) {
               const curCwd =
                 terminalCwdRef.current.get(termId) ?? homeDirRef.current;
-              rememberSubmittedCommand(termId, currentInputRef.current);
-              recordCommand(currentInputRef.current, {
+              rememberSubmittedCommand(termId, effectiveCmd);
+              recordCommand(effectiveCmd, {
                 serverId: baseServerId || serverId,
                 cwd: curCwd,
               });
@@ -7345,7 +8216,7 @@ export function TerminalModule({
     playSound(SoundType.Click);
   }, [getActiveTerm, activeTermId]);
 
-  // 清屏菜单（仿 Xshell）：仅清屏，保留滚动缓冲区
+  // 清屏菜单：仅清屏，保留滚动缓冲区
   const handleClearScreen = useCallback(() => {
     const term = getActiveTerm();
     if (!term) return;
@@ -7377,7 +8248,7 @@ export function TerminalModule({
     setCtxMenu(null);
   }, [getActiveTerm, activeTermId]);
 
-  // 日志菜单（仿 Xshell）：开始/停止记录
+  // 日志菜单：开始/停止记录
   const handleToggleRecordingMenu = useCallback(() => {
     const termId = activeTermId;
     setCtxMenu(null);
@@ -7416,10 +8287,26 @@ export function TerminalModule({
     if (isOpening) return;
     const termId = activeTermId;
     setCtxMenu(null);
+    const activeRecordingState = termId
+      ? recordingFileStatesRef.current.get(termId)
+      : undefined;
     let filePath = termId
-      ? (recordingFileStatesRef.current.get(termId)?.path ??
+      ? (activeRecordingState?.path ??
         recordingLastPathRef.current.get(termId))
       : undefined;
+    if (activeRecordingState?.usingBackendEngine && backend?.recording) {
+      try {
+        const flushed = await backend.recording.flush(
+          activeRecordingState.sessionId,
+        );
+        activeRecordingState.part = flushed.part;
+        activeRecordingState.path = flushed.path;
+        activeRecordingState.bytes = flushed.bytes;
+        filePath = flushed.path;
+      } catch {
+        // ignore flush failure and fall back to last known path
+      }
+    }
     if (!filePath) {
       const defaultDir = await resolveRecordingDirectory(terminalRecordingDirectory, false);
       const selected = await openDialog({
@@ -7520,7 +8407,7 @@ export function TerminalModule({
         ],
       });
       if (!filePath) return;
-      await writeTextFile(filePath, content, { create: true });
+      await writeAppTextFile(filePath, content);
       toastRef.current.success(t("term_export_saved", { path: filePath }));
     } catch (err) {
       toastRef.current.error(t("term_export_failed", {
@@ -7574,7 +8461,7 @@ export function TerminalModule({
         ],
       });
       if (!filePath) return;
-      await writeTextFile(filePath, content, { create: true });
+      await writeAppTextFile(filePath, content);
       toastRef.current.success(t("term_export_saved", { path: filePath }));
     } catch (err) {
       toastRef.current.error(t("term_export_failed", {
@@ -7594,7 +8481,7 @@ export function TerminalModule({
     });
   }, [activeTermId, terminalShowTimestampsRef]);
 
-  // 右键菜单打开时，L/O/N 触发清屏（仿 Xshell 菜单助记符）。
+  // 右键菜单打开时，L/O/N 触发清屏菜单助记符。
   // 用捕获阶段拦截：防止按键被 xterm 抢走并误发到 shell。
   useEffect(() => {
     if (!ctxMenu) return;
@@ -7685,10 +8572,35 @@ export function TerminalModule({
 
   const resolveCurrentTerminalCwd = useCallback(() => {
     if (!activeTermId) return homeDirRef.current || undefined;
-    const cwd = terminalCwdRef.current.get(activeTermId);
-    if (cwd && (cwd.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(cwd))) {
-      return cwd;
+    // 1. 优先读取终端当前光标所在提示符行展示的路径（覆盖 Tab 补全、cd -、别名、脚本跳转等场景）
+    const activeInst = xtermInstances.current.get(activeTermId)?.term;
+    if (activeInst) {
+      try {
+        const buf = activeInst.buffer.active;
+        const cy = buf.baseY + buf.cursorY;
+        for (let row = cy; row >= Math.max(0, cy - 2); row--) {
+          const lineText = buf.getLine(row)?.translateToString(true);
+          const promptCwd = extractPathFromPromptLine(lineText, homeDirRef.current);
+          if (promptCwd) {
+            terminalCwdRef.current.set(activeTermId, promptCwd);
+            return promptCwd;
+          }
+          if (lineText && lineText.trim()) break;
+        }
+      } catch {
+        /* ignore buffer read errors */
+      }
     }
+    // 2. 使用已追踪的 cwd（含 ~ 兜底展开）
+    const rawCwd = terminalCwdRef.current.get(activeTermId);
+    const expandedCwd = expandTildePath(rawCwd, homeDirRef.current) || rawCwd;
+    if (
+      expandedCwd &&
+      (expandedCwd.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(expandedCwd))
+    ) {
+      return expandedCwd;
+    }
+    // 3. 回退到 Shell 窗口标题提取
     const term = terminals.get(activeTermId);
     if (term?.shellTitle) {
       const extracted = extractPathFromShellTitle(term.shellTitle, homeDirRef.current);
@@ -7772,7 +8684,7 @@ export function TerminalModule({
     );
   }, [activeTermId, commandMarkerVersion]);
 
-  // 分屏 divider 拖拽中：冻结所有可见 .term-host 的像素尺寸（Termius 式钉住画布）
+  // 分屏 divider 拖拽中：冻结所有可见 .term-host 的像素尺寸以平滑调整尺寸
   // 并抑制 ResizeObserver 的逐帧 fit。拖拽期间窗格尺寸高频变化，若终端跟随 resize，
   // WebGL 渲染器会反复清屏/概率性 context loss，表现为终端文字整体消失。
   // 拖拽开始/结束由 split-layout-view 广播 split-resize-start/end。
@@ -7783,7 +8695,7 @@ export function TerminalModule({
   // display:none 的保活实例（其他 tab / 隐藏模块）proposeDimensions 会拿到过期的旧列数，
   // 若参与 min 计算会把可见终端"压窄"（右侧大片空白）。
   // 同一 SSH 会话分屏到多个可见窗格时，PTY 只有一套列数，取各窗格最小 cols/rows
-  // 统一 resize——较宽窗格的留白是共享会话的固有约束（与 Xshell 等终端行为一致）。
+  // 统一 resize——较宽窗格的留白是共享会话的固有约束。
   // 隐藏实例不参与计算；等它重新可见时 ResizeObserver 会再次触发对齐。
   const fitAllVisibleTerminals = useCallback(() => {
     const groups = new Map<
@@ -8049,10 +8961,15 @@ export function TerminalModule({
       pendingCommandRef.current.clear();
       // eslint-disable-next-line react-hooks/exhaustive-deps
       shellIntegrationRef.current.clear();
+      recordingFileStatesRef.current.forEach((state) => {
+        closeBackendRecordingBestEffort(state, "unmount");
+      });
       recordingTermIdsRef.current.clear();
       recordingFilePathsRef.current.clear();
       recordingFileStatesRef.current.clear();
       recordingWriteChainsRef.current.clear();
+      recordingFlushBuffersRef.current.clear();
+      recordingFlushScheduledRef.current.clear();
       recordingPendingCharsRef.current.clear();
       recordingWriteErrorNotifiedRef.current.clear();
       recordingPausedRef.current.clear();
@@ -8079,6 +8996,7 @@ export function TerminalModule({
       lastActivityTimesRef.current.clear();
       blockedNoticeRef.current.clear();
       reconnectingRef.current.clear();
+      autoShellRetryRef.current.clear();
       serialFileTransferActiveRef.current = false;
       serialAutoSendInFlightRef.current = false;
       if (serialAutoSendTimerRef.current) {
@@ -8134,22 +9052,66 @@ export function TerminalModule({
   // 在终端处于 error/disconnected 状态时无退避地向后端 spam createShell 请求
   const lastReconnectTimeRef = useRef(0);
   useEffect(() => {
-    if (isConnected && activeTermId && !connectionBlocked) {
-      // 用 ref 读取最新状态，不建立对 terminals 的响应式依赖
-      const inst = terminalsRef.current.get(activeTermId);
-      if (inst) {
-        if (inst.status === "disconnected" || inst.status === "error") {
-          // 底层连接已就绪(isConnected=true)，终端处于断连或错误状态时自动恢复 Shell 会话并解除阻塞
-          const now = Date.now();
-          if (now - lastReconnectTimeRef.current < 2000) return;
-          lastReconnectTimeRef.current = now;
-          reconnectTerminal(activeTermId);
-        } else if (inst.status === "connected") {
-          onShellReady?.();
-        }
+    if (!isConnected || !activeTermId || connectionBlocked) return;
+    // 用 ref 读取最新状态，不建立对 terminals 的响应式依赖
+    const shouldRecoverTerm = (inst: TerminalInstance | undefined): boolean => {
+      if (!inst) return false;
+      if (inst.status === "disconnected" || inst.status === "error") {
+        return true;
       }
+      if (
+        inst.status === "reconnecting" &&
+        !inst.sessionId &&
+        !reconnectingRef.current.has(activeTermId)
+      ) {
+        return (
+          serverFlags.isTelnetServer ||
+          serverFlags.isSerialServer ||
+          serverFlags.isLocalServer ||
+          !serverId ||
+          reconnectManager.getState(serverId).status === "idle"
+        );
+      }
+      return false;
+    };
+
+    const inst = terminalsRef.current.get(activeTermId);
+    if (!inst) return;
+    if (inst.status === "connected") {
+      onShellReady?.();
+      return;
     }
-  }, [isConnected, activeTermId, isActive, reconnectTerminal, onShellReady, connectionBlocked]);
+    if (!shouldRecoverTerm(inst)) return;
+
+    const now = Date.now();
+    const elapsed = now - lastReconnectTimeRef.current;
+    if (elapsed >= 2000) {
+      lastReconnectTimeRef.current = now;
+      void reconnectTerminalRef.current(activeTermId, true);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (isUnmountedRef.current || !isConnectedRef.current) return;
+      const latest = terminalsRef.current.get(activeTermId);
+      if (shouldRecoverTerm(latest)) {
+        lastReconnectTimeRef.current = Date.now();
+        void reconnectTerminalRef.current(activeTermId, true);
+      }
+    }, 2000 - elapsed);
+    return () => window.clearTimeout(timer);
+  }, [
+    isConnected,
+    activeTermId,
+    isActive,
+    reconnectTerminalRef,
+    onShellReady,
+    connectionBlocked,
+    serverId,
+    serverFlags.isTelnetServer,
+    serverFlags.isSerialServer,
+    serverFlags.isLocalServer,
+  ]);
 
   // 当活跃终端切换、可见性改变或模块激活时，立即调整大小并聚焦（0ms 同步 + 多帧双重保险）
   useEffect(() => {
@@ -8679,9 +9641,25 @@ export function TerminalModule({
           }
           return btoa(out);
         };
+        const zmodemTerminalDecoder = new TextDecoder("utf-8", {
+          fatal: false,
+        });
+        let detectConfirmed = false;
+        let falsePositiveTimerCleared = false;
+        let falsePositiveTimer: ReturnType<typeof setTimeout> | null = null;
+        const clearFalsePositiveTimer = () => {
+          falsePositiveTimerCleared = true;
+          if (falsePositiveTimer) {
+            clearTimeout(falsePositiveTimer);
+            falsePositiveTimer = null;
+          }
+        };
         const sentry = new Zmodem.Sentry({
           to_terminal: (octets: number[]) => {
-            const text = new TextDecoder().decode(new Uint8Array(octets));
+            const text = zmodemTerminalDecoder.decode(new Uint8Array(octets), {
+              stream: true,
+            });
+            if (!text) return;
             const termId = Array.from(xtermInstances.current.entries()).find(
               ([, info]) => info.sessionId === sessionId,
             )?.[0];
@@ -8703,6 +9681,8 @@ export function TerminalModule({
             void sshService.shellZmodemWrite(sessionId, data);
           },
           on_detect: (detection: ZmodemDetectionLike) => {
+            detectConfirmed = true;
+            clearFalsePositiveTimer();
             const session = detection.confirm();
             if (zmodemHandshakeTimerRef.current) {
               clearTimeout(zmodemHandshakeTimerRef.current);
@@ -8721,21 +9701,13 @@ export function TerminalModule({
                   defaultPath: name,
                 })
                   .then(async (targetPath) => {
-                    const stillActive =
-                      !isUnmountedRef.current &&
-                      zmodemSessionsRef.current.get(sessionId)?.session ===
-                        session;
-                    if (!targetPath || !stillActive) {
+                    if (!targetPath || isUnmountedRef.current) {
                       offer.skip();
                       return;
                     }
                     try {
                       const payloads = await offer.accept();
-                      if (
-                        isUnmountedRef.current ||
-                        zmodemSessionsRef.current.get(sessionId)?.session !==
-                          session
-                      ) {
+                      if (isUnmountedRef.current) {
                         return;
                       }
                       const totalLen = payloads.reduce(
@@ -8849,16 +9821,34 @@ export function TerminalModule({
                 endZmodemSafely(sessionId, true);
               });
           },
-          on_retract: () => {},
+          on_retract: () => {
+            clearFalsePositiveTimer();
+          },
         });
         zmodemSentriesRef.current.set(sessionId, sentry);
+        if (!detectConfirmed && !falsePositiveTimerCleared) {
+          falsePositiveTimer = setTimeout(() => {
+            falsePositiveTimer = null;
+            if (
+              !detectConfirmed &&
+              zmodemSentriesRef.current.get(sessionId) === sentry
+            ) {
+              // 8 秒内未完成有效 ZMODEM 握手（如串口二进制日志误触发 *\x18B），自动退回普通透传防卡死
+              endZmodemSafely(sessionId, true);
+            }
+          }, 8000);
+        }
         if (initialData) {
           try {
             const bytes = Uint8Array.from(atob(initialData), (ch) =>
               ch.charCodeAt(0),
             );
             sentry.consume?.(bytes);
+            if (!detectConfirmed && zmodemSentriesRef.current.get(sessionId) !== sentry) {
+              clearFalsePositiveTimer();
+            }
           } catch (error: unknown) {
+            clearFalsePositiveTimer();
             toastRef.current.error(
               error instanceof Error
                 ? error.message
@@ -8871,7 +9861,26 @@ export function TerminalModule({
     );
     const data = sshService.onShellZmodemData(({ sessionId, data }) => {
       const sentry = zmodemSentriesRef.current.get(sessionId);
-      if (!sentry) return;
+      if (!sentry) {
+        // ZMODEM 刚结束后的同包/紧邻尾部提示符字节：回显至终端，防止吞掉 Shell 提示符
+        if (sessionId.startsWith("serial-") && data) {
+          try {
+            const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0));
+            const text = new TextDecoder("utf-8", { fatal: false }).decode(
+              bytes,
+            );
+            if (text) {
+              const termId = Array.from(xtermInstances.current.entries()).find(
+                ([, info]) => info.sessionId === sessionId,
+              )?.[0];
+              if (termId) xtermInstances.current.get(termId)?.term.write(text);
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+        return;
+      }
       try {
         const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0));
         sentry.consume?.(bytes);
@@ -9288,7 +10297,7 @@ export function TerminalModule({
       useAppStore.getState().switchModule(tabId, "files");
       return;
     }
-    if (!isEphemeralLocalServerId(baseServerId)) {
+    if (!isEphemeralVirtualServerId(baseServerId)) {
       const cwd = resolveCurrentTerminalCwd();
       if (cwd) {
         useAppStore.getState().openSftpWithServers([baseServerId], { [baseServerId]: cwd });
@@ -9299,7 +10308,7 @@ export function TerminalModule({
   }, [canTransferFiles, onOpenSftpPanel, baseServerId, tabId, resolveCurrentTerminalCwd]);
 
   const handleOpenSftpTabFromMenu = useCallback(() => {
-    if (!canTransferFiles || isEphemeralLocalServerId(baseServerId)) return;
+    if (!canTransferFiles || isEphemeralVirtualServerId(baseServerId)) return;
     const cwd = resolveCurrentTerminalCwd();
     if (cwd) {
       useAppStore.getState().openSftpWithServers([baseServerId], { [baseServerId]: cwd });
@@ -9309,7 +10318,7 @@ export function TerminalModule({
   }, [canTransferFiles, baseServerId, resolveCurrentTerminalCwd]);
 
   const handleSendZmodemCommand = useCallback(() => {
-    if (!canTransferFiles || !activeTermId) return;
+    if (!canTransferZmodem || !activeTermId) return;
     const sid = xtermInstances.current.get(activeTermId)?.sessionId;
     if (!sid || !sshService.isSessionAlive(sid)) {
       toastRef.current?.warning(t("tm_disconnected_hint") || "当前会话未连接");
@@ -9320,15 +10329,28 @@ export function TerminalModule({
       return;
     }
     focusActiveTerm(true);
+    if (zmodemHandshakeTimerRef.current) {
+      clearTimeout(zmodemHandshakeTimerRef.current);
+    }
+    zmodemHandshakeTimerRef.current = setTimeout(() => {
+      zmodemHandshakeTimerRef.current = null;
+      if (!zmodemSessionsRef.current.has(sid) && !zmodemSentriesRef.current.has(sid)) {
+        toastRef.current?.warning(t("tm_zmodem_receive_toast"));
+      }
+    }, 10000);
     void sshService.writeToShell(sid, "rz\r").catch((error: unknown) => {
+      if (zmodemHandshakeTimerRef.current) {
+        clearTimeout(zmodemHandshakeTimerRef.current);
+        zmodemHandshakeTimerRef.current = null;
+      }
       toastRef.current?.error(
         error instanceof Error ? error.message : t("zmodem_transfer_failed"),
       );
     });
-  }, [canTransferFiles, activeTermId, focusActiveTerm, t]);
+  }, [canTransferZmodem, activeTermId, focusActiveTerm, t]);
 
   const handleReceiveZmodemCommand = useCallback(() => {
-    if (!canTransferFiles || !activeTermId) return;
+    if (!canTransferZmodem || !activeTermId) return;
     const sid = xtermInstances.current.get(activeTermId)?.sessionId;
     if (!sid || !sshService.isSessionAlive(sid)) {
       toastRef.current?.warning(t("tm_disconnected_hint") || "当前会话未连接");
@@ -9339,7 +10361,7 @@ export function TerminalModule({
         "请在终端输入 sz <文件名>，系统将自动唤起 ZMODEM 保存弹窗",
     );
     focusActiveTerm(true);
-  }, [canTransferFiles, activeTermId, focusActiveTerm, t]);
+  }, [canTransferZmodem, activeTermId, focusActiveTerm, t]);
 
   const cancelActiveTransfer = useCallback(() => {
     if (zmodemHandshakeTimerRef.current) {
@@ -9463,9 +10485,9 @@ export function TerminalModule({
 
     let timer: ReturnType<typeof setInterval> | null = null;
     const pollSignals = async () => {
-      const [signalsResult, statsResult] = await Promise.allSettled([
+      const [signalsResult, captureResult] = await Promise.allSettled([
         sshService.getSerialSignals(sessionId),
-        sshService.getSerialStats(sessionId),
+        sshService.getSerialCaptureStatus(sessionId),
       ]);
       if (
         isUnmountedRef.current ||
@@ -9475,19 +10497,24 @@ export function TerminalModule({
       ) {
         return;
       }
-      if (signalsResult.status === "fulfilled") setSerialSignals(signalsResult.value);
-      if (statsResult.status === "fulfilled") {
-        const now = Date.now();
-        const stats = statsResult.value;
-        const previous = serialStatsSampleRef.current;
-        const elapsed = previous?.sessionId === sessionId ? Math.max((now - previous.at) / 1000, 0.001) : 0;
-        setSerialStats({
-          rxBytes: stats.rxBytes,
-          txBytes: stats.txBytes,
-          rxRate: elapsed > 0 ? Math.max(0, stats.rxBytes - previous!.rxBytes) / elapsed : 0,
-          txRate: elapsed > 0 ? Math.max(0, stats.txBytes - previous!.txBytes) / elapsed : 0,
-        });
-        serialStatsSampleRef.current = { sessionId, rxBytes: stats.rxBytes, txBytes: stats.txBytes, at: now };
+      if (signalsResult.status === "fulfilled") {
+        const next = signalsResult.value;
+        setSerialSignals((prev) =>
+          prev.cts === next.cts && prev.dsr === next.dsr && prev.ri === next.ri && prev.cd === next.cd
+            ? prev
+            : next,
+        );
+      }
+      if (captureResult.status === "fulfilled") {
+        const next = captureResult.value;
+        setSerialCaptureStatus((prev) =>
+          prev.active === next.active &&
+          prev.bytesWritten === next.bytesWritten &&
+          prev.filePath === next.filePath &&
+          prev.mode === next.mode
+            ? prev
+            : next,
+        );
       }
     };
 
@@ -9495,11 +10522,10 @@ export function TerminalModule({
     timer = setInterval(pollSignals, 1500);
     return () => {
       if (timer) clearInterval(timer);
-      if (serialStatsSampleRef.current?.sessionId === sessionId) serialStatsSampleRef.current = null;
     };
   }, [isActive, activeTermId, activeSessionId, server?.targetType, server?.protocol]);
 
-  // 串口控制函数（Xshell / SecureCRT 级 Break 打断与 DTR/RTS 控制）
+  // 串口控制函数（Break 打断与 DTR/RTS 控制）
   const sendSerialBreak = useCallback(async (customMs?: number) => {
     const sessionId = activeTermId ? xtermInstances.current.get(activeTermId)?.sessionId : null;
     if (!sessionId) return;
@@ -9560,40 +10586,68 @@ export function TerminalModule({
     const sessionId = activeTermId ? xtermInstances.current.get(activeTermId)?.sessionId : null;
     const next = !serialHexViewMode;
     setSerialHexViewMode(next);
-    if (!sessionId) return;
+    if (!sessionId || !activeTermId) return;
     try {
       const historyRaw = await sshService.getSerialHistoryRaw(sessionId);
       const rawBytes = decodeBase64Bytes(historyRaw);
-      const activeTerm = activeTermId ? xtermInstances.current.get(activeTermId) : null;
+      const activeTerm = xtermInstances.current.get(activeTermId);
       if (activeTerm) {
         activeTerm.term.clear();
+        serialHexOffsetRef.current.set(activeTermId, next ? rawBytes.length : 0);
         if (next) {
-          const hexOutput = formatSerialHex(rawBytes);
+          const hexOutput = serialHexDualMode
+            ? formatSerialHexDual(rawBytes, 0)
+            : formatSerialHex(rawBytes);
           activeTerm.term.write(hexOutput);
         } else {
           const compactHex = Array.from(rawBytes, (byte) =>
             byte.toString(16).padStart(2, "0"),
           ).join(" ");
-          const text = await sshService.decodeSerialHex(compactHex, serialEncodingLabel);
+          let text = await sshService.decodeSerialHex(compactHex, serialEncodingLabel);
+          if (serialStripControlChars) {
+            text = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001a\u001c-\u001f\u007f]/g, "");
+          }
+          text = text.replace(/(?<!\r)\n/g, "\r\n").replace(/\r(?!\n)/g, "\r\n");
           activeTerm.term.write(text);
         }
       }
-    } catch {
-      // 忽略异常
+    } catch (error) {
+      toastRef.current.error(error instanceof Error ? error.message : String(error));
     }
-  }, [activeTermId, serialHexViewMode, serialEncodingLabel]);
+  }, [activeTermId, serialHexViewMode, serialHexDualMode, serialEncodingLabel, serialStripControlChars]);
 
   const reconnectSerial = useCallback(async () => {
+    setSerialUsbWaiting(null);
+    manualDisconnectRef.current = false;
     if (activeTermId) {
       await reconnectTerminal(activeTermId);
     }
   }, [activeTermId, reconnectTerminal]);
 
   const disconnectSerial = useCallback(async () => {
-    const sessionId = activeTermId ? xtermInstances.current.get(activeTermId)?.sessionId : null;
+    setSerialUsbWaiting(null);
+    manualDisconnectRef.current = true;
+    const xinst = activeTermId ? xtermInstances.current.get(activeTermId) : undefined;
+    const sessionId = xinst?.sessionId;
     if (sessionId) {
-      await sshService.closeShell(sessionId);
+      xinst.sessionId = undefined;
+      await sshService.closeShell(sessionId).catch(() => {});
     }
+    if (activeTermId) {
+      if (xinst?.cleanup) {
+        xinst.cleanup(true);
+      }
+      setTerminals((prev) => {
+        const next = new Map(prev);
+        const existing = next.get(activeTermId);
+        if (existing) {
+          next.set(activeTermId, { ...existing, status: "disconnected", sessionId: null });
+        }
+        terminalsRef.current = next;
+        return next;
+      });
+    }
+    setSerialCaptureStatus({ active: false, filePath: null, mode: "text", bytesWritten: 0 });
     useAppStore.getState().setServerState(serverId, ConnectionState.Disconnected);
     if (baseServerId && baseServerId !== serverId) {
       useAppStore.getState().setServerState(baseServerId, ConnectionState.Disconnected);
@@ -9612,8 +10666,6 @@ export function TerminalModule({
     }
     serialFileTransferActiveRef.current = true;
     try {
-      // Finish any delayed keyboard/paste write that was queued before the file
-      // transfer acquired the port. New interactive input is blocked above.
       await serialTextWriteQueues.get(sessionId)?.catch(() => undefined);
       const metadata = await stat(path);
       if (!metadata.isFile) throw new Error(t("serial_file_regular_only"));
@@ -9623,9 +10675,8 @@ export function TerminalModule({
       if (isUnmountedRef.current) return false;
       const name = path.split(/[\\/]/).pop() || "file.bin";
       setSerialFileProgress({ name, sent: 0, total: bytes.byteLength });
-      // Keep each blocking driver write near 250ms so cancellation remains
-      // responsive even at low baud rates. 8N1 is approximately 10 bits/byte.
-      const configuredBaud = Math.max(1, Number(server?.port) || 115200);
+      // Keep each blocking driver write near 250ms so cancellation remains responsive at low baud.
+      const configuredBaud = Math.max(1, parsedSerialConfig.baudRate || Number(server?.port) || 115200);
       const chunkSize = Math.max(16, Math.min(4096, Math.floor(configuredBaud / 10 / 4)));
       for (let offset = 0; offset < bytes.byteLength; offset += chunkSize) {
         if (!serialFileTransferActiveRef.current) throw new Error(t("serial_file_send_cancelled"));
@@ -9649,7 +10700,7 @@ export function TerminalModule({
       serialFileTransferActiveRef.current = false;
       if (!isUnmountedRef.current) setSerialFileProgress(null);
     }
-  }, [activeTermId, server?.port, t]);
+  }, [activeTermId, parsedSerialConfig.baudRate, server?.port, t]);
 
   useEffect(() => {
     serialFileSenderRef.current = sendSerialFilePath;
@@ -9693,7 +10744,7 @@ export function TerminalModule({
         filters: [{ name: "Binary", extensions: ["bin"] }],
       });
       if (!path) return;
-      await writeFile(path, bytes);
+      await writeAppBinaryFile(path, bytes);
       toastRef.current.success(t("serial_export_saved", { path }));
     } catch (error) {
       toastRef.current.error(t("serial_export_failed", {
@@ -9719,7 +10770,7 @@ export function TerminalModule({
         filters: [{ name: "Text", extensions: ["txt", "log"] }],
       });
       if (!path) return;
-      await writeTextFile(path, text, { create: true });
+      await writeAppTextFile(path, text);
       toastRef.current.success(t("serial_export_saved", { path }));
     } catch (error) {
       toastRef.current.error(t("serial_export_failed", {
@@ -9728,11 +10779,73 @@ export function TerminalModule({
     }
   }, [getActiveSerialSessionId, t]);
 
-  const clearSerialBuffers = useCallback(async () => {
+  const toggleSerialCapture = useCallback(async () => {
     const sessionId = getActiveSerialSessionId();
-    if (!sessionId || !activeTermId) return;
+    if (!sessionId) return;
+    try {
+      if (serialCaptureStatus.active) {
+        const stopped = await sshService.stopSerialCapture(sessionId);
+        setSerialCaptureStatus(stopped);
+        toastRef.current.success(
+          t("serial_capture_stopped", { size: formatSerialMetric(stopped.bytesWritten) }),
+        );
+      } else {
+        const path = await saveDialog({
+          title: t("serial_capture_start"),
+          defaultPath: await buildDefaultSavePath(`serial-capture-${Date.now()}.log`),
+          filters: [
+            { name: "Timestamped Text Log", extensions: ["log", "txt"] },
+            { name: "Raw Binary Capture", extensions: ["bin"] },
+          ],
+        });
+        if (!path) return;
+        const mode = path.toLowerCase().endsWith(".bin") ? "raw" : "text";
+        const started = await sshService.startSerialCapture(sessionId, path, mode);
+        setSerialCaptureStatus(started);
+        toastRef.current.success(t("serial_capture_started", { path }));
+      }
+    } catch (error) {
+      toastRef.current.error(error instanceof Error ? error.message : String(error));
+    }
+  }, [getActiveSerialSessionId, serialCaptureStatus.active, t]);
+
+  const triggerSerialResetPreset = useCallback(
+    async (preset: "esp_bootloader" | "esp_reset" | "stm32_isp", label: string) => {
+      const sessionId = getActiveSerialSessionId();
+      if (!sessionId) return;
+      if (serialFileTransferActiveRef.current) {
+        toastRef.current.warning(t("serial_file_send_busy"));
+        return;
+      }
+      const res = await sshService.pulseSerialResetPreset(sessionId, preset);
+      if (!res.success) {
+        toastRef.current.error(res.error || "Hardware reset preset failed");
+        return;
+      }
+      setSerialDtr(false);
+      setSerialRts(false);
+      toastRef.current.success(t("serial_reset_sent", { name: label }), 2000);
+    },
+    [getActiveSerialSessionId, t],
+  );
+
+  useEffect(() => {
+    if (!isSerialConsole) return;
+    const id = requestAnimationFrame(() => fitAllVisibleTerminals());
+    return () => cancelAnimationFrame(id);
+  }, [isSerialConsole, serialPlotterOpen, fitAllVisibleTerminals]);
+
+  const clearSerialBuffers = useCallback(async () => {
+    if (!activeTermId) return;
+    const sessionId = xtermInstances.current.get(activeTermId)?.sessionId;
+    if (sessionId && sshService.isSessionAlive(sessionId)) {
+      await sshService.clearSerialBuffers(sessionId, false).catch(() => {});
+    }
     const active = xtermInstances.current.get(activeTermId);
     active?.term.clear();
+    serialRawLogRingRef.current.delete(activeTermId);
+    serialFilterStreamRef.current.reset();
+    serialHexOffsetRef.current.set(activeTermId, 0);
     serialPausedOutputRef.current.delete(activeTermId);
     serialLineStartMapRef.current.delete(activeTermId);
     terminalLineStartMapRef.current.delete(activeTermId);
@@ -9743,7 +10856,56 @@ export function TerminalModule({
       return next;
     });
     toastRef.current.success(t("serial_buffers_cleared"), 1800);
-  }, [activeTermId, getActiveSerialSessionId, t]);
+  }, [activeTermId, t]);
+
+  // USB 热拔插重连守护轮询（每 1.2 秒检测设备是否重新上线，支持 USB SN 追踪 COM 口号漂移）
+  useEffect(() => {
+    if (!serialUsbWaiting || !isSerialConsole) return;
+    let cancelled = false;
+    let busy = false;
+
+    const probe = async () => {
+      if (cancelled || busy || isUnmountedRef.current || manualDisconnectRef.current) return;
+      busy = true;
+      try {
+        const ports = await sshService.listSerialPorts();
+        if (cancelled || isUnmountedRef.current) return;
+        const matched = matchReconnectedSerialPort(ports, serialUsbWaiting.target);
+        if (matched) {
+          setAvailableSerialPorts(ports);
+          setSerialUsbWaiting(null);
+          if (matched.portName !== parsedSerialConfigRef.current.portName) {
+            await applySerialConfigChange({
+              portName: matched.portName,
+              deviceVid: matched.vid ?? undefined,
+              devicePid: matched.pid ?? undefined,
+              deviceSerialNumber: matched.serialNumber ?? undefined,
+            });
+          }
+          // 留 250ms 给 OS 串口驱动完成枚举就绪
+          await new Promise((r) => setTimeout(r, 250));
+          if (!cancelled && !isUnmountedRef.current) {
+            manualDisconnectRef.current = false;
+            toastRef.current.success(
+              tr(`串口 ${matched.portName} 已重新上线，正在自动重连`, `Serial port ${matched.portName} detected, reconnecting...`),
+              2200,
+            );
+            await reconnectTerminal(serialUsbWaiting.termId);
+          }
+        }
+      } catch {
+        /* ignore probe errors */
+      } finally {
+        busy = false;
+      }
+    };
+
+    const timer = setInterval(() => void probe(), 1200);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [serialUsbWaiting, isSerialConsole, applySerialConfigChange, reconnectTerminal, tr]);
 
   const toggleSerialDisplayPause = useCallback(() => {
     setSerialDisplayPaused((paused) => {
@@ -9793,7 +10955,8 @@ export function TerminalModule({
           serialCharDelayRef.current,
         );
         if (serialLocalEchoRef.current) {
-          xtermInstances.current.get(activeTermId || "")?.term.write(payload);
+          const echo = payload.replace(/(?<!\r)\n/g, "\r\n").replace(/\r(?!\n)/g, "\r\n");
+          xtermInstances.current.get(activeTermId || "")?.term.write(`\x1b[90m${echo}\x1b[0m`);
         }
         return true;
       }
@@ -9803,7 +10966,36 @@ export function TerminalModule({
     }
   }, [activeTermId, t]);
 
+  const handleSendSerialMacro = useCallback(
+    async (item: SerialMacroItem) => {
+      await handleSendSequenceStep({
+        id: item.id,
+        enabled: true,
+        name: item.name,
+        type: item.type,
+        payload: item.payload,
+        suffix: item.suffix,
+        delayMs: 0,
+        checksumType: item.checksumType,
+      });
+    },
+    [handleSendSequenceStep],
+  );
 
+  useEffect(() => {
+    if (!isActive || !isSerialConsole) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (isInteractiveOrInputElement(document.activeElement)) return;
+      const idx = Number.parseInt(e.key, 10) - 1;
+      if (Number.isInteger(idx) && idx >= 0 && idx < 9 && serialMacros[idx]) {
+        e.preventDefault();
+        void handleSendSerialMacro(serialMacros[idx]);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isActive, isSerialConsole, serialMacros, handleSendSerialMacro]);
 
   // HEX 空格智能切换（有空格则一键去除，无空格则一键成对加空格）
   const toggleHexSpacing = useCallback(() => {
@@ -9989,18 +11181,17 @@ export function TerminalModule({
     void runSerialAutoSendTick();
   }, [runSerialAutoSendTick, serialAutoSend, serialSendText, t]);
 
-  // 串口定时循环自动发送
+  const runSerialAutoSendTickRef = useLatestRef(runSerialAutoSendTick);
+  // 串口定时循环自动发送（通过 ref 调用 tick，输入文本变动不频繁重置定时器）
   useEffect(() => {
-    if (serialAutoSend && serialSendText.trim()) {
+    if (serialAutoSend) {
       if (serialAutoSendTimerRef.current) clearInterval(serialAutoSendTimerRef.current);
       serialAutoSendTimerRef.current = setInterval(() => {
-        void runSerialAutoSendTick();
+        void runSerialAutoSendTickRef.current();
       }, Math.min(60000, Math.max(50, serialAutoSendInterval)));
-    } else {
-      if (serialAutoSendTimerRef.current) {
-        clearInterval(serialAutoSendTimerRef.current);
-        serialAutoSendTimerRef.current = null;
-      }
+    } else if (serialAutoSendTimerRef.current) {
+      clearInterval(serialAutoSendTimerRef.current);
+      serialAutoSendTimerRef.current = null;
     }
     return () => {
       if (serialAutoSendTimerRef.current) {
@@ -10008,79 +11199,13 @@ export function TerminalModule({
         serialAutoSendTimerRef.current = null;
       }
     };
-  }, [serialAutoSend, serialAutoSendInterval, runSerialAutoSendTick, serialSendText]);
+  }, [serialAutoSend, serialAutoSendInterval, runSerialAutoSendTickRef]);
 
-  // 将串口状态与操作实时注册给外层 ModuleTabs 顶栏（实现整齐单行无缝内嵌）
+  // 串口工作台由左侧分段侧栏与底部发送条直接承载控制，保持顶部 ModuleTabs 整洁
   useEffect(() => {
     if (!registerSerialToolbar) return;
-    if (!isActive || (!serverFlags.isSerialServer)) {
-      registerSerialToolbar(null);
-      return;
-    }
-
-    registerSerialToolbar({
-      portName: server?.host || "COM1",
-      baudRate: server?.port || 115200,
-      signals: serialSignals,
-      dtr: serialDtr,
-      rts: serialRts,
-      toggleDtr: toggleSerialDtr,
-      toggleRts: toggleSerialRts,
-      breakDuration: serialBreakDuration,
-      setBreakDuration: setSerialBreakDuration,
-      sendBreak: sendSerialBreak,
-      timestampMode: serialTimestampMode,
-      toggleTimestampMode: () => setSerialTimestampMode((v) => !v),
-      hexViewMode: serialHexViewMode,
-      toggleHexViewMode: toggleSerialHexViewMode,
-      quickSendOpen: serialQuickSendOpen,
-      toggleQuickSendOpen: () => setSerialQuickSendOpen((v) => !v),
-      connected: activeTermId
-        ? terminals.get(activeTermId)?.status === "connected"
-        : false,
-      reconnect: reconnectSerial,
-      disconnect: disconnectSerial,
-      localEcho: serialLocalEcho,
-      toggleLocalEcho: () => setSerialLocalEcho((value) => !value),
-      displayPaused: serialDisplayPaused,
-      toggleDisplayPause: toggleSerialDisplayPause,
-      stats: serialStats,
-      sendFile: sendSerialFile,
-      openSequenceDialog: () => setSerialSequenceDialogOpen(true),
-      openIapDialog: () => setSerialIapDialogOpen(true),
-    });
-
-    return () => {
-      registerSerialToolbar(null);
-    };
-  }, [
-    registerSerialToolbar,
-    isActive,
-    server?.targetType,
-    server?.protocol,
-    server?.host,
-    server?.port,
-    serialSignals,
-    serialDtr,
-    serialRts,
-    toggleSerialDtr,
-    toggleSerialRts,
-    serialBreakDuration,
-    sendSerialBreak,
-    serialTimestampMode,
-    serialHexViewMode,
-    toggleSerialHexViewMode,
-    serialQuickSendOpen,
-    activeTermId,
-    terminals,
-    reconnectSerial,
-    disconnectSerial,
-    serialLocalEcho,
-    serialDisplayPaused,
-    toggleSerialDisplayPause,
-    serialStats,
-    sendSerialFile,
-  ]);
+    registerSerialToolbar(null);
+  }, [registerSerialToolbar]);
 
   const serialConnected =
     !!activeTermId && terminals.get(activeTermId)?.status === "connected";
@@ -10228,100 +11353,649 @@ export function TerminalModule({
         isFullscreen && !isSplitPane && "fixed inset-0 z-50 bg-background",
       )}
     >
-      {isSerialConsole && (
+      {isSerialConsole && serialSidebarCollapsed && (
+        <div className="flex h-full w-8 shrink-0 flex-col items-center border-r border-border/70 py-2 theme-glass-panel">
+          <button
+            type="button"
+            onClick={() => setSerialSidebarCollapsed(false)}
+            title={t("serial_sidebar_expand")}
+            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+          >
+            <PanelLeftOpen className="h-3.5 w-3.5" />
+          </button>
+          <span className={cn("mt-2 h-2 w-2 rounded-full", serialConnected ? "bg-emerald-500 shadow-[0_0_8px_#10b981]" : "bg-muted-foreground/40")} />
+        </div>
+      )}
+      {isSerialConsole && !serialSidebarCollapsed && (
         <aside className={cn(
           "flex h-full w-64 shrink-0 flex-col border-r border-border/70 theme-glass-panel",
         )}>
-          {/* 头部：连接状态 + 端口/波特率 + 连接操作 */}
-          <div className="border-b border-border/60 px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2">
+          {/* 头部：最左侧收起按钮 + 连接状态 + 可编辑端口/波特率 + 主连接按钮 */}
+          <div className="border-b border-border/60 px-3 py-2">
+            <div className="flex items-center justify-between gap-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSerialSidebarCollapsed(true)}
+                  title={t("serial_sidebar_collapse")}
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                >
+                  <PanelLeftClose className="h-3.5 w-3.5" />
+                </button>
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", serialConnected ? "bg-emerald-500 shadow-[0_0_8px_#10b981]" : "bg-muted-foreground/40")} />
                 <span className="truncate text-xs font-semibold text-foreground">{t("status_serial_mode")}</span>
               </div>
-              <span className="shrink-0 text-[10px] text-muted-foreground">{serialConnected ? t("serial_connected") : t("status_serial_disconnected")}</span>
-            </div>
-            <div className="mt-1.5 flex items-stretch gap-1.5 text-[10px]">
-              <div className="min-w-0 flex-1 rounded-md border border-border/60 bg-background/70 px-2 py-1"><span className="block text-muted-foreground">{t("serial_port_name")}</span><span className="block truncate font-mono text-foreground">{server?.host || "—"}</span></div>
-              <div className="min-w-0 flex-1 rounded-md border border-border/60 bg-background/70 px-2 py-1"><span className="block text-muted-foreground">{t("serial_baud")}</span><span className="block truncate font-mono text-foreground">{server?.port || 115200}</span></div>
-            </div>
-            <button type="button" onClick={serialConnected ? disconnectSerial : reconnectSerial} className="mt-1.5 flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/70 bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted">
-              {serialConnected ? <WifiOff className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
-              {serialConnected ? t("serial_disconnect") : t("serial_reconnect")}
-            </button>
-          </div>
-
-          {/* 主体：紧凑双列布局，常规窗口高度下无需滚动即可展示全部功能 */}
-          <div className="flex-1 overflow-y-auto px-3 py-2.5">
-            {/* 速率（悬停查看累计收发）与帧配置 */}
-            <div className="flex items-center justify-between rounded-md border border-border/60 bg-background/50 px-2 py-1.5 font-mono text-[10px]" title={`${t("serial_rx_total")}: ${serialStats.rxBytes.toLocaleString()} B\n${t("serial_tx_total")}: ${serialStats.txBytes.toLocaleString()} B`}>
-              <span className="text-emerald-600 dark:text-emerald-400">RX {formatSerialMetric(serialStats.rxRate, "/s")}</span>
-              <span className="text-sky-600 dark:text-sky-400">TX {formatSerialMetric(serialStats.txRate, "/s")}</span>
-            </div>
-            <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-[10px]">
-              <div className="rounded-md bg-muted/35 px-2 py-1.5"><span className="block text-muted-foreground">{t("serial_frame_format")}</span><span className="font-mono text-foreground">{serialConfigSummary.frame}</span></div>
-              <div className="rounded-md bg-muted/35 px-2 py-1.5"><span className="block text-muted-foreground">{t("serial_flow")}</span><span className="font-mono text-foreground">{serialConfigSummary.flow}</span></div>
-              <div className="rounded-md bg-muted/35 px-2 py-1.5"><span className="block text-muted-foreground">{t("serial_encoding_short")}</span><span className="font-mono uppercase text-foreground">{serialEncodingLabel}</span></div>
-              <div className="rounded-md bg-muted/35 px-2 py-1.5"><span className="block text-muted-foreground">{t("serial_newline_short")}</span><span className="font-mono uppercase text-foreground">{serialNewlineMode}</span></div>
-            </div>
-            <div className="mt-3">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{t("serial_hardware")}</p>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={toggleSerialDtr} className={cn("flex h-7 items-center justify-between rounded-md border px-2 text-xs transition-colors", serialDtr ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-border/60 bg-background/50 text-muted-foreground")}><span>DTR</span><span className="font-mono text-[10px]">{serialDtr ? "HIGH" : "LOW"}</span></button>
-                <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={toggleSerialRts} className={cn("flex h-7 items-center justify-between rounded-md border px-2 text-xs transition-colors", serialRts ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-border/60 bg-background/50 text-muted-foreground")}><span>RTS</span><span className="font-mono text-[10px]">{serialRts ? "HIGH" : "LOW"}</span></button>
+              <div className="flex items-center gap-1 shrink-0">
+                {isEphemeralSerialServerId(baseServerId) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveEphemeralSerialAsDevice()}
+                    title={t("serial_save_device")}
+                    className="flex h-5 items-center gap-1 rounded border border-border/60 bg-background/80 px-1.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  >
+                    <BookmarkPlus className="h-3 w-3" />
+                    <span>{t("serial_save_device")}</span>
+                  </button>
+                )}
+                <span className="shrink-0 text-[10px] text-muted-foreground">
+                  {serialConnected ? t("serial_connected") : t("status_serial_disconnected")}
+                </span>
               </div>
-              {/* Break：点击发送，右侧下拉选择时长（预设 + 自定义毫秒数） */}
-              <div className="mt-1.5 flex h-7 overflow-hidden rounded-md border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
-                <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => void sendSerialBreak(serialBreakDuration)} className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-xs transition-colors hover:bg-amber-500/15 disabled:opacity-40" title={t("serial_send_break", { duration: serialBreakDuration })}>
-                  <Zap className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Break {serialBreakDuration}ms</span>
+            </div>
+
+            {/* 串口号选择 + 刷新 */}
+            <div className="mt-2 space-y-1.5 text-[10px]">
+              <div className="flex items-center gap-1">
+                <SelectPopover
+                  value={parsedSerialConfig.portName || null}
+                  onChange={(val) => {
+                    if (val !== null) {
+                      void applySerialConfigChange({ portName: val });
+                    }
+                  }}
+                  options={[
+                    ...(parsedSerialConfig.portName &&
+                    !availableSerialPorts.some((pt) => pt.portName === parsedSerialConfig.portName)
+                      ? [{ value: parsedSerialConfig.portName, label: parsedSerialConfig.portName }]
+                      : []),
+                    ...availableSerialPorts.map((pt) => {
+                      const desc = pt.description || pt.product || pt.manufacturer || "";
+                      const state = useAppStore.getState();
+                      const occupied = state.tabs.some((other) => {
+                        if (other.id === tabId) return false;
+                        const otherSrv = resolveServerForTab(state.servers, other.serverId, other);
+                        const otherFlags = getServerConnectionFlags(otherSrv?.targetType, otherSrv?.protocol);
+                        return otherFlags.isSerialServer && otherSrv?.host === pt.portName;
+                      });
+                      const baseLabel = desc ? `${pt.portName} (${desc})` : pt.portName;
+                      return {
+                        value: pt.portName,
+                        label: occupied ? `${baseLabel} · ${t("serial_port_occupied")}` : baseLabel,
+                      };
+                    }),
+                  ]}
+                  placeholder={availableSerialPorts.length === 0 ? t("serial_no_ports") : t("serial_port_name")}
+                  className="h-7 min-w-0 flex-1 font-mono text-[11px] px-2"
+                  panelClassName="w-60"
+                  ariaLabel={t("serial_port_name")}
+                />
+                <button
+                  type="button"
+                  onClick={() => void refreshSerialPorts()}
+                  disabled={loadingSerialPorts}
+                  title={t("known_hosts_refresh")}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/70 bg-background text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                >
+                  <RefreshCw className={cn("h-3 w-3", loadingSerialPorts && "animate-spin")} />
                 </button>
-                <DropdownMenu open={serialBreakMenuOpen} onOpenChange={setSerialBreakMenuOpen}>
+              </div>
+
+              {/* 波特率：文本数值输入（Enter/失焦应用） + 下拉预置列表，避免滚轮误触 */}
+              <div className="flex h-7 items-center overflow-hidden rounded-lg border border-primary/40 bg-primary/5">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={baudInputText}
+                  onChange={(e) => {
+                    setBaudInputText(e.target.value.replace(/[^0-9]/g, ""));
+                  }}
+                  onBlur={() => {
+                    const v = parseInt(baudInputText, 10);
+                    if (Number.isFinite(v) && v >= 110 && v <= 12000000) {
+                      if (v !== parsedSerialConfig.baudRate) {
+                        void applySerialConfigChange({ baudRate: v });
+                      }
+                    } else {
+                      setBaudInputText(String(parsedSerialConfig.baudRate));
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      const v = parseInt(baudInputText, 10);
+                      if (Number.isFinite(v) && v >= 110 && v <= 12000000) {
+                        void applySerialConfigChange({ baudRate: v });
+                      } else {
+                        setBaudInputText(String(parsedSerialConfig.baudRate));
+                      }
+                      (e.target as HTMLInputElement).blur();
+                    }
+                  }}
+                  aria-label={t("serial_baud")}
+                  className="h-full min-w-0 flex-1 bg-transparent pl-2.5 pr-1 font-mono text-[11px] font-medium text-primary focus:outline-none"
+                />
+                <span className="select-none pr-1.5 font-mono text-[10px] text-muted-foreground">bps</span>
+                <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} className="flex w-6 items-center justify-center border-l border-amber-500/25 transition-colors hover:bg-amber-500/15 disabled:opacity-40" title={t("serial_break_duration")}>
+                    <button
+                      type="button"
+                      className="flex h-full w-7 shrink-0 items-center justify-center border-l border-primary/25 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground"
+                      title={t("serial_baud")}
+                    >
                       <ChevronDown className="h-3 w-3" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-40 p-1">
-                    {[100, 250, 500, 1000, 3000].map((ms) => (
-                      <DropdownMenuItem key={ms} onClick={() => { setSerialBreakDuration(ms); setSerialBreakMenuOpen(false); }} className="justify-between text-xs cursor-pointer">
-                        <span>{ms >= 1000 ? `${ms / 1000}s` : `${ms}ms`}</span>
-                        {serialBreakDuration === ms && <Check className="h-3.5 w-3.5" />}
+                  <DropdownMenuContent align="end" className="max-h-64 w-36 overflow-y-auto p-1">
+                    {SERIAL_BAUD_PRESETS.map((b) => (
+                      <DropdownMenuItem
+                        key={b}
+                        onClick={() => {
+                          setBaudInputText(String(b));
+                          void applySerialConfigChange({ baudRate: b });
+                        }}
+                        className="justify-between font-mono text-xs cursor-pointer"
+                      >
+                        <span>{b} bps</span>
+                        {parsedSerialConfig.baudRate === b && <Check className="h-3.5 w-3.5 text-primary" />}
                       </DropdownMenuItem>
                     ))}
-                    <div className="mt-1 flex items-center gap-1 border-t border-border/50 p-1 pt-2" onClick={(event) => event.stopPropagation()}>
-                      <input type="number" min={10} max={10000} value={serialCustomBreakInput} onChange={(event) => setSerialCustomBreakInput(event.target.value)} placeholder={t("serial_custom_break")} className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-2 text-[10px] font-mono" />
-                      <button type="button" onClick={() => { const value = Math.min(10000, Math.max(10, parseInt(serialCustomBreakInput) || serialBreakDuration)); setSerialBreakDuration(value); setSerialCustomBreakInput(""); setSerialBreakMenuOpen(false); }} className="h-7 cursor-pointer rounded bg-primary px-2 text-[10px] text-primary-foreground">{t("serial_apply")}</button>
-                    </div>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
             </div>
-            <div className="mt-3">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{t("serial_display")}</p>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button type="button" onClick={() => setSerialTimestampMode((value) => !value)} className={cn("flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors", serialTimestampMode ? "border-primary/40 bg-primary/10 text-primary" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted")}><span className="truncate">{t("serial_timestamp")}</span><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialTimestampMode ? "bg-primary" : "bg-muted-foreground/30")} /></button>
-                <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => void toggleSerialHexViewMode()} className={cn("flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors disabled:opacity-40", serialHexViewMode ? "border-primary/40 bg-primary/10 text-primary" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted")}><span className="truncate">HEX</span><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialHexViewMode ? "bg-primary" : "bg-muted-foreground/30")} /></button>
-                <button type="button" onClick={() => setSerialLocalEcho((value) => !value)} className={cn("flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors", serialLocalEcho ? "border-primary/40 bg-primary/10 text-primary" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted")}><span className="truncate">{t("serial_local_echo")}</span><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialLocalEcho ? "bg-primary" : "bg-muted-foreground/30")} /></button>
-                <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={toggleSerialDisplayPause} className={cn("flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors disabled:opacity-40", serialDisplayPaused ? "border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted")}><span className="truncate">{serialDisplayPaused ? t("serial_resume_display") : t("serial_pause_display")}</span>{serialDisplayPaused ? <Play className="h-3 w-3 shrink-0" /> : <Pause className="h-3 w-3 shrink-0" />}</button>
+
+            <button
+              type="button"
+              disabled={!serialConnected && !parsedSerialConfig.portName.trim()}
+              onClick={() => {
+                void (async () => {
+                  if (serialConnected && serialConfigDirty) {
+                    setSerialConfigDirty(false);
+                    await disconnectSerial();
+                    await reconnectSerial();
+                  } else if (serialConnected) {
+                    await disconnectSerial();
+                  } else {
+                    setSerialConfigDirty(false);
+                    await reconnectSerial();
+                  }
+                })();
+              }}
+              className={cn(
+                "mt-2 flex h-7 w-full items-center justify-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors disabled:opacity-45 cursor-pointer",
+                serialConnected && serialConfigDirty
+                  ? "border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25"
+                  : serialConnected
+                    ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15"
+                    : "border-primary/40 bg-primary text-primary-foreground hover:bg-primary/90",
+              )}
+            >
+              {serialConnected && serialConfigDirty ? (
+                <><RefreshCw className="h-3.5 w-3.5" />{t("serial_apply_reconnect")}</>
+              ) : serialConnected ? (
+                <><WifiOff className="h-3.5 w-3.5" />{t("serial_disconnect")}</>
+              ) : (
+                <><Play className="h-3.5 w-3.5" />{t("serial_open_port")}</>
+              )}
+            </button>
+          </div>
+
+          {/* VS Code 风格可独立折叠抽屉区块（显示 / 硬件 / 串口工具） */}
+          <div className="flex-1 overflow-y-auto divide-y divide-border/50">
+            <section>
+              <button
+                type="button"
+                aria-expanded={serialSidebarSections.basic}
+                onClick={() => toggleSerialSidebarSection("basic")}
+                className="flex h-7 w-full items-center gap-1.5 px-2.5 text-left text-[11px] font-semibold text-foreground/85 transition-colors hover:bg-muted/45 cursor-pointer select-none"
+              >
+                {serialSidebarSections.basic ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                )}
+                <span className="truncate">{t("serial_display")}</span>
+              </button>
+              {serialSidebarSections.basic && (
+                <div className="space-y-2.5 px-3 pb-3 pt-1.5 text-[10px]">
+                <div>
+                  <span className="mb-1 block text-muted-foreground">{t("serial_frame_format")}</span>
+                  <div className="grid grid-cols-3 gap-1 font-mono">
+                    <SelectPopover
+                      value={String(parsedSerialConfig.dataBits)}
+                      onChange={(v) => v && void applySerialConfigChange({ dataBits: Number(v) })}
+                      options={[5, 6, 7, 8].map((d) => ({ value: String(d), label: String(d) }))}
+                      className="h-6 min-w-0 w-full pl-2 pr-5 text-[11px] font-mono"
+                      panelClassName="w-20"
+                    />
+                    <SelectPopover
+                      value={parsedSerialConfig.parity}
+                      onChange={(v) => v && void applySerialConfigChange({ parity: v })}
+                      options={getSerialParityOptions()}
+                      className="h-6 min-w-0 w-full pl-1.5 pr-4 text-[10.5px] font-mono"
+                      panelClassName="w-28"
+                    />
+                    <SelectPopover
+                      value={String(parsedSerialConfig.stopBits)}
+                      onChange={(v) => v && void applySerialConfigChange({ stopBits: Number(v) })}
+                      options={getSerialStopBitOptions()}
+                      className="h-6 min-w-0 w-full pl-2 pr-5 text-[11px] font-mono"
+                      panelClassName="w-20"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="min-w-0">
+                    <span className="mb-1 block truncate text-muted-foreground">{t("serial_flow")}</span>
+                    <SelectPopover
+                      value={parsedSerialConfig.flowControl}
+                      onChange={(v) => v && void applySerialConfigChange({ flowControl: v })}
+                      options={[
+                        { value: "none", label: t("serial_none") },
+                        { value: "hardware", label: "RTS/CTS" },
+                        { value: "software", label: "XON/XOFF" },
+                      ]}
+                      className="h-6 min-w-0 w-full pl-2 pr-5 text-[10.5px] font-mono"
+                      panelClassName="w-28"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="mb-1 block truncate text-muted-foreground">{t("serial_encoding_short")}</span>
+                    <SelectPopover
+                      value={serialEncodingLabel.toLowerCase()}
+                      onChange={(v) => {
+                        if (v) {
+                          setSerialEncodingLabel(v);
+                          void applySerialConfigChange({ encoding: v });
+                          const sid = activeTermId ? xtermInstances.current.get(activeTermId)?.sessionId : null;
+                          if (sid && sshService.isSessionAlive(sid)) {
+                            void sshService.setShellEncoding(sid, v).catch(() => {});
+                          }
+                        }
+                      }}
+                      options={[
+                        { value: "utf-8", label: "UTF-8" },
+                        { value: "gbk", label: "GBK" },
+                        { value: "gb18030", label: "GB18030" },
+                        { value: "big5", label: "Big5" },
+                        { value: "ascii", label: "ASCII" },
+                        { value: "latin1", label: "Latin1" },
+                      ]}
+                      className="h-6 min-w-0 w-full pl-2 pr-5 text-[10.5px] font-mono"
+                      panelClassName="w-28"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="mb-1 block truncate text-muted-foreground">{t("serial_newline_short")}</span>
+                    <SelectPopover
+                      value={serialNewlineMode}
+                      onChange={(v) => {
+                        if (v === "auto" || v === "crlf" || v === "lf" || v === "cr" || v === "raw") {
+                          setSerialNewlineMode(v);
+                          void applySerialConfigChange({ newlineMode: v });
+                        }
+                      }}
+                      options={[
+                        { value: "auto", label: "AUTO" },
+                        { value: "crlf", label: "CRLF" },
+                        { value: "lf", label: "LF" },
+                        { value: "cr", label: "CR" },
+                        { value: "raw", label: "RAW" },
+                      ]}
+                      className="h-6 min-w-0 w-full pl-2 pr-5 text-[10.5px] font-mono"
+                      panelClassName="w-24"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="mb-1 block truncate text-muted-foreground">{t("serial_frame_timeout")}</span>
+                    <SelectPopover
+                      value={String(serialFrameTimeoutMs)}
+                      onChange={(v) => v !== null && setSerialFrameTimeoutMs(Number(v))}
+                      options={[
+                        { value: "0", label: t("serial_frame_off") },
+                        { value: "10", label: "10 ms" },
+                        { value: "20", label: "20 ms" },
+                        { value: "50", label: "50 ms" },
+                        { value: "100", label: "100 ms" },
+                      ]}
+                      className="h-6 min-w-0 w-full pl-2 pr-5 text-[10.5px] font-mono"
+                      panelClassName="w-28"
+                      ariaLabel={t("serial_frame_timeout")}
+                    />
+                  </div>
+                </div>
+
+                {/* 显示与常用功能开关 */}
+                <div className="border-t border-border/50 pt-2.5 grid grid-cols-2 gap-1.5">
+                  <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => void toggleSerialHexViewMode()} className={cn("flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors disabled:opacity-40 cursor-pointer", serialHexViewMode ? "border-primary/40 bg-primary/10 text-primary font-medium" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted")}><span className="truncate">HEX</span><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialHexViewMode ? "bg-primary" : "bg-muted-foreground/30")} /></button>
+                  <button type="button" onClick={() => setSerialHexDualMode((value) => !value)} title={t("serial_hex_dual")} className={cn("flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors cursor-pointer", serialHexDualMode && serialHexViewMode ? "border-primary/40 bg-primary/10 text-primary" : serialHexDualMode ? "border-border/60 bg-muted/40 text-foreground/80" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted")}><span className="truncate">{t("serial_hex_dual")}</span><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialHexDualMode && serialHexViewMode ? "bg-primary" : serialHexDualMode ? "bg-primary/45" : "bg-muted-foreground/30")} /></button>
+                  <button type="button" onClick={() => setSerialTimestampMode((value) => !value)} className={cn("flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors cursor-pointer", serialTimestampMode ? "border-primary/40 bg-primary/10 text-primary" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted")}><span className="truncate">{t("serial_timestamp")}</span><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialTimestampMode ? "bg-primary" : "bg-muted-foreground/30")} /></button>
+                  <button type="button" onClick={() => setSerialStripControlChars((value) => !value)} title={t("serial_strip_ctrl")} className={cn("flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors cursor-pointer", serialStripControlChars ? "border-primary/40 bg-primary/10 text-primary" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted")}><span className="truncate">{t("serial_strip_ctrl")}</span><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialStripControlChars ? "bg-primary" : "bg-muted-foreground/30")} /></button>
+                  <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={toggleSerialDisplayPause} className={cn("flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors disabled:opacity-40 cursor-pointer", serialDisplayPaused ? "border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted")}><span className="truncate">{serialDisplayPaused ? t("serial_resume_display") : t("serial_pause_display")}</span>{serialDisplayPaused ? <Play className="h-3 w-3 shrink-0" /> : <Pause className="h-3 w-3 shrink-0" />}</button>
+                  <button type="button" onClick={() => setSerialLocalEcho((value) => !value)} className={cn("flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors cursor-pointer", serialLocalEcho ? "border-primary/40 bg-primary/10 text-primary" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted")}><span className="truncate">{t("serial_local_echo")}</span><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialLocalEcho ? "bg-primary" : "bg-muted-foreground/30")} /></button>
+                  <button type="button" onClick={() => setSerialPlotterOpen((v) => !v)} title={t("serial_plotter_btn")} className={cn("flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] transition-colors cursor-pointer", serialPlotterOpen ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted hover:text-foreground")}><Activity className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_plotter_btn")}</span></button>
+                  <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => void toggleSerialCapture()} className={cn("flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] transition-colors disabled:opacity-40 cursor-pointer", serialCaptureStatus.active ? "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 font-medium" : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted hover:text-foreground")} title={serialCaptureStatus.filePath || t("serial_capture_start")}>
+                    {serialCaptureStatus.active ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500 animate-pulse" /> : <HardDriveDownload className="h-3 w-3 shrink-0" />}
+                    <span className="truncate">{serialCaptureStatus.active ? `${t("serial_capture_stop")} (${formatSerialMetric(serialCaptureStatus.bytesWritten)})` : t("serial_capture_start")}</span>
+                  </button>
+                  <button type="button" onClick={() => void clearSerialBuffers()} title={t("serial_clear_buffers")} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"><Trash2 className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_clear_buffers")}</span></button>
+                  <button type="button" onClick={() => setSerialQuickSendOpen((value) => !value)} className={cn("flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-colors cursor-pointer", serialQuickSendOpen ? "border-primary bg-primary text-primary-foreground shadow-xs" : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20")}><Send className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_quick_send")}</span></button>
+                  <button
+                    type="button"
+                    onClick={() => setSerialLogFilterOpen((prev) => !prev)}
+                    className={cn(
+                      "flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors cursor-pointer",
+                      serialLogFilterOpen || serialLogFilter.enabled || serialLogHighlightEnabled
+                        ? "border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400 font-medium"
+                        : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted",
+                    )}
+                    title={tr("日志过滤与高亮", "Log Filter & Highlight")}
+                  >
+                    <span className="flex items-center gap-1 truncate"><Filter className="h-3 w-3 shrink-0" />{tr("过滤/高亮", "Filter/HL")}</span>
+                    <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialLogFilter.enabled || serialLogHighlightEnabled ? "bg-sky-500" : "bg-muted-foreground/30")} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSerialAutoReconnect((prev) => {
+                        const next = !prev;
+                        try {
+                          localStorage.setItem("qshell_serial_usb_auto_reconnect", next ? "1" : "0");
+                        } catch {
+                          /* ignore */
+                        }
+                        if (!next) setSerialUsbWaiting(null);
+                        return next;
+                      });
+                    }}
+                    className={cn(
+                      "flex h-7 items-center justify-between gap-1 rounded-md border px-2 text-[11px] transition-colors cursor-pointer",
+                      serialAutoReconnect
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                        : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted",
+                    )}
+                    title={tr("USB 拔插断线后自动监听重连", "Auto-reconnect when USB serial returns")}
+                  >
+                    <span className="truncate">{tr("USB 重连", "USB Guard")}</span>
+                    <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialAutoReconnect ? "bg-emerald-500" : "bg-muted-foreground/30")} />
+                  </button>
+                </div>
               </div>
-            </div>
-            <div className="mt-3">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{t("serial_tools")}</p>
-              <button type="button" onClick={() => setSerialQuickSendOpen((value) => !value)} className={cn("flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-colors", serialQuickSendOpen ? "border-primary bg-primary text-primary-foreground shadow-xs" : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20")}><Send className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_quick_send")}</span></button>
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => void sendSerialFile()} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"><FileUp className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_send_file")}</span></button>
-                <button type="button" onClick={() => void exportSerialText()} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><Download className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_export_text")}</span></button>
-                <button type="button" onClick={() => void exportSerialRaw()} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><Binary className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_export_raw")}</span></button>
-                <button type="button" onClick={() => setSerialSequenceDialogOpen(true)} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><ListOrdered className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_sequence")}</span></button>
-                <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => setSerialIapDialogOpen(true)} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"><Cable className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_iap")}</span></button>
-                <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => void clearSerialBuffers()} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"><Trash2 className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_clear_buffers")}</span></button>
+              )}
+            </section>
+
+            <section>
+              <button
+                type="button"
+                aria-expanded={serialSidebarSections.hardware}
+                onClick={() => toggleSerialSidebarSection("hardware")}
+                className="flex h-7 w-full items-center gap-1.5 px-2.5 text-left text-[11px] font-semibold text-foreground/85 transition-colors hover:bg-muted/45 cursor-pointer select-none"
+              >
+                {serialSidebarSections.hardware ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                )}
+                <span className="truncate">{t("serial_hardware")}</span>
+                {serialConnected && (
+                  <span className="ml-auto flex items-center gap-1" title="CTS / DSR / CD / RI">
+                    {[
+                      { label: "CTS", active: serialSignals.cts },
+                      { label: "DSR", active: serialSignals.dsr },
+                      { label: "CD", active: serialSignals.cd },
+                      { label: "RI", active: serialSignals.ri },
+                    ].map((sig) => (
+                      <span
+                        key={sig.label}
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full transition-colors",
+                          sig.active ? "bg-emerald-500 shadow-[0_0_4px_#10b981]" : "bg-muted-foreground/25",
+                        )}
+                      />
+                    ))}
+                  </span>
+                )}
+              </button>
+              {serialSidebarSections.hardware && (
+                <div className="space-y-2.5 px-3 pb-3 pt-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!serialToolbarAvailable(activeTermId, terminals)}
+                    onClick={toggleSerialDtr}
+                    className={cn(
+                      "flex h-7 items-center justify-between rounded-md border px-2 text-xs transition-colors disabled:opacity-40 cursor-pointer",
+                      serialDtr ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-border/60 bg-background/50 text-muted-foreground",
+                    )}
+                  >
+                    <span>DTR</span>
+                    <span className="font-mono text-[10px]">{serialDtr ? "HIGH" : "LOW"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!serialToolbarAvailable(activeTermId, terminals) || parsedSerialConfig.flowControl === "hardware"}
+                    onClick={toggleSerialRts}
+                    title={parsedSerialConfig.flowControl === "hardware" ? "RTS/CTS" : undefined}
+                    className={cn(
+                      "flex h-7 items-center justify-between rounded-md border px-2 text-xs transition-colors disabled:opacity-40 cursor-pointer",
+                      parsedSerialConfig.flowControl === "hardware"
+                        ? "border-border/50 bg-muted/40 text-muted-foreground"
+                        : serialRts
+                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : "border-border/60 bg-background/50 text-muted-foreground",
+                    )}
+                  >
+                    <span>RTS</span>
+                    <span className="font-mono text-[10px]">
+                      {parsedSerialConfig.flowControl === "hardware" ? "AUTO" : serialRts ? "HIGH" : "LOW"}
+                    </span>
+                  </button>
+                </div>
+
+                {/* CTS / DSR / CD / RI 硬件引脚实时状态灯 */}
+                <div className="grid grid-cols-4 gap-1">
+                  {([
+                    { key: "CTS", active: serialSignals.cts },
+                    { key: "DSR", active: serialSignals.dsr },
+                    { key: "CD", active: serialSignals.cd },
+                    { key: "RI", active: serialSignals.ri },
+                  ] as const).map((sig) => (
+                    <div
+                      key={sig.key}
+                      className={cn(
+                        "flex h-6 items-center justify-center gap-1 rounded border px-1 font-mono text-[10px]",
+                        serialConnected && sig.active
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold"
+                          : "border-border/50 bg-background/40 text-muted-foreground/70",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          serialConnected && sig.active
+                            ? "bg-emerald-500 shadow-[0_0_6px_#10b981]"
+                            : "bg-muted-foreground/30",
+                        )}
+                      />
+                      <span>{sig.key}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Break：点击发送，右侧下拉选择时长 */}
+                <div className="flex h-7 overflow-hidden rounded-md border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                  <button
+                    type="button"
+                    disabled={!serialToolbarAvailable(activeTermId, terminals)}
+                    onClick={() => void sendSerialBreak(serialBreakDuration)}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-xs transition-colors hover:bg-amber-500/15 disabled:opacity-40 cursor-pointer"
+                    title={t("serial_send_break", { duration: serialBreakDuration })}
+                  >
+                    <Zap className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Break {serialBreakDuration}ms</span>
+                  </button>
+                  <DropdownMenu open={serialBreakMenuOpen} onOpenChange={setSerialBreakMenuOpen}>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={!serialToolbarAvailable(activeTermId, terminals)}
+                        className="flex w-6 items-center justify-center border-l border-amber-500/25 transition-colors hover:bg-amber-500/15 disabled:opacity-40 cursor-pointer"
+                        title={t("serial_break_duration")}
+                      >
+                        <ChevronDown className="h-3 w-3" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40 p-1">
+                      {[100, 250, 500, 1000, 3000].map((ms) => (
+                        <DropdownMenuItem
+                          key={ms}
+                          onClick={() => {
+                            setSerialBreakDuration(ms);
+                            setSerialBreakMenuOpen(false);
+                          }}
+                          className="justify-between text-xs cursor-pointer"
+                        >
+                          <span>{ms >= 1000 ? `${ms / 1000}s` : `${ms}ms`}</span>
+                          {serialBreakDuration === ms && <Check className="h-3.5 w-3.5" />}
+                        </DropdownMenuItem>
+                      ))}
+                      <div className="mt-1 flex items-center gap-1 border-t border-border/50 p-1 pt-2" onClick={(event) => event.stopPropagation()}>
+                        <input
+                          type="number"
+                          min={10}
+                          max={10000}
+                          value={serialCustomBreakInput}
+                          onChange={(event) => setSerialCustomBreakInput(event.target.value)}
+                          placeholder={t("serial_custom_break")}
+                          className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-2 text-[10px] font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const value = Math.min(10000, Math.max(10, parseInt(serialCustomBreakInput) || serialBreakDuration));
+                            setSerialBreakDuration(value);
+                            setSerialCustomBreakInput("");
+                            setSerialBreakMenuOpen(false);
+                          }}
+                          className="h-7 cursor-pointer rounded bg-primary px-2 text-[10px] text-primary-foreground"
+                        >
+                          {t("serial_apply")}
+                        </button>
+                      </div>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+
+                {/* DTR/RTS 硬件复位与 Bootloader 下载一键时序预设 */}
+                <div className="border-t border-border/50 pt-2">
+                  <p className="mb-1.5 text-[10px] font-medium text-muted-foreground">{t("serial_reset_preset_label")}</p>
+                  <div className="grid grid-cols-3 gap-1">
+                    <button
+                      type="button"
+                      disabled={!serialToolbarAvailable(activeTermId, terminals)}
+                      onClick={() => void triggerSerialResetPreset("esp_bootloader", t("serial_reset_esp_boot"))}
+                      title={t("serial_reset_esp_boot")}
+                      className="h-7 truncate rounded-md border border-border/60 bg-background/50 px-1 text-[10.5px] text-muted-foreground transition-colors hover:border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-700 dark:hover:text-amber-300 disabled:opacity-40 cursor-pointer"
+                    >
+                      ESP Boot
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!serialToolbarAvailable(activeTermId, terminals)}
+                      onClick={() => void triggerSerialResetPreset("esp_reset", t("serial_reset_esp"))}
+                      title={t("serial_reset_esp")}
+                      className="h-7 truncate rounded-md border border-border/60 bg-background/50 px-1 text-[10.5px] text-muted-foreground transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 disabled:opacity-40 cursor-pointer"
+                    >
+                      RST
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!serialToolbarAvailable(activeTermId, terminals)}
+                      onClick={() => void triggerSerialResetPreset("stm32_isp", t("serial_reset_stm32_isp"))}
+                      title={t("serial_reset_stm32_isp")}
+                      className="h-7 truncate rounded-md border border-border/60 bg-background/50 px-1 text-[10.5px] text-muted-foreground transition-colors hover:border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-700 dark:hover:text-amber-300 disabled:opacity-40 cursor-pointer"
+                    >
+                      STM ISP
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
+              )}
+            </section>
+
+            <section>
+              <button
+                type="button"
+                aria-expanded={serialSidebarSections.tools}
+                onClick={() => toggleSerialSidebarSection("tools")}
+                className="flex h-7 w-full items-center gap-1.5 px-2.5 text-left text-[11px] font-semibold text-foreground/85 transition-colors hover:bg-muted/45 cursor-pointer select-none"
+              >
+                {serialSidebarSections.tools ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                )}
+                <span className="truncate">{t("serial_tools")}</span>
+              </button>
+              {serialSidebarSections.tools && (
+                <div className="space-y-2.5 px-3 pb-3 pt-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button type="button" onClick={() => setSerialSequenceDialogOpen(true)} title={t("serial_sequence")} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"><ListOrdered className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_sequence")}</span></button>
+                  <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => setSerialIapDialogOpen(true)} title={t("serial_iap")} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 cursor-pointer"><Cable className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_iap")}</span></button>
+                  <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => void sendSerialFile()} title={t("serial_send_file")} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 cursor-pointer"><FileUp className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_send_file")}</span></button>
+                  <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => void exportSerialText()} title={t("serial_export_text")} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 cursor-pointer"><Download className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_export_text")}</span></button>
+                  <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={() => void exportSerialRaw()} title={t("serial_export_raw")} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 cursor-pointer"><Binary className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_export_raw")}</span></button>
+                  <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={handleSendZmodemCommand} title={t("serial_zmodem_send")} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 cursor-pointer"><FileUp className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_zmodem_send")}</span></button>
+                  <button type="button" disabled={!serialToolbarAvailable(activeTermId, terminals)} onClick={handleReceiveZmodemCommand} title={t("serial_zmodem_recv")} className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/50 px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 cursor-pointer"><Download className="h-3 w-3 shrink-0" /><span className="truncate">{t("serial_zmodem_recv")}</span></button>
+                </div>
+                <div className="border-t border-border/50 pt-2">
+                  <span className="mb-1 block text-[10px] text-muted-foreground">{t("serial_char_delay_label")}</span>
+                  <SelectPopover
+                    value={String(serialCharDelay)}
+                    onChange={(v) => {
+                      if (v !== null) {
+                        const nextDelay = Number(v);
+                        setSerialCharDelay(nextDelay);
+                        void applySerialConfigChange({ charDelayMs: nextDelay });
+                      }
+                    }}
+                    options={[
+                      { value: "0", label: "0 ms" },
+                      { value: "1", label: "1 ms/B" },
+                      { value: "2", label: "2 ms/B" },
+                      { value: "5", label: "5 ms/B" },
+                      { value: "10", label: "10 ms/B" },
+                    ]}
+                    className="h-7 min-w-0 w-full pl-2 pr-5 text-[10.5px] font-mono"
+                    panelClassName="w-36"
+                    ariaLabel={t("serial_char_delay_label")}
+                  />
+                </div>
+              </div>
+              )}
+            </section>
           </div>
         </aside>
       )}
       <div className={isSerialConsole ? "flex min-w-0 flex-1 flex-col" : "contents"}>
+      {isSerialConsole && (
+        <SerialPlotter
+          ref={serialPlotterRef}
+          open={serialPlotterOpen}
+          onClose={() => setSerialPlotterOpen(false)}
+        />
+      )}
       {/* Terminal area */}
       <div
         ref={terminalContainerRef}
@@ -10354,8 +12028,8 @@ export function TerminalModule({
         }}
         onMouseDown={(e) => {
           const target = e.target as Element | null;
-          // 点击搜索栏内部时，保持搜索栏焦点
-          if (target?.closest?.(".terminal-search-bar, [data-terminal-search]")) {
+          // 点击搜索栏或串口过滤浮层内部时，保持其输入焦点
+          if (target?.closest?.(".terminal-search-bar, [data-terminal-search], .serial-log-filter-bar")) {
             return;
           }
           if (isInteractiveOrInputElement(target)) {
@@ -10417,6 +12091,241 @@ export function TerminalModule({
           } as React.CSSProperties
         }
       >
+        {isSerialConsole && serialUsbWaiting && (
+          <div className="serial-log-filter-bar absolute left-1/2 top-2.5 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-500/45 bg-background/95 px-3 py-1 text-xs text-amber-700 shadow-lg backdrop-blur dark:text-amber-300">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500 shrink-0" />
+            <span className="font-mono text-[11px] whitespace-nowrap">
+              {tr(`等待 USB 设备 (${serialUsbWaiting.target.portName}) 重新上线...`, `Waiting for ${serialUsbWaiting.target.portName} to reconnect...`)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSerialUsbWaiting(null)}
+              className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium hover:bg-amber-500/25 cursor-pointer"
+            >
+              {t("common_cancel")}
+            </button>
+          </div>
+        )}
+
+        {isSerialConsole && serialLogFilterOpen && (
+          <div className="serial-log-filter-bar absolute right-3 top-2.5 z-30 w-80 max-w-[92vw] rounded-xl border border-border/80 bg-card/95 p-2.5 text-xs shadow-xl backdrop-blur-md">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-semibold text-[11px] text-foreground">
+                <Filter className="h-3 w-3 text-sky-500" />
+                {tr("实时过滤 & 自定义日志着色", "Live Log Filter & Highlight")}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSerialLogFilterOpen(false)}
+                className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+
+            {/* 实时过滤输入与选项 */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextFilter: SerialLogFilterConfig = {
+                    ...serialLogFilter,
+                    mode: serialLogFilter.mode === "include" ? "exclude" : "include",
+                  };
+                  setSerialLogFilter(nextFilter);
+                  if (activeTermId && nextFilter.enabled) {
+                    replaySerialFilteredLog(activeTermId, nextFilter, serialLogHighlightEnabled, serialLogHighlightRules);
+                  }
+                }}
+                className="h-7 shrink-0 rounded border border-border/60 bg-muted/40 px-1.5 text-[10px] font-medium hover:bg-muted cursor-pointer"
+                title={tr("切换只看匹配 / 排除匹配", "Include vs Exclude matching lines")}
+              >
+                {serialLogFilter.mode === "include" ? tr("仅匹配", "Match") : tr("排除", "Exclude")}
+              </button>
+              <input
+                type="text"
+                value={serialLogFilter.pattern}
+                onChange={(e) => {
+                  const pattern = e.target.value;
+                  const nextFilter: SerialLogFilterConfig = {
+                    ...serialLogFilter,
+                    pattern,
+                    enabled: Boolean(pattern.trim()),
+                  };
+                  setSerialLogFilter(nextFilter);
+                  if (activeTermId) {
+                    replaySerialFilteredLog(activeTermId, nextFilter, serialLogHighlightEnabled, serialLogHighlightRules);
+                  }
+                }}
+                placeholder={tr("输入过滤词或正则...", "Filter keyword or regex...")}
+                className="h-7 min-w-0 flex-1 rounded border border-border/70 bg-background px-2 font-mono text-[11px] outline-none focus:border-primary"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const nextFilter: SerialLogFilterConfig = { ...serialLogFilter, isRegex: !serialLogFilter.isRegex };
+                  setSerialLogFilter(nextFilter);
+                  if (activeTermId && nextFilter.enabled) {
+                    replaySerialFilteredLog(activeTermId, nextFilter, serialLogHighlightEnabled, serialLogHighlightRules);
+                  }
+                }}
+                className={cn(
+                  "h-7 rounded border px-1.5 font-mono text-[10px] cursor-pointer",
+                  serialLogFilter.isRegex ? "border-primary/50 bg-primary/15 text-primary font-semibold" : "border-border/60 text-muted-foreground",
+                )}
+                title={tr("正则表达式", "Regex")}
+              >
+                .*
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextFilter: SerialLogFilterConfig = { ...serialLogFilter, caseSensitive: !serialLogFilter.caseSensitive };
+                  setSerialLogFilter(nextFilter);
+                  if (activeTermId && nextFilter.enabled) {
+                    replaySerialFilteredLog(activeTermId, nextFilter, serialLogHighlightEnabled, serialLogHighlightRules);
+                  }
+                }}
+                className={cn(
+                  "h-7 rounded border px-1.5 font-mono text-[10px] cursor-pointer",
+                  serialLogFilter.caseSensitive ? "border-primary/50 bg-primary/15 text-primary font-semibold" : "border-border/60 text-muted-foreground",
+                )}
+                title={tr("区分大小写", "Case Sensitive")}
+              >
+                Aa
+              </button>
+              {serialLogFilter.pattern && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextFilter: SerialLogFilterConfig = { ...serialLogFilter, pattern: "", enabled: false };
+                    setSerialLogFilter(nextFilter);
+                    if (activeTermId) {
+                      replaySerialFilteredLog(activeTermId, nextFilter, serialLogHighlightEnabled, serialLogHighlightRules);
+                    }
+                  }}
+                  className="flex h-7 w-6 items-center justify-center rounded border border-border/60 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  title={tr("清空过滤并还原全部日志", "Clear filter & restore all logs")}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            {/* 自定义关键字着色规则 */}
+            <div className="mt-2 border-t border-border/50 pt-2">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="flex items-center gap-1 text-[10.5px] font-medium text-muted-foreground">
+                  <Highlighter className="h-3 w-3 text-amber-500" />
+                  {tr("关键字着色规则", "Highlight Rules")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextEnabled = !serialLogHighlightEnabled;
+                    toggleSerialHighlightEnabled(nextEnabled);
+                    if (activeTermId) {
+                      replaySerialFilteredLog(activeTermId, serialLogFilter, nextEnabled, serialLogHighlightRules);
+                    }
+                  }}
+                  className={cn(
+                    "rounded border px-1.5 py-0.5 text-[10px] font-medium cursor-pointer",
+                    serialLogHighlightEnabled ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "border-border/60 text-muted-foreground",
+                  )}
+                >
+                  {serialLogHighlightEnabled ? tr("已启用", "ON") : tr("已停用", "OFF")}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {serialLogHighlightRules.map((rule) => (
+                  <div
+                    key={rule.id}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px]",
+                      rule.enabled ? "border-border/70 bg-background/80" : "border-border/40 bg-muted/30 opacity-50",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextRules = serialLogHighlightRules.map((r) =>
+                          r.id === rule.id ? { ...r, enabled: !r.enabled } : r,
+                        );
+                        persistSerialHighlightRules(nextRules);
+                        if (activeTermId && serialLogHighlightEnabled) {
+                          replaySerialFilteredLog(activeTermId, serialLogFilter, serialLogHighlightEnabled, nextRules);
+                        }
+                      }}
+                      className="flex items-center gap-1 cursor-pointer"
+                      title={rule.pattern}
+                    >
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: rule.color }} />
+                      <span>{rule.label}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextRules = serialLogHighlightRules.filter((r) => r.id !== rule.id);
+                        persistSerialHighlightRules(nextRules);
+                        if (activeTermId && serialLogHighlightEnabled) {
+                          replaySerialFilteredLog(activeTermId, serialLogFilter, serialLogHighlightEnabled, nextRules);
+                        }
+                      }}
+                      className="text-muted-foreground hover:text-destructive cursor-pointer"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1.5 flex items-center gap-1">
+                <input
+                  type="text"
+                  value={serialNewHlPattern}
+                  onChange={(e) => setSerialNewHlPattern(e.target.value)}
+                  placeholder={tr("添加关键字...", "Add keyword...")}
+                  className="h-6 min-w-0 flex-1 rounded border border-border/60 bg-background px-1.5 font-mono text-[10px] outline-none"
+                />
+                <input
+                  type="color"
+                  value={serialNewHlColor}
+                  onChange={(e) => setSerialNewHlColor(e.target.value)}
+                  className="h-6 w-6 cursor-pointer rounded border border-border/60 bg-transparent p-0"
+                />
+                <button
+                  type="button"
+                  disabled={!serialNewHlPattern.trim()}
+                  onClick={() => {
+                    const kw = serialNewHlPattern.trim();
+                    if (!kw) return;
+                    const nextRules: SerialLogHighlightRule[] = [
+                      ...serialLogHighlightRules,
+                      {
+                        id: `serial-hl-${Date.now()}`,
+                        label: kw.slice(0, 12),
+                        pattern: kw,
+                        color: serialNewHlColor,
+                        isRegex: false,
+                        caseSensitive: false,
+                        enabled: true,
+                      },
+                    ];
+                    persistSerialHighlightRules(nextRules);
+                    setSerialNewHlPattern("");
+                    if (!serialLogHighlightEnabled) toggleSerialHighlightEnabled(true);
+                    if (activeTermId) {
+                      replaySerialFilteredLog(activeTermId, serialLogFilter, true, nextRules);
+                    }
+                  }}
+                  className="flex h-6 items-center gap-0.5 rounded bg-primary px-2 text-[10px] text-primary-foreground disabled:opacity-40 cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {serialFileProgress && (
           <div className="absolute right-3 top-3 z-30 w-72 rounded-xl border border-border/70 bg-background/95 p-3 shadow-xl backdrop-blur">
             <div className="flex items-center justify-between gap-2 text-xs">
@@ -10490,12 +12399,23 @@ export function TerminalModule({
             <TerminalConnectionOverlay
               status={inst.status}
               error={inst.error}
-              reconnectAttempt={inst.reconnectAttempt}
+              reconnectAttempt={inst.reconnectAttempt || reconnectState.attempt}
+              hasConnectedOnce={Boolean(inst.hasConnectedOnce)}
+              reconnectStatus={isSshReconnectTarget ? reconnectState.status : undefined}
+              reconnectRemainingSec={isSshReconnectTarget ? reconnectState.remainingSec : undefined}
+              reconnectMaxAttempts={isSshReconnectTarget ? reconnectState.maxAttempts : undefined}
+              isActivePane={Boolean(isActive && isVisible && activeTermId === termId)}
               server={server}
               termName={inst.name}
-              onReconnect={() => reconnectTerminal(termId)}
+              onReconnect={() => {
+                onReconnectRef.current?.();
+                void reconnectTerminal(termId);
+              }}
+              onCancelReconnect={
+                isSshReconnectTarget ? () => handleCancelAutoReconnect(termId) : undefined
+              }
               onEditServer={
-                baseServerId && !isEphemeralLocalServerId(baseServerId)
+                baseServerId && !isEphemeralVirtualServerId(baseServerId)
                   ? () => setEditServerOpen(true)
                   : undefined
               }
@@ -10649,6 +12569,26 @@ export function TerminalModule({
         serialLineDelay={serialLineDelay}
         swapEndianness={swapEndianness}
         toggleHexSpacing={toggleHexSpacing}
+        macros={serialMacros}
+        isConnected={serialConnected}
+        onSaveMacro={(item) => persistSerialMacros([...serialMacros, item])}
+        onDeleteMacro={(id) => persistSerialMacros(serialMacros.filter((m) => m.id !== id))}
+        onSendMacro={(item) => void handleSendSerialMacro(item)}
+        onImportMacros={(items) => {
+          const sanitized = items
+            .filter((x) => x && typeof x.payload === "string")
+            .map((x) => ({
+              id: `macro-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              name: typeof x.name === "string" && x.name.trim() ? x.name.trim().slice(0, 64) : "Macro",
+              type: x.type === "hex" ? ("hex" as const) : ("ascii" as const),
+              payload: x.payload,
+              suffix: (["\r\n", "\n", "\r", ""].includes(String(x.suffix)) ? x.suffix : "\r\n") as SerialMacroItem["suffix"],
+              checksumType: (typeof x.checksumType === "string" ? x.checksumType : "none") as SerialMacroItem["checksumType"],
+            }));
+          if (sanitized.length > 0) {
+            persistSerialMacros([...serialMacros, ...sanitized]);
+          }
+        }}
       />
 
       </div>
@@ -10658,6 +12598,12 @@ export function TerminalModule({
         open={serialSequenceDialogOpen}
         onOpenChange={setSerialSequenceDialogOpen}
         onSendStep={handleSendSequenceStep}
+        onSubscribeRx={(listener) => {
+          serialRxListenersRef.current.add(listener);
+          return () => {
+            serialRxListenersRef.current.delete(listener);
+          };
+        }}
         isConnected={
           activeTermId
             ? terminals.get(activeTermId)?.status === "connected"
@@ -10672,8 +12618,8 @@ export function TerminalModule({
           activeTermId ? terminals.get(activeTermId)?.sessionId || "" : ""
         }
         serverName={server?.name}
-        portName={server?.host}
-        baudRate={server?.port}
+        portName={parsedSerialConfig.portName || server?.host}
+        baudRate={parsedSerialConfig.baudRate || server?.port}
         onClose={() => setSerialIapDialogOpen(false)}
       />
 
@@ -10712,11 +12658,12 @@ export function TerminalModule({
         onLockTerminal={handleLockCurrentTerminal}
         onLockSession={handleTriggerAppLock}
         canTransferFiles={canTransferFiles}
+        canTransferZmodem={canTransferZmodem}
         onUploadFiles={handleUploadFilesFromMenu}
         onUploadFolder={handleUploadFolderFromMenu}
         onOpenSftp={handleOpenSftpFromMenu}
         onOpenSftpTab={
-          canTransferFiles && !isEphemeralLocalServerId(baseServerId)
+          canTransferFiles && !isEphemeralVirtualServerId(baseServerId)
             ? handleOpenSftpTabFromMenu
             : undefined
         }
@@ -10747,7 +12694,7 @@ export function TerminalModule({
         onConfirm={handleConfirmPaste}
       />
 
-      {baseServerId && !isEphemeralLocalServerId(baseServerId) && editServerOpen && (
+      {baseServerId && !isEphemeralVirtualServerId(baseServerId) && editServerOpen && (
         <EditServerDialog
           open={editServerOpen}
           onClose={() => setEditServerOpen(false)}
@@ -10764,8 +12711,7 @@ export function TerminalModule({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-4"
-            style={{ zIndex: Z_LAYER.MODAL }}
+            className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-in fade-in-0 duration-300"
             data-automation-dialog="true"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) {
@@ -10777,8 +12723,7 @@ export function TerminalModule({
               role="dialog"
               aria-modal="true"
               data-automation-dialog="true"
-              style={{ zIndex: Z_LAYER.MODAL_CONTENT }}
-              className="w-full max-w-sm rounded-xl border border-border bg-popover p-4 shadow-2xl text-xs space-y-3"
+              className="w-full max-w-[420px] space-y-4 glass-strong border border-border/60 rounded-2xl shadow-xl p-6 text-xs animate-in fade-in-0 zoom-in-95 duration-300"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && activeAutomationDialog.kind === "prompt") {
                   e.preventDefault();
@@ -10786,30 +12731,39 @@ export function TerminalModule({
                 }
               }}
             >
-              {activeAutomationDialog.title && (
-                <div className="font-semibold text-foreground text-sm truncate">
-                  {activeAutomationDialog.title}
+              <div className="flex items-start gap-3.5 pr-4">
+                <div className="shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                  <HelpCircle className="h-5 w-5" />
                 </div>
-              )}
-              <div className="text-foreground/90 whitespace-pre-wrap break-words leading-relaxed">
-                {activeAutomationDialog.message}
+                <div className="flex-1 min-w-0 pt-0.5">
+                  {activeAutomationDialog.title && (
+                    <div className="mb-1 text-base font-semibold text-foreground tracking-tight truncate">
+                      {activeAutomationDialog.title}
+                    </div>
+                  )}
+                  <div className="text-sm text-muted-foreground whitespace-pre-wrap break-words leading-relaxed">
+                    {activeAutomationDialog.message}
+                  </div>
+                </div>
               </div>
+
               {activeAutomationDialog.kind === "prompt" && (
                 <Input
                   autoFocus
                   type={activeAutomationDialog.secret ? "password" : "text"}
                   value={automationPromptValue}
                   onChange={(e) => setAutomationPromptValue(e.target.value)}
-                  className="h-8 text-xs"
+                  className="h-9 text-sm"
                 />
               )}
-              <div className="flex justify-end gap-2 pt-1">
+
+              <div className="flex justify-end gap-2 pt-2">
                 {activeAutomationDialog.kind === "prompt" && (
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
-                    className="h-7 text-xs"
+                    variant="outline"
+                    className="h-8 rounded-lg text-xs"
                     onClick={handleAutomationDialogCancel}
                   >
                     {t("common_cancel")}
@@ -10819,7 +12773,7 @@ export function TerminalModule({
                   type="button"
                   size="sm"
                   autoFocus={activeAutomationDialog.kind === "alert"}
-                  className="h-7 text-xs"
+                  className="h-8 rounded-lg text-xs"
                   onClick={handleAutomationDialogConfirm}
                 >
                   {t("common_confirm")}

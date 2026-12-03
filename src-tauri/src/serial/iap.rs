@@ -287,21 +287,6 @@ pub fn parse_firmware_file(file_path: &str) -> Result<FirmwareInfo, String> {
 /// SHA/CRC 校验和协议传输必须共享这份快照，避免预检后文件被替换。
 pub fn load_firmware_snapshot(file_path: &str) -> Result<(FirmwareInfo, Vec<u8>), String> {
     let path = Path::new(file_path);
-    if !path.exists() {
-        return Err(format!("固件文件不存在: {}", file_path));
-    }
-
-    let metadata = std::fs::metadata(path).map_err(|e| format!("读取固件文件信息失败: {}", e))?;
-    if !metadata.is_file() {
-        return Err("所选路径不是普通固件文件".to_string());
-    }
-    if metadata.len() == 0 {
-        return Err("固件文件内容为空".to_string());
-    }
-    if metadata.len() > MAX_FIRMWARE_FILE_BYTES {
-        return Err(format!("固件文件超过 {} MB 安全上限", MAX_FIRMWARE_FILE_BYTES / 1024 / 1024));
-    }
-
     let file_name = path
         .file_name()
         .map(|s| s.to_string_lossy().to_string())
@@ -315,10 +300,25 @@ pub fn load_firmware_snapshot(file_path: &str) -> Result<(FirmwareInfo, Vec<u8>)
         return Err("仅支持 .bin、.hex 或 .raw 固件文件".to_string());
     }
 
-    let mut file = File::open(path).map_err(|e| format!("打开文件失败: {}", e))?;
-    let mut raw_bytes = Vec::new();
-    file.read_to_end(&mut raw_bytes)
+    let file = File::open(path).map_err(|e| format!("打开固件文件失败: {}", e))?;
+    let metadata = file.metadata().map_err(|e| format!("读取固件文件信息失败: {}", e))?;
+    if !metadata.is_file() {
+        return Err("所选路径不是普通固件文件".to_string());
+    }
+    if metadata.len() == 0 {
+        return Err("固件文件内容为空".to_string());
+    }
+    if metadata.len() > MAX_FIRMWARE_FILE_BYTES {
+        return Err(format!("固件文件超过 {} MB 安全上限", MAX_FIRMWARE_FILE_BYTES / 1024 / 1024));
+    }
+
+    let mut raw_bytes = Vec::with_capacity(metadata.len() as usize);
+    file.take(MAX_FIRMWARE_FILE_BYTES + 1)
+        .read_to_end(&mut raw_bytes)
         .map_err(|e| format!("读取文件内容失败: {}", e))?;
+    if raw_bytes.len() as u64 > MAX_FIRMWARE_FILE_BYTES {
+        return Err(format!("固件文件超过 {} MB 安全上限", MAX_FIRMWARE_FILE_BYTES / 1024 / 1024));
+    }
 
     let (bin_data, start_address_str, file_type) = if ext == "hex" {
         let content_str = String::from_utf8(raw_bytes)
@@ -412,32 +412,62 @@ pub fn emit_iap_progress(
     let _ = app.emit("serial:iap-progress", &progress);
 }
 
-/// 读取一个串口字节（带超时与取消感知）
-pub async fn read_byte_with_timeout(
-    rx: &mut mpsc::UnboundedReceiver<u8>,
-    timeout: Duration,
-    cancel_flag: &AtomicBool,
-) -> Result<u8, String> {
-    let deadline = Instant::now() + timeout;
-    loop {
-        if cancel_flag.load(Ordering::Relaxed) {
-            return Err("用户中止了固件传输".to_string());
-        }
+/// 有界分块 IAP 接收流，避免单字节 channel 内存堆积
+pub struct IapRxStream {
+    rx: mpsc::Receiver<Vec<u8>>,
+    buf: std::collections::VecDeque<u8>,
+}
 
-        let now = Instant::now();
-        if now >= deadline {
-            return Err("等待设备响应超时".to_string());
+impl IapRxStream {
+    pub fn new(rx: mpsc::Receiver<Vec<u8>>) -> Self {
+        Self {
+            rx,
+            buf: std::collections::VecDeque::with_capacity(512),
         }
+    }
 
-        let step_timeout = (deadline - now).min(Duration::from_millis(50));
-        match tokio::time::timeout(step_timeout, rx.recv()).await {
-            Ok(Some(byte)) => return Ok(byte),
-            Ok(None) => return Err("串口接收通道已关闭".to_string()),
-            Err(_) => {
-                // 单步超时，循环继续检查取消标志
+    pub fn flush(&mut self) {
+        self.buf.clear();
+        while self.rx.try_recv().is_ok() {}
+    }
+
+    pub async fn read_byte(&mut self, timeout: Duration, cancel_flag: &AtomicBool) -> Result<u8, String> {
+        if let Some(b) = self.buf.pop_front() {
+            return Ok(b);
+        }
+        let deadline = Instant::now() + timeout;
+        loop {
+            if cancel_flag.load(Ordering::Relaxed) {
+                return Err("用户中止了固件传输".to_string());
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return Err("等待设备响应超时".to_string());
+            }
+            let step_timeout = (deadline - now).min(Duration::from_millis(50));
+            match tokio::time::timeout(step_timeout, self.rx.recv()).await {
+                Ok(Some(chunk)) => {
+                    if !chunk.is_empty() {
+                        self.buf.extend(chunk);
+                        if let Some(b) = self.buf.pop_front() {
+                            return Ok(b);
+                        }
+                    }
+                }
+                Ok(None) => return Err("串口接收通道已关闭".to_string()),
+                Err(_) => {}
             }
         }
     }
+}
+
+/// 读取一个串口字节（带超时与取消感知）
+pub async fn read_byte_with_timeout(
+    rx: &mut IapRxStream,
+    timeout: Duration,
+    cancel_flag: &AtomicBool,
+) -> Result<u8, String> {
+    rx.read_byte(timeout, cancel_flag).await
 }
 
 async fn sleep_with_cancel(duration: Duration, cancel_flag: &AtomicBool) -> Result<(), String> {
@@ -453,8 +483,8 @@ async fn sleep_with_cancel(duration: Duration, cancel_flag: &AtomicBool) -> Resu
 }
 
 /// 清空当前接收缓冲通道中的残留历史数据
-pub fn flush_rx_channel(rx: &mut mpsc::UnboundedReceiver<u8>) {
-    while rx.try_recv().is_ok() {}
+pub fn flush_rx_channel(rx: &mut IapRxStream) {
+    rx.flush();
 }
 
 /// 将用户输入的前置/验证命令转换为字节，明确支持常用转义，避免把 `\r\n`
@@ -491,7 +521,7 @@ pub fn parse_escaped_bytes(input: &str) -> Result<Vec<u8>, String> {
 pub async fn run_ymodem_transfer(
     app: &AppHandle,
     session: Arc<crate::serial::SerialSession>,
-    rx: &mut mpsc::UnboundedReceiver<u8>,
+    rx: &mut IapRxStream,
     cancel_flag: &AtomicBool,
     config: &SerialIapConfig,
     file_name: &str,
@@ -522,7 +552,6 @@ pub async fn run_ymodem_transfer(
         None,
     );
 
-    flush_rx_channel(rx);
     let mut handshake_ok = false;
     let handshake_deadline = Instant::now() + timeout_duration;
 
@@ -599,44 +628,57 @@ pub async fn run_ymodem_transfer(
         flush_rx_channel(rx);
         session.write_raw_bytes(block0.clone()).await?;
 
-        // 等待 ACK
-        match read_byte_with_timeout(rx, Duration::from_secs(5), cancel_flag).await {
-            Ok(ACK) => {
-                // 部分 Bootloader 在 ACK 后紧接着会再次发送 'C' 来请求第一个数据包
-                // 我们快速检查是否有随后的 'C'
-                let _ = read_byte_with_timeout(rx, Duration::from_millis(500), cancel_flag).await;
-                block0_ok = true;
-                break;
-            }
-            Ok(NAK) => {
-                emit_iap_progress(
-                    app,
-                    session_id,
-                    "handshaking",
-                    0,
-                    total_bytes,
-                    0,
-                    total_packets,
-                    retry + 1,
-                    start_time,
-                    "Block 0 收到 NAK，正在重发...",
-                    Some(format!("[RETRY] Block 0 收到 NAK，第 {} 次重试", retry + 1)),
-                    None,
-                );
-            }
-            Ok(CAN) => return Err("设备取消了传输 (CAN)".to_string()),
-            Ok(byte) => {
-                if byte == CHAR_C {
-                    // 若直接收到 'C'，说明设备跳过了 ACK 直接请求数据包
+        // 等待 ACK（忽略前置残留杂散字节，直到收到 ACK/NAK/CAN 或超时）
+        let block0_deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < block0_deadline {
+            let rem = block0_deadline.saturating_duration_since(Instant::now());
+            match read_byte_with_timeout(rx, rem, cancel_flag).await {
+                Ok(ACK) => {
+                    // 等待擦除 Flash 后发送的请求数据字符 'C'（部分 MCU 擦除可能耗 1~4 秒）
+                    let wait_c_deadline = Instant::now() + Duration::from_secs(4);
+                    while Instant::now() < wait_c_deadline {
+                        let c_rem = wait_c_deadline.saturating_duration_since(Instant::now());
+                        match read_byte_with_timeout(rx, c_rem.min(Duration::from_millis(600)), cancel_flag).await {
+                            Ok(CHAR_C) => break,
+                            Ok(CAN) => return Err("设备在擦除准备阶段取消了传输 (CAN)".to_string()),
+                            Ok(_) => continue,
+                            Err(e) if e.contains("用户中止") => return Err(e),
+                            Err(_) => {
+                                // 若 600ms 内仍无 'C'（部分精简 Bootloader 仅回 ACK 不发第二枚 'C'），放行发包
+                                if wait_c_deadline.saturating_duration_since(Instant::now()) < Duration::from_millis(3400) {
+                                    break;
+                                }
+                            }
+                        }
+                    }
                     block0_ok = true;
                     break;
                 }
-            }
-            Err(e) => {
-                if e.contains("用户中止") {
-                    return Err(e);
+                Ok(NAK) => {
+                    emit_iap_progress(
+                        app,
+                        session_id,
+                        "handshaking",
+                        0,
+                        total_bytes,
+                        0,
+                        total_packets,
+                        retry + 1,
+                        start_time,
+                        "Block 0 收到 NAK，正在重发...",
+                        Some(format!("[RETRY] Block 0 收到 NAK，第 {} 次重试", retry + 1)),
+                        None,
+                    );
+                    break;
                 }
+                Ok(CAN) => return Err("设备取消了传输 (CAN)".to_string()),
+                Ok(_) => continue,
+                Err(e) if e.contains("用户中止") => return Err(e),
+                Err(_) => break,
             }
+        }
+        if block0_ok {
+            break;
         }
     }
 
@@ -698,42 +740,54 @@ pub async fn run_ymodem_transfer(
             flush_rx_channel(rx);
             session.write_raw_bytes(packet.clone()).await?;
 
-            match read_byte_with_timeout(rx, Duration::from_secs(5), cancel_flag).await {
-                Ok(ACK) => {
-                    packet_acked = true;
-                    break;
-                }
-                Ok(NAK) => {
-                    total_retries += 1;
-                    emit_iap_progress(
-                        app,
-                        session_id,
-                        "transferring",
-                        offset,
-                        total_bytes,
-                        packet_index,
-                        total_packets,
-                        total_retries,
-                        start_time,
-                        &format!("数据包 #{} 校验失败 (NAK)，重试中...", packet_index),
-                        Some(format!("[RETRY] 包 #{} 收到 NAK，第 {} 次重试", packet_index, retry + 1)),
-                        None,
-                    );
-                }
-                Ok(CAN) => {
-                    return Err("设备端取消了传输 (CAN)".to_string());
-                }
-                Ok(other) => {
-                    total_retries += 1;
-                    warn!("[YModem] 包 #{} 收到异常字节 0x{:02X}", packet_index, other);
-                }
-                Err(e) => {
-                    if e.contains("用户中止") {
-                        let _ = session.write_raw_bytes(vec![CAN, CAN, CAN]).await;
-                        return Err(e);
+            let pkt_deadline = Instant::now() + Duration::from_secs(5);
+            let mut got_nak_or_timeout = false;
+            while Instant::now() < pkt_deadline {
+                let rem = pkt_deadline.saturating_duration_since(Instant::now());
+                match read_byte_with_timeout(rx, rem, cancel_flag).await {
+                    Ok(ACK) => {
+                        packet_acked = true;
+                        break;
                     }
-                    total_retries += 1;
+                    Ok(NAK) => {
+                        total_retries += 1;
+                        emit_iap_progress(
+                            app,
+                            session_id,
+                            "transferring",
+                            offset,
+                            total_bytes,
+                            packet_index,
+                            total_packets,
+                            total_retries,
+                            start_time,
+                            &format!("数据包 #{} 校验失败 (NAK)，重试中...", packet_index),
+                            Some(format!("[RETRY] 包 #{} 收到 NAK，第 {} 次重试", packet_index, retry + 1)),
+                            None,
+                        );
+                        got_nak_or_timeout = true;
+                        break;
+                    }
+                    Ok(CAN) => {
+                        return Err("设备端取消了传输 (CAN)".to_string());
+                    }
+                    Ok(_) => continue,
+                    Err(e) => {
+                        if e.contains("用户中止") {
+                            let _ = session.write_raw_bytes(vec![CAN, CAN, CAN]).await;
+                            return Err(e);
+                        }
+                        total_retries += 1;
+                        got_nak_or_timeout = true;
+                        break;
+                    }
                 }
+            }
+            if packet_acked {
+                break;
+            }
+            if !got_nak_or_timeout {
+                total_retries += 1;
             }
         }
 
@@ -782,18 +836,25 @@ pub async fn run_ymodem_transfer(
     // 标准 YModem: 发送 EOT -> 接收 NAK -> 再次发送 EOT -> 接收 ACK + 'C'
     let mut eot_finished = false;
     for _ in 0..max_retries {
+        if cancel_flag.load(Ordering::Relaxed) {
+            return Err("用户中止了固件传输".to_string());
+        }
         flush_rx_channel(rx);
         session.write_raw_bytes(vec![EOT]).await?;
 
         match read_byte_with_timeout(rx, Duration::from_secs(3), cancel_flag).await {
             Ok(NAK) => {
-                // 收到第一次 NAK，再次发送 EOT
                 flush_rx_channel(rx);
                 session.write_raw_bytes(vec![EOT]).await?;
-                if let Ok(ACK) = read_byte_with_timeout(rx, Duration::from_secs(3), cancel_flag).await {
-                    let _ = read_byte_with_timeout(rx, Duration::from_millis(500), cancel_flag).await;
-                    eot_finished = true;
-                    break;
+                match read_byte_with_timeout(rx, Duration::from_secs(3), cancel_flag).await {
+                    Ok(ACK) => {
+                        let _ = read_byte_with_timeout(rx, Duration::from_millis(500), cancel_flag).await;
+                        eot_finished = true;
+                        break;
+                    }
+                    Ok(CAN) => return Err("设备在 EOT 阶段取消了传输 (CAN)".to_string()),
+                    Err(e) if e.contains("用户中止") => return Err(e),
+                    _ => {}
                 }
             }
             Ok(ACK) => {
@@ -801,6 +862,8 @@ pub async fn run_ymodem_transfer(
                 eot_finished = true;
                 break;
             }
+            Ok(CAN) => return Err("设备在 EOT 阶段取消了传输 (CAN)".to_string()),
+            Err(e) if e.contains("用户中止") => return Err(e),
             _ => {}
         }
     }
@@ -823,6 +886,9 @@ pub async fn run_ymodem_transfer(
 
     let mut null_block_acked = false;
     for _ in 0..max_retries {
+        if cancel_flag.load(Ordering::Relaxed) {
+            return Err("用户中止了固件传输".to_string());
+        }
         flush_rx_channel(rx);
         session.write_raw_bytes(null_block.clone()).await?;
         match read_byte_with_timeout(rx, Duration::from_secs(3), cancel_flag).await {
@@ -847,7 +913,7 @@ pub async fn run_ymodem_transfer(
 pub async fn run_xmodem_transfer(
     app: &AppHandle,
     session: Arc<crate::serial::SerialSession>,
-    rx: &mut mpsc::UnboundedReceiver<u8>,
+    rx: &mut IapRxStream,
     cancel_flag: &AtomicBool,
     config: &SerialIapConfig,
     firmware_data: &[u8],
@@ -876,7 +942,6 @@ pub async fn run_xmodem_transfer(
         None,
     );
 
-    flush_rx_channel(rx);
     let mut is_crc_mode = true;
     let mut handshake_ok = false;
     let handshake_deadline = Instant::now() + timeout_duration;
@@ -978,32 +1043,46 @@ pub async fn run_xmodem_transfer(
             flush_rx_channel(rx);
             session.write_raw_bytes(packet.clone()).await?;
 
-            match read_byte_with_timeout(rx, Duration::from_secs(5), cancel_flag).await {
-                Ok(ACK) => {
-                    packet_acked = true;
-                    break;
+            let pkt_deadline = Instant::now() + Duration::from_secs(5);
+            while Instant::now() < pkt_deadline {
+                let rem = pkt_deadline.saturating_duration_since(Instant::now());
+                match read_byte_with_timeout(rx, rem, cancel_flag).await {
+                    Ok(ACK) => {
+                        packet_acked = true;
+                        break;
+                    }
+                    Ok(NAK) => {
+                        total_retries += 1;
+                        emit_iap_progress(
+                            app,
+                            session_id,
+                            "transferring",
+                            offset,
+                            total_bytes,
+                            packet_index,
+                            total_packets,
+                            total_retries,
+                            start_time,
+                            &format!("数据包 #{} 收到 NAK，重试中...", packet_index),
+                            Some(format!("[RETRY] 包 #{} 收到 NAK，第 {} 次重试", packet_index, retry + 1)),
+                            None,
+                        );
+                        break;
+                    }
+                    Ok(CAN) => return Err("设备取消了传输 (CAN)".to_string()),
+                    Ok(_) => continue,
+                    Err(e) => {
+                        if e.contains("用户中止") {
+                            let _ = session.write_raw_bytes(vec![CAN, CAN, CAN]).await;
+                            return Err(e);
+                        }
+                        total_retries += 1;
+                        break;
+                    }
                 }
-                Ok(NAK) => {
-                    total_retries += 1;
-                    emit_iap_progress(
-                        app,
-                        session_id,
-                        "transferring",
-                        offset,
-                        total_bytes,
-                        packet_index,
-                        total_packets,
-                        total_retries,
-                        start_time,
-                        &format!("数据包 #{} 收到 NAK，重试中...", packet_index),
-                        Some(format!("[RETRY] 包 #{} 收到 NAK，第 {} 次重试", packet_index, retry + 1)),
-                        None,
-                    );
-                }
-                Ok(CAN) => return Err("设备取消了传输 (CAN)".to_string()),
-                _ => {
-                    total_retries += 1;
-                }
+            }
+            if packet_acked {
+                break;
             }
         }
 
@@ -1036,6 +1115,9 @@ pub async fn run_xmodem_transfer(
     // 发送 EOT，并且必须得到设备 ACK 才能确认协议传输完成。
     let mut eot_acked = false;
     for _ in 0..max_retries {
+        if cancel_flag.load(Ordering::Relaxed) {
+            return Err("用户中止了固件传输".to_string());
+        }
         flush_rx_channel(rx);
         session.write_raw_bytes(vec![EOT]).await?;
         match read_byte_with_timeout(rx, Duration::from_secs(3), cancel_flag).await {
@@ -1142,15 +1224,28 @@ pub async fn start_iap_upgrade(
         return Err("固件文件内容为空，无法升级".to_string());
     }
 
-    // 2. 挂载 IAP 专用接收通道
-    let (mut rx, cancel_flag) = session.attach_iap_channel()?;
-    let session_guard = session.clone();
-    let app_handle = app.clone();
-    let start_time = Instant::now();
+    // 若此前意外残留 zmodem 透传标志先复位
+    session.zmodem_mode.store(false, Ordering::SeqCst);
+
+    // 2. 挂载有界 IAP 接收通道 + RAII 独占释放守卫
+    struct IapSessionGuard(Arc<crate::serial::SerialSession>);
+    impl Drop for IapSessionGuard {
+        fn drop(&mut self) {
+            self.0.detach_iap_channel();
+        }
+    }
+    let proto_lower = config.protocol.trim().to_lowercase();
     let verification_configured = config
         .verification_command
         .as_deref()
         .is_some_and(|value| !value.trim().is_empty());
+    let capture_rx_for_iap = proto_lower != "raw" || verification_configured;
+    let (rx_raw, cancel_flag) = session.attach_iap_channel(capture_rx_for_iap)?;
+    let _iap_guard = IapSessionGuard(session.clone());
+    let mut rx = IapRxStream::new(rx_raw);
+    let session_guard = session.clone();
+    let app_handle = app.clone();
+    let start_time = Instant::now();
 
     info!(
         "[Serial IAP] 开始升级: session={}, protocol={}, file={}, size={} B",
@@ -1160,7 +1255,10 @@ pub async fn start_iap_upgrade(
     // 3. 执行升级任务
     let sid_task = session_id.clone();
     let task_result = async move {
-        // 前置动作 A: 发送 Break 信号（如有）
+        // 先清空预触发动作前的残留接收缓冲，以免把前置命令触发后的 'C' 洗掉
+        rx.flush();
+
+        // 前置动作 A: 发送 Break 信号（放入阻塞线程池避免占用 Tokio runtime）
         if let Some(break_ms) = config.pre_break_duration_ms {
             if break_ms > 0 {
                 emit_iap_progress(
@@ -1177,14 +1275,17 @@ pub async fn start_iap_upgrade(
                     Some(format!("[PRE] 发送 Break 脉冲 {} ms", break_ms)),
                     None,
                 );
-                crate::serial::set_serial_break(&sid_task, break_ms as u64)?;
+                let sid_break = sid_task.clone();
+                tokio::task::spawn_blocking(move || crate::serial::set_serial_break(&sid_break, break_ms as u64))
+                    .await
+                    .map_err(|e| format!("Break 任务异常: {}", e))??;
                 sleep_with_cancel(Duration::from_millis(300), &cancel_flag).await?;
             }
         }
 
-        // 前置动作 B: 发送进入 Bootloader 命令（如有）
+        // 前置动作 B: 发送进入 Bootloader 命令（如有，保留单独 \r/空格 唤醒字符）
         if let Some(ref cmd) = config.pre_command {
-            if !cmd.trim().is_empty() {
+            if !cmd.is_empty() {
                 emit_iap_progress(
                     &app_handle,
                     &sid_task,
@@ -1209,8 +1310,6 @@ pub async fn start_iap_upgrade(
             }
         }
 
-        // 执行对应协议传输
-        let proto_lower = config.protocol.trim().to_lowercase();
         match proto_lower.as_str() {
             "ymodem" | "ymodem-1k" => {
                 run_ymodem_transfer(
@@ -1245,8 +1344,7 @@ pub async fn start_iap_upgrade(
             _ => Err(format!("不支持的 IAP 协议: {}", config.protocol)),
         }?;
 
-        // 可选的升级后设备校验。通用 X/YModem 只能确认协议传输完成，无法
-        // 自动证明设备已烧写并启动，因此允许设备通过版本/CRC 查询命令回证。
+        // 可选的升级后设备校验
         if let (Some(command), Some(expected)) = (
             config.verification_command.as_deref(),
             config.verification_expected.as_deref(),
@@ -1276,8 +1374,7 @@ pub async fn start_iap_upgrade(
                 return Err("升级后验证命令和期望响应解析后均不能为空".to_string());
             }
 
-            // 丢弃传输结束握手后已排队的残留字节，避免旧响应误判验证成功。
-            while rx.try_recv().is_ok() {}
+            rx.flush();
             session_guard.write_raw_bytes(command_bytes).await?;
             emit_iap_progress(
                 &app_handle,
@@ -1312,9 +1409,8 @@ pub async fn start_iap_upgrade(
                             let drain = response.len() - 32 * 1024;
                             response.drain(..drain);
                         }
-                        if response
-                            .windows(expected_bytes.len())
-                            .any(|window| window == expected_bytes.as_slice())
+                        if response.len() >= expected_bytes.len()
+                            && &response[response.len() - expected_bytes.len()..] == expected_bytes.as_slice()
                         {
                             verified = true;
                             break;
@@ -1351,8 +1447,8 @@ pub async fn start_iap_upgrade(
         Ok(())
     }.await;
 
-    // 4. 清理 IAP 接收通道
-    session.detach_iap_channel();
+    // 4. 释放 IAP 接收通道守卫
+    drop(_iap_guard);
 
     // 5. 汇报最终结果
     match task_result {

@@ -1,11 +1,11 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Qshell",
-  "version": "1.0.22",
+  "version": "1.0.23",
   "identifier": "com.qshell.desktop",
   "build": {
     "frontendDist": "../dist",
-    "devUrl": "http://localhost:1420",
+    "devUrl": "http://localhost:10086",
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build"
   },
@@ -138,7 +138,9 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["qshell"]
+        "schemes": [
+          "qshell"
+        ]
       }
     },
     "updater": {

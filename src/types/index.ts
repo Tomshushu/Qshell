@@ -63,18 +63,18 @@ export interface Server {
   /** 自定义会话图标：预设 ID / emoji / data:image URL；空表示按 OS 默认图标渲染 */
   icon?: string | null
   /**
-   * FinalShell 模式：代理随服务器内联配置。
+   * 内联配置模式：代理随服务器保存。
    * 后端以加密 JSON 字符串存储；前端以 JSON 字符串在数据中传递。
    * `type=none` 或空字符串表示直连。
    */
   proxyConfig?: string | null
   /**
-   * FinalShell 模式：隧道（端口转发）随服务器内联配置（JSON 数组字符串）。
+   * 内联配置模式：隧道（端口转发）随服务器保存（JSON 数组字符串）。
    * 连接成功后自动启动。空字符串 / null 表示不启动任何隧道。
    */
   tunnelsConfig?: string | null
   /**
-   * Xshell / FinalShell 模式：服务器内联密钥/证书库（JSON 数组字符串）。
+   * 内联密钥库模式：服务器内联密钥/证书库（JSON 数组字符串）。
    * 每个服务器可独立维护多个密钥或证书，并在连接时选择一个关联使用。
    */
   keysConfig?: string | null
@@ -262,7 +262,7 @@ export interface ServerGroup {
 }
 
 // ============================================================================
-// 串口 (Serial / COM) 配置（Xshell 级功能）
+// 串口 (Serial / COM) 配置
 // ============================================================================
 
 /** 串口设备元信息 */
@@ -299,9 +299,9 @@ export interface SerialConfig {
   /** 数据位：5 | 6 | 7 | 8，默认 8 */
   dataBits?: 5 | 6 | 7 | 8
   /** 停止位：1 | 2，默认 1 */
-  stopBits?: 1 | 2
+  stopBits?: 1 | 1.5 | 2
   /** 奇偶校验：none | odd | even，默认 'none' */
-  parity?: 'none' | 'odd' | 'even'
+  parity?: 'none' | 'odd' | 'even' | 'mark' | 'space'
   /** 流控制：none | software (XON/XOFF) | hardware (RTS/CTS)，默认 'none' */
   flowControl?: 'none' | 'software' | 'hardware'
   /** 初始 DTR 电平，默认 true */
@@ -327,7 +327,7 @@ export interface SerialConfig {
 }
 
 // ============================================================================
-// 内联代理配置（FinalShell 模式：代理随服务器保存，不再依赖独立 proxies 资源）
+// 内联代理配置（代理随服务器保存，不再依赖独立 proxies 资源）
 // ============================================================================
 
 /** 跳板机节点定义：支持引用已保存服务器资产或自定义独立输入 */
@@ -404,7 +404,7 @@ export interface ProxyConfig {
 }
 
 // ============================================================================
-// 内联隧道配置（FinalShell 模式：端口转发随服务器保存）
+// 内联隧道配置（端口转发随服务器保存）
 // ============================================================================
 
 /** 内联隧道配置（前端编辑态使用，保存时序列化为 JSON 字符串数组存入 Server.tunnelsConfig） */
@@ -424,14 +424,14 @@ export interface TunnelConfig {
 }
 
 // ============================================================================
-// 代理（Proxy）—— FinalShell 式内联配置（随服务器保存，无独立资源）
+// 代理（Proxy）—— 内联配置（随服务器保存，无独立资源）
 // ============================================================================
 
 /** 代理认证方式（仅 SSH Jump 类型使用） */
 export type ProxyAuthType = 'password' | 'privateKey' | 'sshAgent' | 'certificate'
 
 // ============================================================================
-// 隧道（Tunnel）—— FinalShell 式内联配置（随服务器保存，无独立资源）
+// 隧道（Tunnel）—— 内联配置（随服务器保存，无独立资源）
 // ============================================================================
 
 /** 隧道类型 */
@@ -803,6 +803,8 @@ export interface WorkspaceTab {
   localProfileId?: string
   /** 本地终端初始工作目录（仅 __local__: / targetType=local 使用） */
   localCwd?: string
+  /** 瞬态串口工作台配置 JSON（仅 __serial__: 使用，不写入持久化服务器列表） */
+  serialConfig?: string
 }
 
 /** 本地 Shell Profile 描述 */
@@ -877,7 +879,7 @@ export interface SplitDropTarget {
 
 
 /**
- * 服务器内联密钥条目（Xshell / FinalShell 模式：每个服务器可独立维护多个私钥或证书）
+ * 服务器内联密钥条目（每个服务器可独立维护多个私钥或证书）
  */
 export interface ServerKeyEntry {
   id: string

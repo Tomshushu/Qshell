@@ -44,5 +44,16 @@ describe('sftp error handling', () => {
       expect(res.title).toBe('权限不足')
       expect(res.message).toBe('权限不足')
     })
+
+    it('keeps specific titles for Chinese-prefixed Files module errors', () => {
+      expect(formatSftpError('删除失败: Permission denied').title).toBe('删除失败')
+      expect(formatSftpError('重命名失败: File exists').title).toBe('重命名失败')
+      expect(formatSftpError('创建目录/文件失败: No such file or directory').title).toBe('创建目录失败')
+      expect(formatSftpError('保存失败: Permission denied').title).toBe('写入失败')
+      expect(formatSftpError('部分完成：成功 1，失败 1').title).toBe('部分文件传输失败')
+      const deleteFailure = formatSftpError('删除失败\n/home/u/a.txt: Permission denied')
+      expect(deleteFailure.title).toBe('删除失败')
+      expect(deleteFailure.message).toContain('权限不足')
+    })
   })
 })

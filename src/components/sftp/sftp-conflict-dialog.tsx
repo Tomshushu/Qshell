@@ -1,14 +1,22 @@
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import type { ConflictAction } from "./sftp-types";
+import { AlertTriangle } from "lucide-react"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import type { ConflictAction } from "./sftp-types"
 
 export interface SftpConflictDialogProps {
   /** 仅需 name/location 用于展示；解析动作由 onResolve 回调负责 */
-  pendingConflict: { name: string; location: string } | null;
-  conflictApplyToAll: boolean;
-  onApplyToAllChange: (apply: boolean) => void;
-  onResolve: (action: ConflictAction) => void;
-  t: (key: string) => string;
+  pendingConflict: { name: string; location: string } | null
+  conflictApplyToAll: boolean
+  onApplyToAllChange: (apply: boolean) => void
+  onResolve: (action: ConflictAction) => void
+  t: (key: string) => string
 }
 
 export function SftpConflictDialog({
@@ -22,79 +30,84 @@ export function SftpConflictDialog({
     <Dialog
       open={!!pendingConflict}
       onOpenChange={(open) => {
-        if (!open) onResolve("skip");
+        if (!open) onResolve("skip")
       }}
     >
-      <DialogContent className="max-w-md p-0 overflow-hidden gap-0 bg-background">
-        {/* 标题，普通背景 */}
-        <div className="px-6 pt-5 pb-3">
-          <DialogTitle className="text-base font-semibold text-foreground">
-            {t("sftp_conflict_title")}
-          </DialogTitle>
+      <DialogContent
+        className="max-w-[420px] gap-4 overflow-hidden"
+        showCloseButton={false}
+        onInteractOutside={(e) => e.preventDefault()}
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
+        <div className="flex items-start gap-3.5 pr-4">
+          <div className="shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border border-warning/20 bg-warning/10 text-warning">
+            <AlertTriangle className="h-5 w-5" />
+          </div>
+          <div className="flex-1 min-w-0 pt-0.5">
+            <DialogHeader className="p-0 text-left sm:text-left space-y-1">
+              <DialogTitle className="text-base font-semibold text-foreground tracking-tight">
+                {t("sftp_conflict_title")}
+              </DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground leading-relaxed break-words">
+                {pendingConflict
+                  ? t("sftp_conflict_desc")
+                      .replace("{name}", pendingConflict.name)
+                      .replace("{location}", pendingConflict.location)
+                  : ""}
+              </DialogDescription>
+            </DialogHeader>
+          </div>
         </div>
 
-        {/* 描述文本 */}
-        <div className="px-6 pb-4">
-          <p className="min-w-0 max-w-full whitespace-pre-wrap break-words text-sm text-muted-foreground leading-relaxed [overflow-wrap:anywhere]">
-            {pendingConflict
-              ? t("sftp_conflict_desc")
-                  .replace("{name}", pendingConflict.name)
-                  .replace("{location}", pendingConflict.location)
-              : ""}
-          </p>
+        <label
+          htmlFor="conflict-apply-all"
+          className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer select-none w-fit"
+        >
+          <input
+            type="checkbox"
+            id="conflict-apply-all"
+            checked={conflictApplyToAll}
+            onChange={(e) => onApplyToAllChange(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-border accent-primary cursor-pointer"
+          />
+          {t("sftp_conflict_apply_all")}
+        </label>
 
-          {/* 应用到全部复选框 */}
-          <label
-            htmlFor="conflict-apply-all"
-            className="mt-3 flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer select-none w-fit"
-          >
-            <input
-              type="checkbox"
-              id="conflict-apply-all"
-              checked={conflictApplyToAll}
-              onChange={(e) => onApplyToAllChange(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-border accent-primary cursor-pointer"
-            />
-            {t("sftp_conflict_apply_all")}
-          </label>
-        </div>
-
-        {/* 四个动作按钮，底部一行排列 */}
-        <div className="px-6 pb-5 flex items-center justify-between gap-2">
+        <DialogFooter className="flex flex-wrap items-center justify-end gap-2 pt-2 sm:justify-end">
           <Button
+            variant="outline"
             size="sm"
+            className="h-8 rounded-lg text-xs"
             onClick={() => onResolve("stop")}
-            className="h-8 px-4 bg-red-500 hover:bg-red-600 text-white"
           >
             {t("sftp_conflict_stop")}
           </Button>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onResolve("skip")}
-              className="h-8 text-foreground hover:bg-muted"
-            >
-              {t("sftp_conflict_skip")}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onResolve("replace")}
-              className="h-8"
-            >
-              {t("sftp_conflict_replace")}
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => onResolve("duplicate")}
-              className="h-8 px-4 bg-blue-500 hover:bg-blue-600 text-white"
-            >
-              {t("sftp_conflict_duplicate")}
-            </Button>
-          </div>
-        </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 rounded-lg text-xs text-foreground hover:bg-muted"
+            onClick={() => onResolve("skip")}
+          >
+            {t("sftp_conflict_skip")}
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            className="h-8 rounded-lg text-xs"
+            onClick={() => onResolve("replace")}
+          >
+            {t("sftp_conflict_replace")}
+          </Button>
+          <Button
+            size="sm"
+            className="h-8 px-4 rounded-lg text-xs font-medium shadow-xs"
+            onClick={() => onResolve("duplicate")}
+          >
+            {t("sftp_conflict_duplicate")}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

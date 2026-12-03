@@ -46,6 +46,14 @@ import type {
 export type { FileEntry, ServiceResourceRawMap, LogBookmark };
 export type { SshKey, SshKeyInput, SshKeyUpdate };
 
+export interface RecordingFileStatus {
+  recordingId: string;
+  part: number;
+  path: string;
+  sessionPath: string;
+  bytes: number;
+}
+
 export interface TagRow {
   id: string;
   name: string;
@@ -56,6 +64,13 @@ export interface SyncBackgroundItem {
   name: string;
   mediaType: "image" | "video";
   dataBase64: string;
+}
+
+export interface UserBackgroundItem {
+  id: string;
+  name: string;
+  path: string;
+  mediaType: "image" | "video";
 }
 import type {
   ConnectionState,
@@ -603,6 +618,13 @@ export interface LocalUploadStats {
 }
 
 /** Shell 输出数据 */
+export interface SerialCaptureStatus {
+  active: boolean;
+  filePath?: string | null;
+  mode: string;
+  bytesWritten: number;
+}
+
 export interface ShellOutputData {
   sessionId: string;
   data: string;
@@ -610,6 +632,8 @@ export interface ShellOutputData {
   sequence?: number;
   /** 串口会话的原始字节（Base64）；文本终端忽略该字段。 */
   rawData?: string;
+  /** 串口帧间隔毫秒数（Rust 读线程测得，用于按空闲超时断帧）。 */
+  gapMs?: number;
 }
 
 /** Shell 关闭数据 */
@@ -839,7 +863,7 @@ export interface TestConnectConfig {
   targetType?: string;
   /** 连接协议，缺省 ssh */
   protocol?: string;
-  /** FinalShell 模式：内联代理配置（JSON 字符串），测试连接走跳板链路；空表示直连 */
+  /** 内联代理配置（JSON 字符串），测试连接走跳板链路；空表示直连 */
   proxyConfig?: string;
 }
 
@@ -1194,7 +1218,7 @@ export interface BackendAdapter {
       callback: (data: BatchExecuteProgress) => void,
     ) => () => void;
 
-    // ==================== SSH 密钥管理（对齐 Termius/MobaXterm/SecureCRT） ====================
+    // ==================== SSH 密钥管理 ====================
     keys: {
       /**
        * 在应用内生成 SSH 密钥对并保存为 OpenSSH 格式文件
@@ -1860,8 +1884,44 @@ export interface BackendAdapter {
 
   // ==================== 终端自定义背景图片/视频 ====================
   backgrounds?: {
+    list: () => Promise<UserBackgroundItem[]>;
+    save: (kind: "image" | "video", fileName: string, bytes: Uint8Array) => Promise<string>;
+    delete: (path: string) => Promise<void>;
     listForSync: () => Promise<SyncBackgroundItem[]>;
     restore: (items: SyncBackgroundItem[]) => Promise<number>;
+  };
+
+  // ==================== 应用数据目录与本地录制/导出文件 ====================
+  appPaths?: {
+    resolveSubdir: (subdir: string, ensureExists?: boolean) => Promise<string>;
+    ensureDir: (path: string) => Promise<string>;
+    writeTextFile: (path: string, content: string, append?: boolean) => Promise<void>;
+    writeBinaryFile: (path: string, bytes: Uint8Array) => Promise<void>;
+    readTextFile: (path: string) => Promise<string>;
+    readBinaryFile: (path: string) => Promise<Uint8Array>;
+  };
+
+  // ==================== 常驻会话录制写引擎 ====================
+  recording?: {
+    open: (params: {
+      recordingId: string;
+      directory: string;
+      baseName: string;
+      maxBytes: number;
+      startedAtMs: number;
+      initialEventLine: string;
+    }) => Promise<RecordingFileStatus>;
+    append: (
+      recordingId: string,
+      bytes: Uint8Array,
+      options?: { stripAnsi?: boolean; atMs?: number },
+    ) => Promise<RecordingFileStatus>;
+    writeEvent: (recordingId: string, eventLine: string) => Promise<void>;
+    flush: (recordingId: string) => Promise<RecordingFileStatus>;
+    close: (
+      recordingId: string,
+      finalEventLine?: string,
+    ) => Promise<RecordingFileStatus | null>;
   };
 
   // ==================== 窗口管理（仅 Tauri） ====================
@@ -2057,7 +2117,7 @@ export interface BackendAdapter {
     ) => Promise<CreateShellResult & { shellLabel?: string; shellPath?: string }>;
   };
 
-  // ==================== 串口 Serial / COM 协议（Xshell 级功能） ====================
+  // ==================== 串口 Serial / COM 协议 ====================
   serial: {
     /** 枚举系统可用串口及芯片元信息 */
     listPorts: () => Promise<import('@/types').SerialPortInfo[]>;
@@ -2109,6 +2169,25 @@ export interface BackendAdapter {
     cancelIap: (sessionId: string) => Promise<OperationResult>;
     /** 监听串口 IAP 固件升级实时进度事件 */
     onIapProgress: (callback: (data: SerialIapProgress) => void) => () => void;
+    /** 开启串口实时流式落盘 */
+    startCapture: (sessionId: string, filePath: string, mode?: 'text' | 'raw') => Promise<SerialCaptureStatus>;
+    /** 停止串口实时流式落盘 */
+    stopCapture: (sessionId: string) => Promise<SerialCaptureStatus>;
+    /** 查询串口实时流式落盘状态 */
+    getCaptureStatus: (sessionId: string) => Promise<SerialCaptureStatus>;
+    /** 一键执行 DTR / RTS 硬件复位或 Bootloader 下载组合时序预设 */
+    pulseResetPreset: (sessionId: string, preset: string) => Promise<void>;
+    /** 运行时热修改已打开串口的参数 */
+    reconfigure: (params: {
+      sessionId: string;
+      baudRate: number;
+      dataBits?: number;
+      stopBits?: number;
+      parity?: string;
+      flowControl?: string;
+    }) => Promise<void>;
+    /** 清空操作系统硬件串口 RX/TX 缓存与后端历史缓冲 */
+    clearBuffers: (sessionId: string, resetCounters?: boolean) => Promise<void>;
   };
   // ==================== 外部 MCP 插件中心（智能运维中枢） ====================
   mcpClient: {
