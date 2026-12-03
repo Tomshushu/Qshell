@@ -16,8 +16,8 @@
   <a href="./docs/README_ko.md"><b>한국어</b></a>
 </p>
 
-[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.22-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
-[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.22-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
+[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.23-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
+[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.23-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
 [![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
@@ -189,11 +189,11 @@ Qshell provides official binaries and portable packages across major operating s
 
 | Operating System | Architecture | Package Format | Fast Mirror (Gitee) | Global Release (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Windows** | x86_64 / x64 | `.exe` (NSIS Installer) | [⚡ Download exe](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.22/Qshell_1.0.22_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.22) |
-| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ Download aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.22/Qshell_1.0.22_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.22) |
-| **macOS** | Apple Silicon (Portable) | `.app.tar.gz` | [⚡ Download aarch64 tar.gz](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.22/Qshell_1.0.22_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.22) |
-| **Linux** | x86_64 / amd64 | `.AppImage` (Portable) | [⚡ Download AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.22/Qshell_1.0.22_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.22) |
-| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (Debian Package) | [⚡ Download deb](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.22/Qshell_1.0.22_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.22) |
+| **Windows** | x86_64 / x64 | `.exe` (NSIS Installer) | [⚡ Download exe](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
+| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ Download aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
+| **macOS** | Apple Silicon (Portable) | `.app.tar.gz` | [⚡ Download aarch64 tar.gz](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
+| **Linux** | x86_64 / amd64 | `.AppImage` (Portable) | [⚡ Download AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
+| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (Debian Package) | [⚡ Download deb](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
 
 > 🔄 **Seamless OTA Updates**: Existing Qshell installations automatically check for updates via dual GitHub/Gitee channels with Minisign verification. Go to **Settings -> Check for Updates** to update with one click.
 
@@ -224,7 +224,7 @@ Qshell provides official binaries and portable packages across major operating s
 | :--- | :--- |
 | [MCP Plugin Hub Guide](./docs/MCP_PLUGIN_HUB.md) | AI Ops plugin architecture, IPC commands, security model, custom MCP Server setup and troubleshooting |
 | [Project Guide](./docs/PROJECT_GUIDE.md) | Repository layout and module map |
-| [OTA Release Guide](./docs/OTA_RELEASE_GUIDE.md) | Update channel and release manifest |
+| [Release Guide](./RELEASE_GUIDE.md) | Automated release workflow, dual-platform sync and manifest guide |
 
 ---
 
@@ -258,7 +258,7 @@ npm run dev:tauri
 cargo check --manifest-path src-tauri/Cargo.toml
 
 # TypeScript static type check
-npx tsc --noEmit
+npx tsc -b --noEmit
 
 # Undefined reference check
 npm run check:undefined
