@@ -4,7 +4,7 @@
 
 > [!IMPORTANT]
 > **📌 发版说明数据源约定 (`CHANGELOG.md` 优先)**
-> 每次发布新版本时，**务必先更新根目录的 [`CHANGELOG.md`](file:///d:/SSHTOOL/Qshell/CHANGELOG.md)**，将本次发布的变更整理到 `## [vX.Y.Z] - YYYY-MM-DD` 小节下。
+> 每次发布新版本时，**务必先更新根目录的 [`CHANGELOG.md`](./CHANGELOG.md)**，将本次发布的变更整理到 `## [vX.Y.Z] - YYYY-MM-DD` 小节下。
 > GitHub Actions 发版流水线（`.github/workflows/release.yml`）会按以下优先级自动生成 GitHub Release 正文与客户端 OTA `latest.json` 中的 `notes`：
 > 1. **优先读取 `CHANGELOG.md`** 对应版本号段落（强烈推荐）；
 > 2. 若未填写 `CHANGELOG.md`，降级读取 Git 附注标签（`git tag -a`）正文；
@@ -37,7 +37,7 @@ flowchart TD
     
     subgraph 质量门禁 [必须 100% 通过]
         D --> D1[cargo check --manifest-path src-tauri/Cargo.toml]
-        D --> D2[npx tsc --noEmit]
+        D --> D2[npx tsc -b --noEmit]
         D --> D3[npm run check:undefined]
         D --> D4[npx vitest run (全量单元测试)]
         D --> D5[npm run build (生产环境打包模拟)]
@@ -91,7 +91,7 @@ npm run bump 1.0.8
 
 #### 方式 B：仅在 `package.json` 修改一个数字
 
-若习惯直接改文件，您只需要打开根目录的 [`package.json`](file:///d:/SSHTOOL/Qshell/package.json)，将 `"version"` 修改为新版本号（如 `"1.0.8"`），然后在终端运行：
+若习惯直接改文件，您只需要打开根目录的 [`package.json`](./package.json)，将 `"version"` 修改为新版本号（如 `"1.0.8"`），然后在终端运行：
 
 ```bash
 npm run version:sync
@@ -101,7 +101,7 @@ npm run version:sync
 - `package.json`
 - `src-tauri/tauri.conf.json`
 - `src-tauri/Cargo.toml`
-- `README.md`（Release 徽标）
+- `README.md` 与 `docs/README_*.md`（Release 徽标与下载链接）
 - `src-tauri/Cargo.lock` (自动通过 `cargo check` 刷新)
 
 ---
@@ -115,7 +115,7 @@ npm run version:sync
 cargo check --manifest-path src-tauri/Cargo.toml
 
 # 2. TypeScript 严格类型检查（确保 0 类型报错）
-npx tsc --noEmit
+npx tsc -b --noEmit
 
 # 3. 运行时未定义标识符专项拦截（防范打包后浏览器报错）
 npm run check:undefined
@@ -133,7 +133,7 @@ npm run build
 
 ## 四、 步骤三：更新 `CHANGELOG.md` 与规范化代码提交（每次发版必做）
 
-### 1. 必做：更新根目录 [`CHANGELOG.md`](file:///d:/SSHTOOL/Qshell/CHANGELOG.md)
+### 1. 必做：更新根目录 [`CHANGELOG.md`](./CHANGELOG.md)
 
 在提交发版 Commit 和推送 Tag **之前**，请务必打开根目录的 `CHANGELOG.md`：
 1. 将 `## [Unreleased]` 下积累的新功能、体验优化、缺陷修复整理并移动到新版本小节；
@@ -276,7 +276,7 @@ git push origin v1.0.23
 - **规范做法**：立即定位原因，在本地修复并通过全部门禁后，递增 Patch 版本号（例如从 `v1.0.6` 升级为 `v1.0.7`），按本 SOP 重新发布修复版本。
 
 ### Q5: 为什么 GitHub Release 页面或客户端更新弹窗里没有显示本次新功能说明？
-- **原因**：忘记在提交与打 Tag 前更新根目录 [`CHANGELOG.md`](file:///d:/SSHTOOL/Qshell/CHANGELOG.md)，或二级标题版本号与 Tag 不匹配（例如 Tag 为 `v1.0.23`，而 `CHANGELOG.md` 仍停留在 `[Unreleased]`）。
+- **原因**：忘记在提交与打 Tag 前更新根目录 [`CHANGELOG.md`](./CHANGELOG.md)，或二级标题版本号与 Tag 不匹配（例如 Tag 为 `v1.0.23`，而 `CHANGELOG.md` 仍停留在 `[Unreleased]`）。
 - **解决**：确保存在形如 `## [v1.0.23] - YYYY-MM-DD` 的二级标题且下方正文非空。若是已发布的 Release 漏写，可直接补充 `CHANGELOG.md` 后在 GitHub Release 页面手动编辑正文并更新 `latest.json` 中的 `notes` 字段。
 
 ### Q6: 推送 `main` 到 Gitee 时提示 `non-fast-forward (rejected)` 怎么办？
