@@ -281,7 +281,7 @@ function InlineHopForm({
 }
 
 /**
- * 链式跳板机与代理编辑器（FinalShell 模式：随服务器一同保存）：
+ * 链式跳板机与代理编辑器（内联随服务器一同保存）：
  * 1. 链式跳板机 (ProxyJump)：支持多跳穿透（第 1 跳 ➔ 第 2 跳 ➔ ... ➔ 目标主机）
  *    - 优先从已有服务器资产下拉选择（自动继承账号密码/密钥与网络配置）
  *    - 支持自定义手动输入兜底
@@ -704,7 +704,7 @@ export function InlineProxyEditor({
 }
 
 /**
- * FinalShell 风格内联隧道（端口转发）编辑器：local(-L) / remote(-R) / dynamic(-D)。
+ * 内联隧道（端口转发）编辑器：local(-L) / remote(-R) / dynamic(-D)。
  */
 export function InlineTunnelEditor({
   value,
@@ -738,7 +738,7 @@ export function InlineTunnelEditor({
       {value.map((item, idx) => {
         const isDynamic = item.type === 'dynamic'
         const isRemote = item.type === 'remote'
-        // 字段语义对齐 FinalShell/Xshell：
+        // 隧道规则字段语义：
         // - local/dynamic：bindAddress/bindPort = 本地监听；targetHost/targetPort = 远程目标
         // - remote：bindAddress/bindPort = 本地转发目标；targetHost/targetPort = 服务端监听
         const bindLabel = isRemote ? t('db_tunnel_local_target_addr') : t('db_tunnel_bind_address')

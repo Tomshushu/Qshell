@@ -361,7 +361,7 @@ export function ServerFormDialog({
   const [sessionLoggingDir, setSessionLoggingDir] = useState('')
   const [sessionLoggingPattern, setSessionLoggingPattern] = useState('')
 
-  // 表单字段状态（FinalShell 结构）
+  // 表单字段状态
   const initialSpec = getTargetTypeSpec(initialTargetType)
   const [targetType, setTargetType] = useState<string>(initialTargetType)
   const [protocol, setProtocol] = useState<string>(initialSpec.supportedProtocols[0] || 'ssh')
@@ -2019,7 +2019,7 @@ export function ServerFormDialog({
     }
   }
 
-  // 导航项定义（FinalShell 结构，按实际目标类型和协议准确显示）
+  // 导航项定义（按实际目标类型和协议准确显示）
   const connectionNavTitle =
     targetType === 'windows'
       ? 'Windows连接'
@@ -2049,7 +2049,7 @@ export function ServerFormDialog({
     <>
       <Dialog open={open} onOpenChange={(v) => { if (!v) onClose() }}>
         <DialogContent className="max-w-[880px] w-[min(880px,calc(100vw-2rem))] h-[min(680px,calc(100vh-2rem))] flex flex-col p-0 gap-0 overflow-hidden border border-border/60 glass-strong shadow-2xl dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_24px_48px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/5 rounded-2xl">
-          {/* 顶部标题栏（FinalShell 风格） */}
+          {/* 顶部标题栏 */}
           <DialogHeader className="px-5 py-3 border-b border-border/60 flex-shrink-0 bg-muted/20 flex flex-row items-center justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <DialogTitle className="text-sm font-semibold text-foreground whitespace-nowrap">
@@ -2078,7 +2078,7 @@ export function ServerFormDialog({
 
           {/* 主体区：左侧列表 + 右侧 Fieldset 分组面板 */}
           <div className="flex-1 flex min-h-0 overflow-hidden">
-            {/* 左侧列表框 (FinalShell 灰色边框列表) */}
+            {/* 左侧分组导航列表 */}
             {targetType !== 'local' && <div className="w-36 shrink-0 border-r border-border/60 bg-muted/15 p-2 flex flex-col justify-between overflow-y-auto">
               <div className="border border-input rounded bg-background p-1 space-y-0.5 shadow-2xs">
                 <button
@@ -2179,7 +2179,7 @@ export function ServerFormDialog({
               {/* ======================= 串口 Serial / COM 面板 ======================= */}
               {activeCategory === 'connection' && targetType === 'serial' && (
                 <>
-                  {/* 常规设置 - 串口核心参数 GroupBox (深度对齐 Xshell 7 规范) */}
+                  {/* 常规设置 - 串口核心参数 GroupBox */}
                   <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-2.5 bg-card/20 shadow-2xs">
                     <legend className="px-1.5 text-xs font-medium text-foreground">{tr('常规设置', 'General')}</legend>
 
@@ -3091,7 +3091,7 @@ export function ServerFormDialog({
                       </div>
                     )}
 
-                    {/* 私钥选择 (FinalShell 样式: 展示私钥 + 浏览... 按钮打开选择私钥弹窗) */}
+                    {/* 私钥选择（展示私钥 + 浏览按钮打开选择私钥弹窗） */}
                     {!authProfileId && (authType === 'privateKey' || authType === 'certificate') && (
                       <>
                         <div className="flex items-center gap-3">
@@ -4024,7 +4024,7 @@ export function ServerFormDialog({
             </div>
           </div>
 
-          {/* 底部操作按钮栏 (FinalShell 样式: 确定 / 取消 / 测试) */}
+          {/* 底部操作按钮栏（确定 / 取消 / 测试） */}
           <div className="px-5 py-2.5 border-t border-border/60 bg-muted/20 flex items-center justify-between flex-shrink-0">
             {/* 左侧：测试连接 */}
             <Button

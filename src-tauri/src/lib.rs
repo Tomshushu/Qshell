@@ -378,7 +378,7 @@ pub fn run() {
             commands::ssh::ssh_shell_zmodem_end,
             // 批量命令执行（P0-4）
             commands::ssh::ssh_batch_execute,
-            // SSH 密钥生成 / SSH Agent 查询（对齐 Termius/MobaXterm/SecureCRT）
+            // SSH 密钥生成 / SSH Agent 查询
             commands::ssh::ssh_generate_key,
             commands::ssh::ssh_test_ssh_agent,
             commands::ssh::ssh_list_agent_identities,
@@ -628,7 +628,7 @@ pub fn run() {
             // 本地 Shell / ConPTY（P0-02）
             commands::local_shell::local_list_profiles,
             commands::local_shell::local_create_shell,
-            // 串口 Serial/COM（Xshell 级功能）
+            // 串口 Serial/COM 协议支持
             commands::serial::serial_list_ports,
             commands::serial::serial_test_port,
             commands::serial::serial_create_shell,

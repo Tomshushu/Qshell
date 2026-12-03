@@ -3,9 +3,14 @@
 > 本文档面向 Qshell 核心维护者、协同开发成员与开源贡献者。为了保证跨平台客户端的稳定性、多环境版本号一致性以及自动化 CI/CD 构建成功率，在进行任何版本发布时**必须严格遵守本发版规程**。
 
 > [!IMPORTANT]
-> **⚠️ 核心发版流程与代码已全面固化保护 (FROZEN & PROTECTED)**
-> 本项目的自动化发版与双端同步体系已打通并全量验证通过，所有发版相关代码（包括 `.github/workflows/release.yml`、`tools/sync-gitee-release.mjs`、`tools/sync-release-manifest.mjs`、`tools/aliyun-fc-index.js` 等）**已全面定死，严禁后续任何修改或重构**。
-> **日常发版只需修改 3 个配置文件的版本号并打 Tag 推送，云端即可全自动完成构建与双端同步，后续无需人工全程监控！**
+> **📌 发版说明数据源约定 (`CHANGELOG.md` 优先)**
+> 每次发布新版本时，**务必先更新根目录的 [`CHANGELOG.md`](file:///d:/SSHTOOL/Qshell/CHANGELOG.md)**，将本次发布的变更整理到 `## [vX.Y.Z] - YYYY-MM-DD` 小节下。
+> GitHub Actions 发版流水线（`.github/workflows/release.yml`）会按以下优先级自动生成 GitHub Release 正文与客户端 OTA `latest.json` 中的 `notes`：
+> 1. **优先读取 `CHANGELOG.md`** 对应版本号段落（强烈推荐）；
+> 2. 若未填写 `CHANGELOG.md`，降级读取 Git 附注标签（`git tag -a`）正文；
+> 3. 若仍为空，则由 GitHub API 自动汇总上一个 Tag 至本次 Tag 的 Commit 列表。
+>
+> 云端流水线完成全平台打包、Minisign 签名与 `latest.json` 生成后，再由本地脚本同步至 Gitee 镜像仓库。
 
 ---
 
@@ -13,7 +18,7 @@
 - [一、 发版生命周期全景流程图](#一-发版生命周期全景流程图)
 - [二、 步骤一：版本号规约与文件同步清单](#二-步骤一版本号规约与文件同步清单)
 - [三、 步骤二：发版前本地全量质量门禁](#三-步骤二发版前本地全量质量门禁)
-- [四、 步骤三：规范化代码提交与专业发版日志](#四-步骤三规范化代码提交与专业发版日志)
+- [四、 步骤三：更新 `CHANGELOG.md` 与规范化代码提交（每次发版必做）](#四-步骤三更新-changelogmd-与规范化代码提交每次发版必做)
 - [五、 步骤四：创建 Git 附注标签 (Annotated Tag)](#五-步骤四创建-git-附注标签-annotated-tag)
 - [六、 步骤五：双源推送与 CI/CD 自动化构建](#六-步骤五双源推送与-cicd-自动化构建)
 - [七、 步骤六：Release 产物与 OTA 更新清单验证](#七-步骤六release-产物与-ota-更新清单验证)
@@ -26,8 +31,9 @@
 ```mermaid
 flowchart TD
     A[准备发版] --> B[1. 确定语义化版本号 SemVer]
-    B --> C[2. 统一更新 4 个核心文件版本号]
-    C --> D[3. 执行本地全量门禁检查]
+    B --> C[2. 运行 npm run bump 同步版本号]
+    C --> C2[3. 更新根目录 CHANGELOG.md 新增 vX.Y.Z 小节]
+    C2 --> D[4. 执行本地全量门禁检查]
     
     subgraph 质量门禁 [必须 100% 通过]
         D --> D1[cargo check --manifest-path src-tauri/Cargo.toml]
@@ -125,9 +131,29 @@ npm run build
 
 ---
 
-## 四、 步骤三：规范化代码提交与专业发版日志
+## 四、 步骤三：更新 `CHANGELOG.md` 与规范化代码提交（每次发版必做）
 
-我们遵循 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/) 规范。发版提交建议采用 `release(vX.Y.Z)` 作为标题，并在提交正文中系统化归纳变动。
+### 1. 必做：更新根目录 [`CHANGELOG.md`](file:///d:/SSHTOOL/Qshell/CHANGELOG.md)
+
+在提交发版 Commit 和推送 Tag **之前**，请务必打开根目录的 `CHANGELOG.md`：
+1. 将 `## [Unreleased]` 下积累的新功能、体验优化、缺陷修复整理并移动到新版本小节；
+2. 标题需使用标准版本号格式（推荐使用方括号并附发布日期）：
+
+```markdown
+## [v1.0.23] - 2026-12-03
+
+### 新增与体验优化
+- **功能名称**：面向用户的简明功能说明。
+
+### 缺陷修复
+- 修复某具体场景下出现的问题。
+```
+
+> **提示**：流水线支持识别 `## [v1.0.23]`、`## [1.0.23]`、`## v1.0.23` 等二级标题，并会在构建结束后将这段说明同时写入 **GitHub Release 页面正文** 与 **`latest.json` 的 `notes` 字段**（客户端检查更新弹窗直接可见）。若本次遗漏填写 `CHANGELOG.md`，流水线会依次降级读取 `git tag -a` 附注标签正文或 GitHub 自动生成的 Commit 列表。
+
+### 2. 规范化提交发版 Commit
+
+我们遵循 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/) 规范。发版提交建议采用 `release(vX.Y.Z)` 作为标题，并将更新过的 `CHANGELOG.md` 一并提交：
 
 ### 推荐的提交描述模板
 
@@ -236,3 +262,7 @@ git push gitee v1.0.6
 ### Q4: 发版后发现严重阻断性 BUG 怎么处理？
 - **严禁强制覆盖（Force Push）已有正式 Tag**。
 - **规范做法**：立即定位原因，在本地修复并通过全部门禁后，递增 Patch 版本号（例如从 `v1.0.6` 升级为 `v1.0.7`），按本 SOP 重新发布修复版本。
+
+### Q5: 为什么 GitHub Release 页面或客户端更新弹窗里没有显示本次新功能说明？
+- **原因**：忘记在提交与打 Tag 前更新根目录 [`CHANGELOG.md`](file:///d:/SSHTOOL/Qshell/CHANGELOG.md)，或二级标题版本号与 Tag 不匹配（例如 Tag 为 `v1.0.23`，而 `CHANGELOG.md` 仍停留在 `[Unreleased]`）。
+- **解决**：确保存在形如 `## [v1.0.23] - YYYY-MM-DD` 的二级标题且下方正文非空。若是已发布的 Release 漏写，可直接补充 `CHANGELOG.md` 后在 GitHub Release 页面手动编辑正文并更新 `latest.json` 中的 `notes` 字段。

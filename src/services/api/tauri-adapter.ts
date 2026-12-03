@@ -976,7 +976,7 @@ export const tauriAdapter: BackendAdapter = {
       };
     },
 
-    // ==================== SSH 密钥管理（对齐 Termius/MobaXterm/SecureCRT） ====================
+    // ==================== SSH 密钥管理 ====================
     keys: {
       async generate(req: GenerateKeyRequest): Promise<GenerateKeyResult> {
         return safeInvoke<GenerateKeyResult>("ssh_generate_key", { req });
@@ -1060,7 +1060,7 @@ export const tauriAdapter: BackendAdapter = {
     },
   },
 
-  // ==================== 串口 Serial / COM 协议（Xshell 级功能） ====================
+  // ==================== 串口 Serial / COM 协议 ====================
   serial: {
     async listPorts(): Promise<import('@/types').SerialPortInfo[]> {
       return safeInvoke<import('@/types').SerialPortInfo[]>("serial_list_ports");

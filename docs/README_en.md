@@ -73,7 +73,7 @@ Built on **Tauri 2 + Rust + React 19**, Qshell integrates multi-protocol termina
 ## 🌟 Key Features
 
 ### 1. ⚡ Native Performance & Modern Architecture
-- **Rust-Powered Engine**: Over **70% memory reduction** compared to Electron-based terminals; sub-second cold starts.
+- **Rust-Powered Engine**: Over **70% memory reduction** compared to conventional terminal clients; sub-second cold starts.
 - **WebGL Hardware Accelerated Rendering**: Smoothly handles 100,000+ lines of scrolling terminal output with GPU rendering.
 - **Unlimited Multi-Pane Split (Binary Tree)**:
   - Drag and drop tabs to any viewport edge (top/bottom/left/right) for recursive nested tiling without pane count limits;

@@ -4123,7 +4123,7 @@
   background-color: var(--color-primary) !important;
   box-shadow: inset 3.5px 0 0 0 var(--color-primary-foreground);
 }
-/* 选中行整行反色：与 Xftp 一致，实心主色底 + 前景色文字 */
+/* 选中行整行反色：实心主色底 + 前景色文字 */
 .workspace-table-row.is-selected > * {
   color: var(--color-primary-foreground) !important;
 }

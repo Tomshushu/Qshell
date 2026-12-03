@@ -57,8 +57,12 @@ export default {
   launch_transfer_submit: "开始上传",
   notify_transfer_completed: "传输完成",
   notify_transfer_completed_body: "{name} 已传输完成",
+  notify_transfer_completed_batch_title: "{count} 项文件传输完成",
+  notify_transfer_completed_batch_body: "{names} 已传输完成",
   notify_transfer_failed: "传输失败",
   notify_transfer_failed_body: "{name} 传输失败：{error}",
+  notify_transfer_failed_batch_title: "{count} 项文件传输失败",
+  notify_transfer_failed_batch_body: "{names} 传输失败",
   notify_app_locked: "Qshell 已自动锁定",
   notify_app_locked_body: "检测到空闲超时，已锁定工作台保护会话安全。",
   notify_trigger_alert: "终端触发器告警",
@@ -77,6 +81,8 @@ export default {
   replay_skip_idle: "跳过长静默 (≤2s)",
   notify_disconnected: "连接已断开",
   notify_disconnected_body: "{name} 的连接已异常断开",
+  notify_disconnected_batch_title: "{count} 台服务器连接已断开",
+  notify_disconnected_batch_body: "{names} 的连接已异常断开",
 
   sidebar_account: "账号设置",
   sidebar_security: "安全与锁屏",
@@ -454,7 +460,7 @@ export default {
   db_proxy_create_new: "新建代理",
   db_proxy_remove: "移除",
   db_proxy_default_label: "默认代理:",
-  // 代理隧道（独立全局资源，P0-1 重构：Xshell 模式）
+  // 代理隧道（独立全局资源，P0-1 重构）
   pr_panel_title: "代理隧道管理",
   pr_panel_subtitle: "共 {count} 个代理（可被多个服务器复用，连接时选择使用）",
   pr_search_placeholder: "搜索代理名称、主机或备注...",
@@ -640,7 +646,7 @@ export default {
   db_err_cert_empty: "使用证书认证时必须提供证书文件路径",
   db_pwd_placeholder: "留空则不修改密码",
   db_key_placeholder: "留空则不修改，如 ~/.ssh/id_rsa",
-  // ===== SSH Agent / 证书认证（对齐 Termius/MobaXterm/SecureCRT）=====
+  // ===== SSH Agent / 证书认证 =====
   db_ssh_agent: "SSH Agent",
   db_certificate: "证书",
   db_certificate_path: "OpenSSH 证书路径",
@@ -3542,7 +3548,7 @@ export default {
   err_serial_busy: "串口设备被占用：无法访问本地串口设备，请检查是否被其他程序占用",
   err_generic_conn_failed: "连接建立失败：未能成功连接至远端主机，请检查网络与服务状态",
 
-  // ===== 内联代理 / 隧道（FinalShell 风格，随服务器配置） =====
+  // ===== 内联代理 / 隧道（随服务器配置） =====
   db_proxy_type: "代理",
   db_proxy_none: "直连（无代理）",
   db_proxy_ssh_jump: "SSH 跳板机",

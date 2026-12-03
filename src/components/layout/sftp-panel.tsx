@@ -1032,7 +1032,7 @@ export function SftpPanel() {
   }
 
   // === 虚拟滚动 ===
-  // 文件行固定高度 36px（与行样式 h-9 严格一致，还原 Xftp 实际档位）
+  // 文件行固定高度 36px（与行样式 h-9 严格一致，对齐虚拟列表档位）
   const FILE_ROW_HEIGHT = 36
   // 本地/远程列表的滚动容器 ref（virtualizer 在 filteredXxxFiles 定义后创建）
   const localListRef = useRef<HTMLDivElement | null>(null)
@@ -3217,7 +3217,7 @@ export function SftpPanel() {
       ))
 
       if (isActiveTab) {
-        // 2a. active tab 断连：对标 WinSCP / Termius，绝不清空工作区！
+        // 2a. active tab 断连：保留当前工作区文件列表现场，不清空状态！
         // 保留 selectedServerId、remotePath、remoteFiles 快照现场，仅置离线标记
         setIsRemoteDisconnected(true)
         setRemoteDisconnectedError(disconnectReason)
@@ -9210,7 +9210,7 @@ export function SftpPanel() {
 
               </div>
 
-              {/* 断网重连横幅（对标 WinSCP / Termius） */}
+              {/* 断网重连横幅 */}
               {isRemoteDisconnected && (
                 <div className="flex items-center justify-between gap-3 px-3 py-2 bg-amber-500/10 dark:bg-amber-500/15 border-b border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex-shrink-0 animate-in fade-in duration-200">
                   <div className="flex items-center gap-2 min-w-0">

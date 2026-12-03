@@ -5,6 +5,8 @@ export interface ServerCardProps {
   selected: boolean
   selectedCount: number
   selectedServerIds: Set<string>
+  groupLabel?: string | null
+  groupPath?: string | null
   onSelect: (serverId: string, ctrlKey: boolean) => void
   onBatchOpenSameWorkspace: () => void
   onBatchOpenSeparate: () => void
@@ -25,6 +27,8 @@ export interface ServerCardProps {
 export interface ServerCardSkinProps {
   server: ServerType
   selected: boolean
+  groupLabel?: string | null
+  groupPath?: string | null
   onSelect: (serverId: string, ctrlKey: boolean) => void
   renamingServerId: string | null
   renameValue: string

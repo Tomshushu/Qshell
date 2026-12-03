@@ -380,7 +380,7 @@ pub async fn shell_create(
         let mut terminal_codec = TerminalCodec::new(&normalized_encoding)
             .unwrap_or_else(|_| TerminalCodec::utf8());
         // 4ms 定时冲刷：旧值 16ms 会让中低频日志（如 docker logs -f，每秒几百行）
-        // 被合并成「每 16ms 蹦一批」，对比 Xshell/MobaXterm 的逐包直渲显得一顿一顿。
+        // 被合并成「每 16ms 蹦一批」，在高吞吐交互场景下不如逐包直渲顺滑。
         // 缩短到 4ms 后中低频日志接近逐行流动；高频日志仍由 64KB 阈值立即冲刷，不受影响。
         let mut flush_interval = tokio::time::interval(std::time::Duration::from_millis(4));
         flush_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);

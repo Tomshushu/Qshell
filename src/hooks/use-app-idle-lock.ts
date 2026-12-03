@@ -4,7 +4,7 @@ import { notifySystem } from "@/services/system-notification";
 import { translate } from "@/i18n";
 
 /**
- * 空闲无操作自动锁屏 Hook（Termius 风格）
+ * 空闲无操作自动锁屏 Hook
  * 当开启应用锁且配置了空闲时间时，定时监测用户物理交互，超时自动锁定整个客户端
  */
 export function useAppIdleLock() {
@@ -59,6 +59,11 @@ export function useAppIdleLock() {
         void notifySystem(
           translate("notify_app_locked"),
           translate("notify_app_locked_body"),
+          {
+            category: "app_locked",
+            dedupeKey: "app_locked",
+            immediate: true,
+          },
         );
       }
     }, 5000);

@@ -428,7 +428,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
 
   /**
    * 根据鼠标在容器内的 X 坐标，计算被拖拽 tab 应插入的"非拖拽"索引。
-   * 比较各 tab 的*原始*中心点 — 与 Chrome/FinalShell 行为一致。
+   * 比较各 tab 的*原始*中心点，保持与浏览器标签拖拽一致的交互手势。
    */
   const getDropIndex = useCallback(
     (mouseXInScrollContent: number, dragId: string): number => {
@@ -636,7 +636,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
         const activeTabObj = tabs.find((t) => t.id === activeTabId);
         const dragTabObj = tabs.find((t) => t.id === dragTabId);
 
-        // 校验 Termius 规则：
+        // 校验标签页规则：
         // 允许合并到同 Workspace 窗格，或当前活跃可视 Workspace 窗格，或任意独立服务器窗口
         const isTargetInActiveWs =
           targetTab?.workspaceId &&
@@ -660,7 +660,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
         const targetTabId = onTopTab.dataset.tabId;
         const targetTab = tabs.find((t) => t.id === targetTabId);
 
-        // 校验 Termius 规则：
+        // 校验标签页规则：
         // 当前窗口是服务器窗口时，拖拽可合并到另一个独立服务器标签页组成新 Workspace；
         // 绝不给 Workspace 标签页设置落点（禁止将服务器合并进非活跃 Workspace）
         if (
