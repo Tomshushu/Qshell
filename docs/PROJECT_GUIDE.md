@@ -1,7 +1,7 @@
 # Qshell 项目总览与开发指南
 
 > 目标读者：第一次接触本仓库的开发者。读完本文应能完成环境搭建、理解整体架构、知道改代码要遵守哪些约定、去哪里找对应模块。
-> 配套文档：[`OTA_RELEASE_GUIDE.md`](./OTA_RELEASE_GUIDE.md)（发版流程）、[`VNC_AND_FTP_ROADMAP.md`](./VNC_AND_FTP_ROADMAP.md)（VNC 与 FTP/FTPS 协议规划）、[`TERMINAL_CAPABILITY_ROADMAP.md`](./TERMINAL_CAPABILITY_ROADMAP.md)（终端规划）、[`SFTP_CAPABILITY_ROADMAP.md`](./SFTP_CAPABILITY_ROADMAP.md)（SFTP 规划）。
+> 配套文档：[`RELEASE_GUIDE.md`](../RELEASE_GUIDE.md)（发版流程）、[`SFTP_AND_FILE_TRANSFER_BACKEND_ARCHITECTURE.md`](./SFTP_AND_FILE_TRANSFER_BACKEND_ARCHITECTURE.md)（SFTP 与文件传输后端架构）。
 
 ---
 
@@ -53,6 +53,7 @@ src/
     dashboard/       # 服务器管理主页
   pages/             # 路由级页面：workspace.tsx（工作台）、dashboard.tsx
   services/
+    ai/              # AI 运维助手与 MCP 插件工具调度
     api/             # 后端调用的统一抽象层：types.ts（接口定义）、tauri-adapter.ts（Tauri invoke 封装）
     ssh-service.ts   # 前端侧 SSH/SFTP/Docker/文件等所有后端调用的门面
     sync/            # 云同步（端到端加密）
@@ -66,7 +67,7 @@ src-tauri/src/
   commands/          # Tauri command 入口（files/docker/network/processes/metrics/…）
   ssh/               # SSH 核心（manager.rs 连接池、shell.rs 交互通道、sftp）
   targets/           # linux / windows 两套隔离实现（files.rs 等，跨平台差异全在这）
-  files/ serial/ telnet/ rdp/ network/ metrics/ parsers/
+  files/ ftp/ local_shell/ mcp_client/ metrics/ network/ parsers/ rdp/ serial/ session/ telnet/ vnc/
 ```
 
 **分层规则**：React 组件 → `ssh-service.ts`（门面）→ `services/api/tauri-adapter.ts` → Rust `commands/*` → `targets/{linux,windows}` 或 `ssh/manager`。前端不要直接 `invoke()`，一律走 service 层；新增后端能力时三处（types.ts / tauri-adapter / ssh-service）+ Rust command 同步补。
@@ -121,13 +122,13 @@ src-tauri/src/
 
 ## 6. 测试
 
-- `npm test` 跑全量；当前基线 **46 文件 / 312 用例全绿**
+- `npm test` 跑全量；当前基线 **148 文件 / 1507 用例全绿**
 - 测试分布：utils（codec/path-utils）、store（split-integration/sync-store）、services（reconnect/ssh-connection-state/telemetry）、组件（terminal、dialog、viewer 类）
 - 新功能请至少覆盖 utils 级单测；组件测试用 vitest + jsdom（已有大量范例可抄）
 
 ## 7. 已知坑（踩过的）
 
-1. **根 `tsconfig.json` 的 `tsc --noEmit` 不检查任何文件**（`files: []`）——类型检查要显式 `-p tsconfig.app.json`。建议把 build 脚本改成显式检查（见交接文档遗留事项）
+1. **根 `tsconfig.json` 配置了 `"files": []`**——直接跑 `tsc --noEmit` 不检查源码；类型检查请使用 `npx tsc -b --noEmit`（`npm run build` 已内置）或 `-p tsconfig.app.json`
 2. **dev 模式 SSH 欢迎词（MOTD）可能不显示**：StrictMode 双执行 + 早期输出时序竞态，打包版正常，与代码无关（已三层排查）。要修从 `terminal-utils.tsx` 的 `writeMotdIfMissing`（死代码）入手
 3. **iconv-lite 依赖 Node `global`/`buffer`**：已通过 vite alias `buffer: 'buffer/'` + define `global: 'globalThis'` 解决，动 vite 配置时别删
 4. **超大组件内 TS 控制流分析会失效**（如 overview.tsx / sftp-panel.tsx 数千行的 render）：`if (!x) return` 之后 x 仍报 possibly undefined 不是玄学，是 CFA 预算问题；用显式断言或抽取子组件
@@ -136,4 +137,4 @@ src-tauri/src/
 
 ## 8. 发版
 
-见 [`OTA_RELEASE_GUIDE.md`](./OTA_RELEASE_GUIDE.md)。要点：版本号单一来源（package.json）、Gitee/GitHub 双源发布、CI 自动同步 latest.json；`@tauri-apps/api` 版本升级需同步 `tauri.conf.json`。
+见 [`RELEASE_GUIDE.md`](../RELEASE_GUIDE.md)。要点：版本号同步更新 `package.json` / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml`、GitHub/Gitee 双源发布、CI 自动同步 `latest.json`；`@tauri-apps/api` 版本升级需同步 `tauri.conf.json`。

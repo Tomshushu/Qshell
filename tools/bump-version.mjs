@@ -6,7 +6,7 @@
  * 1. package.json ("version": "x.y.z")
  * 2. src-tauri/tauri.conf.json ("version": "x.y.z")
  * 3. src-tauri/Cargo.toml (version = "x.y.z")
- * 4. README.md (Release-vx.y.z 徽标)
+ * 4. README.md 与 docs/README_*.md (GitHub/Gitee 版本徽标与下载链接)
  * 5. 自动运行 cargo check 刷新 src-tauri/Cargo.lock
  *
  * 用法：
@@ -68,7 +68,7 @@ async function run() {
   const updatedFiles = []
 
   // 1. 更新 package.json
-  if (pkg.version !== newVersion || targetArg) {
+  if (pkg.version !== newVersion) {
     pkg.version = newVersion
     await writeFile('package.json', JSON.stringify(pkg, null, 2) + '\n', 'utf8')
     updatedFiles.push('package.json')
@@ -98,11 +98,23 @@ async function run() {
     }
   }
 
-  // 4. 更新 README.md 中的 Release 徽标
-  const readmePath = 'README.md'
-  if (existsSync(readmePath)) {
+  // 4. 更新全部 README 中的版本徽标与发布下载链接
+  const readmeTargets = [
+    'README.md',
+    'docs/README_zh-CN.md',
+    'docs/README_zh-TW.md',
+    'docs/README_ja.md',
+    'docs/README_ko.md',
+  ]
+  for (const readmePath of readmeTargets) {
+    if (!existsSync(readmePath)) continue
     const raw = await readFile(readmePath, 'utf8')
-    const updated = raw.replace(/Release-v[0-9.]+-blue\.svg/g, `Release-v${newVersion}-blue.svg`)
+    const updated = raw
+      .replace(/(GitHub-v)[0-9.]+(-blue\.svg)/g, `$1${newVersion}$2`)
+      .replace(/(Gitee-v)[0-9.]+(-red\.svg)/g, `$1${newVersion}$2`)
+      .replace(/(Release-v)[0-9.]+(-blue\.svg)/g, `$1${newVersion}$2`)
+      .replace(/(\/releases\/download\/v)[0-9.]+(\/Qshell_)[0-9.]+/g, `$1${newVersion}$2${newVersion}`)
+      .replace(/(\/releases\/tag\/v)[0-9.]+/g, `$1${newVersion}`)
     if (updated !== raw) {
       await writeFile(readmePath, updated, 'utf8')
       updatedFiles.push(readmePath)
