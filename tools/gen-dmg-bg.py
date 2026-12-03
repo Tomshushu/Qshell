@@ -125,6 +125,7 @@ copy_text = "Qshell Community"
 copy_bbox = draw.textbbox((0, 0), copy_text, font=font_hint)
 draw.text(((WIDTH - (copy_bbox[2] - copy_bbox[0])) / 2, 356), copy_text, font=font_hint, fill=(100, 116, 139, 180))
 
-output_path = r"d:\SSHTOOL\tauri-app\src-tauri\icons\dmg-background.png"
+base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+output_path = os.path.join(base_dir, "src-tauri", "icons", "dmg-background.png")
 img.save(output_path, "PNG")
 print("Regenerated:", output_path)
