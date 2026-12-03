@@ -70,7 +70,7 @@ flowchart TD
 ## 2. 连接与传输层底层破局 (Connection & Transport Layer)
 
 ### 2.1 TCP 握手前注入 4MB 套接字缓冲区 (破除 Windows BDP 死锁)
-* **代码位置**：[`src-tauri/src/ssh/connection.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/connection.rs#L440-L480)
+* **代码位置**：[`src-tauri/src/ssh/connection.rs`](../src-tauri/src/ssh/connection.rs#L440-L480)
 * **技术背景**：
   在 Windows 操作系统中，若直接使用 Tokio 的 `TcpStream::connect(addr)`，系统会分配默认的 **64 KB `SO_RCVBUF`**。根据 RFC 7323 规定，TCP 窗口缩放因子（Window Scale Factor）**只能在 SYN/SYN-ACK 三次握手阶段单次协商**。一旦握手完成，Window Scale 被锁死，导致高延迟链路下受带宽时延积（BDP）硬约束：
   $$\text{Throughput} \le \frac{\text{RWIN}}{\text{RTT}} = \frac{65536\text{ 字节}}{16\text{ms}} \approx 4.09\text{ MB/s}$$
@@ -158,7 +158,7 @@ russh_sftp::client::Config {
 SFTP 下载采用 **Zero-Task Direct In-Flight Pipeline（零任务直投保序流水线）** 架构，实现了吞吐量最大化与断点续传磁盘一致性的完美兼顾。
 
 ### 3.1 零调度开销的异步读取请求直投 (`read_at_nowait`)
-* **代码位置**：[`src-tauri/patches/russh-sftp/src/client/rawsession.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/patches/russh-sftp/src/client/rawsession.rs#L403-L425)、[`file.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/patches/russh-sftp/src/client/fs/file.rs#L130-L133)
+* **代码位置**：[`src-tauri/patches/russh-sftp/src/client/rawsession.rs`](../src-tauri/patches/russh-sftp/src/client/rawsession.rs#L403-L425)、[`file.rs`](../src-tauri/patches/russh-sftp/src/client/fs/file.rs#L130-L133)
 * **技术背景**：
   传统 SFTP 客户端在发起流水线读取时，通常采用 `tokio::spawn` 启动独立任务去 `read()`，数千个任务的调度开销极其可观。
 * **核心实现**：
@@ -181,7 +181,7 @@ pub(crate) fn read_nowait(
 ```
 
 ### 3.2 FIFO 严格保序写盘与零空洞提交 (Zero-Hole Commit)
-* **代码位置**：[`src-tauri/src/ssh/manager.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/manager.rs#L2435-L2530)
+* **代码位置**：[`src-tauri/src/ssh/manager.rs`](../src-tauri/src/ssh/manager.rs#L2435-L2530)
 * **技术创新**：
   尽管底层通过网络流水线同时发出多达 64~96 个在途请求，但本地写盘**严格按偏移量升序（FIFO 队列）取出并写入**。
 * **核心优势**：
@@ -222,7 +222,7 @@ loop {
 ```
 
 ### 3.3 断点续传与 TOCTOU 校验机制
-* **代码位置**：[`src-tauri/src/ssh/manager.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/manager.rs#L2360-L2395)
+* **代码位置**：[`src-tauri/src/ssh/manager.rs`](../src-tauri/src/ssh/manager.rs#L2360-L2395)
 * **防篡改安全校验**：
   当用户恢复传输（Resume）时，为防止远端源文件在暂停期间被修改导致静默损坏（TOCTOU 风险）：
   1. 查询本地临时文件真实大小 `tmp_len`；
@@ -230,7 +230,7 @@ loop {
   3. 校验一致后才以 `OpenOptions::new().append(true)` 打开临时文件继续写入，否则自动降级为全新传输并提示用户。
 
 ### 3.4 原子 Rename 与防锁文件兜底
-* **代码位置**：[`src-tauri/src/ssh/manager.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/manager.rs#L2590-L2615)
+* **代码位置**：[`src-tauri/src/ssh/manager.rs`](../src-tauri/src/ssh/manager.rs#L2590-L2615)
 * 传输完成后，先执行 `local_writer.flush()` 与 `raw_file.sync_all()` 强制落盘。
 * 将临时文件 `.sw-dl-tmp-{uuid}` 原子重命名为最终文件名。针对 Windows Search Indexer / Defender 偶尔短暂锁文件的特性，内置了 3 次自适应退避重试（Backoff Retry）。
 
@@ -239,7 +239,7 @@ loop {
 ## 4. SFTP 高性能上传引擎深度剖析 (Upload Engine)
 
 ### 4.1 并发多段写入流水线
-* **代码位置**：[`src-tauri/src/ssh/connection.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/connection.rs#L1733-L1737)、[`manager.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/manager.rs#L2090-L2150)
+* **代码位置**：[`src-tauri/src/ssh/connection.rs`](../src-tauri/src/ssh/connection.rs#L1733-L1737)、[`manager.rs`](../src-tauri/src/ssh/manager.rs#L2090-L2150)
 * 在创建 SFTP 会话时配置客户端并发写参数：
   ```rust
   let sftp_cfg = russh_sftp::client::Config {
@@ -250,7 +250,7 @@ loop {
   ```
 
 ### 4.2 块重试与服务端落盘偏移重对齐
-* **代码位置**：[`src-tauri/src/ssh/manager.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/manager.rs#L2135-L2160)
+* **代码位置**：[`src-tauri/src/ssh/manager.rs`](../src-tauri/src/ssh/manager.rs#L2135-L2160)
 * **痛点**：若在写入中途遇到网络微中断或服务端 Defender 锁定，`write_all` 可能仅有部分子段到达服务端。如果简单粗暴地重传整个 32KB 块，会导致远端文件出现重复段破坏结构。
 * **对齐防损坏策略**：
   写失败重试前，显式调用 `sftp.metadata(&tmp_path)` 获取远端实际落盘长度，计算实际落盘差值后，只补写剩余切片。
@@ -260,7 +260,7 @@ loop {
 ## 5. 递归目录传输与清单引擎 (Directory & Manifest Engine)
 
 ### 5.1 预扫描清单与零卡顿渲染
-* **代码位置**：[`src-tauri/src/commands/files.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/commands/files.rs#L1820-L1840)、[`src/components/layout/sftp-panel.tsx`](file:///d:/SSHTOOL/Qshell/src/components/layout/sftp-panel.tsx#L2387-L2415)
+* **代码位置**：[`src-tauri/src/commands/files.rs`](../src-tauri/src/commands/files.rs#L1820-L1840)、[`src/components/layout/sftp-panel.tsx`](../src/components/layout/sftp-panel.tsx#L2387-L2415)
 * 目录传输前通过 `files_transfer_manifest` 生成全量子文件清单，向前端发送 `totalType: "manifest"` 事件。
 * 前端通过 `requestAnimationFrame`（rAF）进行帧批量合并写入，即便一次性扫描出上万个小文件，也绝不造成 React 频繁重渲染卡死。
 
@@ -277,7 +277,7 @@ for item in &manifest {
 ## 6. 进度报告与速率计算全链路 (Progress & Rate Pipeline)
 
 ### 6.1 后端双阈值节流上报器 (`ProgressReporter`)
-* **代码位置**：[`src-tauri/src/ssh/manager.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/manager.rs#L1804-L1840)
+* **代码位置**：[`src-tauri/src/ssh/manager.rs`](../src-tauri/src/ssh/manager.rs#L1804-L1840)
 * **设计目标**：平衡「实时性」与「IPC 损耗」，杜绝大文件每 32KB 抛出事件拖垮 WebView2 DOM。
 * **算法**：
   * 小文件（<1MB）：每块必报（`threshold = 0`）；
@@ -325,15 +325,15 @@ impl<F: Fn(u64, u64)> ProgressReporter<F> {
 ## 8. 可靠性、限速与安全防护 (Safety & Control)
 
 ### 8.1 本地磁盘空间预检
-* **代码位置**：[`src-tauri/src/commands/files.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/commands/files.rs#L1423-L1460)
+* **代码位置**：[`src-tauri/src/commands/files.rs`](../src-tauri/src/commands/files.rs#L1423-L1460)
 * 在下载正式开始前，Windows 平台调用内核 API `GetDiskFreeSpaceExW`，Unix 平台读取 `statvfs`。若本地可用剩余磁盘空间不足，直接在预检阶段优雅报错，防止下载数 GB 后遭遇 ENOSPC 磁盘写满崩溃。
 
 ### 8.2 全局令牌桶限速器 (`RATE_LIMIT_KBPS`)
-* **代码位置**：[`src-tauri/src/ssh/manager.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/manager.rs#L1850-L1860)
+* **代码位置**：[`src-tauri/src/ssh/manager.rs`](../src-tauri/src/ssh/manager.rs#L1850-L1860)
 * 支持动态设置全局传输带宽上限，按每个 chunk 的写入字节数在异步循环中无阻塞 `tokio::time::sleep` 补齐时间槽。
 
 ### 8.3 RAII 级任务取消守卫 (`TransferRegistrationGuard`)
-* **代码位置**：[`src-tauri/src/commands/files.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/commands/files.rs#L1676-L1680)
+* **代码位置**：[`src-tauri/src/commands/files.rs`](../src-tauri/src/commands/files.rs#L1676-L1680)
 * 每个传输注册全局原子取消标志 `AtomicBool`。一旦用户在前端点击取消，所有在途的异步 `tokio::select!` 立即退出，并自动触发临时文件清理与通道注销，杜绝后台僵尸任务与资源泄漏。
 
 ---
@@ -342,9 +342,9 @@ impl<F: Fn(u64, u64)> ProgressReporter<F> {
 
 | 模块 | 核心源码路径 | 主要技术职责 |
 | :--- | :--- | :--- |
-| **连接注入** | [`src-tauri/src/ssh/connection.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/connection.rs) | 4MB TCP 套接字注入、动态 `window_size` / rekey 策略、SFTP 会话池化 |
-| **下载引擎** | [`src-tauri/src/ssh/manager.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/manager.rs) | `sftp_download_file_with_session` 流水线、保序落盘、TOCTOU 续传校验 |
-| **上传引擎** | [`src-tauri/src/ssh/manager.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/manager.rs) | `sftp_upload_file`、并发写分发、写异常元数据重对齐 |
-| **业务调度** | [`src-tauri/src/commands/files.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/commands/files.rs) | 递归传输、磁盘空间预检、任务注册与取消守卫 |
-| **协议补丁（当前唯一）** | [`src-tauri/patches/russh-sftp/`](file:///d:/SSHTOOL/Qshell/src-tauri/patches/russh-sftp/) | `read_at_nowait`、`InflightRead` 零任务直接投递；详见 `src-tauri/patches/README.md` |
-| **连接层调优（非补丁）** | [`src-tauri/src/ssh/connection.rs`](file:///d:/SSHTOOL/Qshell/src-tauri/src/ssh/connection.rs) | russh 0.64 公开 `Config`（64MB window、禁用主动 rekey）；0.45 时代的 `patches/russh/` 已于 `cf6ed23` 移除 |
+| **连接注入** | [`src-tauri/src/ssh/connection.rs`](../src-tauri/src/ssh/connection.rs) | 4MB TCP 套接字注入、动态 `window_size` / rekey 策略、SFTP 会话池化 |
+| **下载引擎** | [`src-tauri/src/ssh/manager.rs`](../src-tauri/src/ssh/manager.rs) | `sftp_download_file_with_session` 流水线、保序落盘、TOCTOU 续传校验 |
+| **上传引擎** | [`src-tauri/src/ssh/manager.rs`](../src-tauri/src/ssh/manager.rs) | `sftp_upload_file`、并发写分发、写异常元数据重对齐 |
+| **业务调度** | [`src-tauri/src/commands/files.rs`](../src-tauri/src/commands/files.rs) | 递归传输、磁盘空间预检、任务注册与取消守卫 |
+| **协议补丁（当前唯一）** | [`src-tauri/patches/russh-sftp/`](../src-tauri/patches/russh-sftp/) | `read_at_nowait`、`InflightRead` 零任务直接投递；详见 `src-tauri/patches/README.md` |
+| **连接层调优（非补丁）** | [`src-tauri/src/ssh/connection.rs`](../src-tauri/src/ssh/connection.rs) | russh 0.64 公开 `Config`（64MB window、禁用主动 rekey）；0.45 时代的 `patches/russh/` 已于 `cf6ed23` 移除 |

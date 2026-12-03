@@ -180,7 +180,7 @@ fix(sync): 修复跨平台恢复多媒体背景时的绝对路径解析错误
 cargo check --manifest-path src-tauri/Cargo.toml
 
 # 2. TypeScript 静态类型安全检查
-npx tsc --noEmit
+npx tsc -b --noEmit
 
 # 3. 运行时未声明引用防范扫描
 npm run check:undefined

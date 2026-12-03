@@ -16,8 +16,8 @@
   <a href="./README_ko.md"><b>한국어</b></a>
 </p>
 
-[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.22-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
-[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.22-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
+[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.23-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
+[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.23-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
 [![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
@@ -49,7 +49,7 @@ Qshell 致力于打造一款**轻巧、敏捷、安全且全能**的新一代服
   高集成度 SFTP 文件管理系统，配备全新 Raycast 风格的微药丸双栏路径导航（Capsule Breadcrumbs）、纯净无竖线发丝表格、专属 `FolderUp` 上级引导行与并发递归传输池；更首创免外部第三方软件直接预览 Word (`.docx`)、Excel (`.xlsx`)、PPT (`.pptx`)、PDF、代码语法高亮与各类压缩包归档。
 
 - 🖥️ **一站式多协议资产枢纽**  
-  原生覆盖 **SSH、Telnet、工业级 Serial 串口、Windows 原生 RDP 与带外管理 BMC Redfish** 协议，支持多级链式跳板（ProxyJump）、SSH 隧道端口转发、信创国产化操作系统适配与树状分组拓扑，满足从云端主机到机房硬件的全场景连接。
+  原生覆盖 **SSH、本地 Shell、Telnet、工业级 Serial 串口、VNC、FTP / FTPS、Windows 原生 RDP 与带外管理 BMC Redfish** 协议，支持多级链式跳板（ProxyJump）、SSH 隧道端口转发、信创国产化操作系统适配与树状分组拓扑，满足从云端主机到机房硬件的全场景连接。
 
 - 📊 **免 Agent 深度系统感知与运维**  
   告别在远端服务器部署侵入式常驻 Agent 的繁琐。基于安全 SSH 管道，开箱即得 CPU、内存细分、磁盘 IO、网络吞吐动态仪表盘；并深度集成 **Systemd 系统服务管理**（含 journalctl 实时日志）、进程资源拓扑与 **Docker 容器生命周期**一键管理。
@@ -111,12 +111,12 @@ Qshell 致力于打造一款**轻巧、敏捷、安全且全能**的新一代服
 
 ### 4. 📁 现代化 SFTP 与全格式开箱即用原生预览
 - **微药丸双栏路径导航 (Capsule Breadcrumbs)**：每一个路径层级均为圆角悬浮胶囊，当前活跃末级目录高亮并携带展开文件夹微图标 (`FolderOpen`)，支持根路径与磁盘驱动器一键选择切换。
-- **极简发丝排版与专属上级导航**：彻底摒弃传统 Excel 风格的纵向分割竖线，采用纯净水平发丝排版；独立的 `FolderUp` 上级引导行与 `<Kbd>Alt+↑</Kbd>` 快捷提示，避免误触重命名。
+- **极简发丝排版与专属上级导航**：彻底摒弃传统 Excel 风格的纵向分割竖线，采用纯净水平发丝排版；配备独立的 `FolderUp` 上级引导行，避免误触重命名。
 - **递归目录高并发传输池 (Worker Pool)**：深度优化文件夹递归扫描与并发上传/下载任务并发池，实时传输吞吐率高精平滑估算。
 - **开箱即用多格式原生预览**：无须依赖第三方外部软件，直接在应用内快速预览：
   - 📄 **文档文件**：Word (`.docx`)、Excel (`.xlsx`)、PowerPoint (`.pptx`)、PDF、Markdown；
-  - 🖼️ **图片与矢量图**：PNG, JPG, WEBP, GIF, SVG, BMP, HEIC, PSD 等；
-  - 📦 **主流压缩包**：Zip, Tar, Gz, 7z, Xz 归档目录树交互式展开与快速解压；
+  - 🖼️ **图片与矢量图**：PNG, JPG, WEBP, GIF, SVG, BMP, TIFF, PSD 等；
+  - 📦 **主流压缩包**：Zip / Jar / Apk 交互式树状浏览，Tar, Gz, 7z, Rar 在线预览，以及多格式（含 Xz、Bz2）快速解压；
   - 📝 **代码与日志**：支持多种主流编程语言语法高亮与轻量级在线快速编辑保存。
 
 ### 5. 🔐 零知识全量端到端云漫游 (Zero-Knowledge E2EE Sync)
@@ -136,7 +136,7 @@ Qshell 致力于打造一款**轻巧、敏捷、安全且全能**的新一代服
 - **SSH 隧道与端口转发 (Tunneling)**：
   - 内联支持本地转发（Local `-L`）、远程转发（Remote `-R`）、动态 SOCKS5 代理转发（Dynamic `-D`）及 X11 图形转发，随服务器连接自动建立。
 - **企业级多层次安全认证**：支持密码、加密私钥（Passphrase）、SSH Agent 身份枚举、**OpenSSH CA 证书认证**、**2FA / OTP 双因素交互认证 (`keyboard-interactive`)**、**PKCS#11 硬件智能卡 / YubiKey PIV**、**Kerberos / GSSAPI (`gssapi-with-mic`) 企业单点登录**、全局可复用身份凭证模板以及多级链式跳板代理（Multi-Hop ProxyJump）。
-- **会话录制回放与系统集成**：支持终端会话录制与多倍速时间轴回放（`.qsr` / asciinema `.cast`），内置系统托盘快速连接与桌面快捷方式/右键菜单集成。
+- **会话录制回放与系统集成**：支持终端会话录制与多倍速时间轴回放（`.jsonl` / asciinema `.cast`），内置系统托盘快速连接与桌面快捷方式/右键菜单集成。
 - **资产安全防误触**：内置服务器回收站（Recycle Bin），支持软删除与一键找回。
 
 ### 7. 📊 免 Agent 深度系统感知与运维工具箱
@@ -190,11 +190,11 @@ Qshell 为各大主流操作系统提供了开箱即用的安装包与绿色便�
 
 | 操作系统 | 架构 | 安装包格式 | 国内极速直链 (Gitee) | 全球发布源 (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Windows** | x86_64 / x64 | `.exe` (NSIS 安装包) | [⚡ 下载 exe 安装包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.22/Qshell_1.0.22_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.22) |
-| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ 下载 aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.22/Qshell_1.0.22_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.22) |
-| **macOS** | Apple Silicon (便携包) | `.app.tar.gz` | [⚡ 下载 aarch64 压缩包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.22/Qshell_1.0.22_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.22) |
-| **Linux** | x86_64 / amd64 | `.AppImage` (免安装便携版) | [⚡ 下载 AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.22/Qshell_1.0.22_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.22) |
-| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (系统安装包) | [⚡ 下载 deb 包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.22/Qshell_1.0.22_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.22) |
+| **Windows** | x86_64 / x64 | `.exe` (NSIS 安装包) | [⚡ 下载 exe 安装包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
+| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ 下载 aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
+| **macOS** | Apple Silicon (便携包) | `.app.tar.gz` | [⚡ 下载 aarch64 压缩包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
+| **Linux** | x86_64 / amd64 | `.AppImage` (免安装便携版) | [⚡ 下载 AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
+| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (系统安装包) | [⚡ 下载 deb 包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
 
 > 💡 **国内用户建议优先前往 [Gitee Releases 发行页](https://gitee.com/Tom-shushu/qshell/releases)** 享受无障碍高速下载。
 > 
@@ -213,9 +213,12 @@ Qshell 为各大主流操作系统提供了开箱即用的安装包与绿色便�
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | 轮巡切换至**上一个标签页** |
 | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>L</kbd> | <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>L</kbd> | **一键锁定应用** (呼出安全锁屏或初次设置应用锁) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | <kbd>Cmd</kbd> + <kbd>F</kbd> | 呼出终端屏幕关键词**高亮搜索框** (Tabular 数字等宽防抖) |
-| <kbd>Alt</kbd> + <kbd>↑</kbd> | <kbd>Option</kbd> + <kbd>↑</kbd> | **SFTP 快速返回上一级目录** (专属 FolderUp 引导行) |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> | <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> | 打开 / 收起**多行命令编排栏** |
+| <kbd>Alt</kbd> + <kbd>C</kbd> | <kbd>Alt</kbd> + <kbd>C</kbd> | 打开**快捷命令**抽屉面板 |
+| <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | <kbd>Cmd</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | **终端字体缩放** (放大 / 缩小 / 重置) |
+| <kbd>F11</kbd> | <kbd>F11</kbd> | 切换**终端全屏模式** |
+| <kbd>F5</kbd> / <kbd>F2</kbd> / <kbd>Delete</kbd> | <kbd>F5</kbd> / <kbd>F2</kbd> / <kbd>Delete</kbd> | **SFTP 文件常用操作** (刷新 / 重命名 / 删除) |
 | <kbd>Esc</kbd> | <kbd>Esc</kbd> | **关闭浮动搜索栏 / 调色板 / 对话框**，焦点智能无缝返还终端 |
-| <kbd>Ctrl</kbd> + <kbd>L</kbd> | <kbd>Cmd</kbd> + <kbd>L</kbd> | 清除当前终端缓冲区屏幕内容并重置视口 |
 | **鼠标拖拽标签页至窗格边缘** | **鼠标拖拽标签页至窗格边缘** | **无限多路分屏**：拖拽至窗格上/下/左/右高亮落点，实现任意无上限嵌套切分 |
 | **标签页右键菜单** | **标签页右键菜单** | 会话快速克隆、重命名、**防误关加锁**、自定义彩色标记分类 |
 
@@ -253,7 +256,7 @@ npm run dev:tauri
 cargo check --manifest-path src-tauri/Cargo.toml
 
 # 执行 TypeScript 静态类型检查
-npx tsc --noEmit
+npx tsc -b --noEmit
 
 # 执行未定义标识符拦截检查
 npm run check:undefined
@@ -281,7 +284,7 @@ npm run build
 
 - [MCP 插件中心指南](./MCP_PLUGIN_HUB.md)：插件架构、IPC 命令清单、安全模型、自定义 MCP Server 接入与排障
 - [项目结构指南](./PROJECT_GUIDE.md)：仓库结构与模块分布
-- [OTA 更新指南](./OTA_RELEASE_GUIDE.md)：更新通道与发布清单
+- [发版指南](../RELEASE_GUIDE.md)：自动化发版流程、多端构建与清单同步规范
 
 ---
 
