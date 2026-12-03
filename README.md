@@ -49,7 +49,7 @@ Qshell is engineered to deliver a **lightweight, agile, secure, and all-in-one**
   Dual-pane capsule pill breadcrumb navigation, hairline table without vertical grid noise, dedicated `FolderUp` parent navigation row, and high-concurrency recursive transfer pool. Native in-app preview for Word (`.docx`), Excel (`.xlsx`), PPT (`.pptx`), PDF, code syntax highlighting, and archives without external software.
 
 - 🖥️ **All-in-One Multi-Protocol Asset Hub**  
-  Native support for **SSH, Telnet, Industrial Serial (COM), Windows Native RDP, and Out-of-Band BMC Redfish** over HTTPS. Includes multi-hop ProxyJump, SSH tunneling, custom hierarchical grouping, and localized OS support.
+  Native support for **SSH, Local Shell, Telnet, Industrial Serial (COM), VNC, FTP / FTPS, Windows Native RDP, and Out-of-Band BMC Redfish** over HTTPS. Includes multi-hop ProxyJump, SSH tunneling, custom hierarchical grouping, and localized OS support.
 
 - 📊 **Agentless Deep System Perception & Monitoring**  
   No intrusive daemons or agents required on remote hosts. Live CPU, memory breakdown, disk I/O, and network throughput telemetry over standard SSH; integrated **Systemd service manager** (with `journalctl` stream), process tree, and **Docker container lifecycle**.
@@ -111,12 +111,12 @@ Built on **Tauri 2 + Rust + React 19**, Qshell integrates multi-protocol termina
 
 ### 4. 📁 Modern SFTP & Out-of-the-Box Document Preview
 - **Capsule Pill Breadcrumbs**: Rounded pill hierarchy navigation with `FolderOpen` active indicator and root/drive quick-switching.
-- **Hairline Pure Table & Dedicated Parent Row**: Clean horizontal hairlines with zero vertical grid noise. Dedicated `FolderUp` parent row with `<Kbd>Alt+↑</Kbd>` shortcut hint to prevent accidental renaming.
+- **Hairline Pure Table & Dedicated Parent Row**: Clean horizontal hairlines with zero vertical grid noise, paired with a dedicated `FolderUp` parent row to prevent accidental renaming.
 - **High-Concurrency Recursive Transfer Pool**: Optimized worker pool for directory traversal and file uploads/downloads with smoothed throughput metrics.
 - **Zero-Dependency Native Document Preview**:
   - 📄 **Office & Docs**: Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`), PDF, Markdown;
-  - 🖼️ **Images**: PNG, JPG, WEBP, GIF, SVG, BMP, HEIC, PSD;
-  - 📦 **Archives**: Interactive tree exploration and extraction for Zip, Tar, Gz, 7z, Xz;
+  - 🖼️ **Images**: PNG, JPG, WEBP, GIF, SVG, BMP, TIFF, PSD;
+  - 📦 **Archives**: Interactive tree preview for Zip / Jar / Apk, inline preview for Tar, Gz, 7z, Rar, and multi-format extraction (including Xz & Bz2);
   - 📝 **Code & Logs**: Syntax highlighting for major programming languages with in-place lightweight editing.
 
 ### 5. 🔐 Zero-Knowledge End-to-End Encrypted Sync (E2EE)
@@ -135,7 +135,7 @@ Built on **Tauri 2 + Rust + React 19**, Qshell integrates multi-protocol termina
   - **BMC Out-of-Band Management**: Redfish over HTTPS with remote power control and hardware health telemetry.
 - **SSH Tunneling (Port Forwarding)**: Local (`-L`), Remote (`-R`), and Dynamic SOCKS5 (`-D`) proxy forwarding, plus X11 forwarding.
 - **Enterprise-Grade Authentication**: Passwords, passphrase-protected private keys, SSH Agent forwarding, **OpenSSH CA Certificates**, **2FA / OTP (`keyboard-interactive`)**, **PKCS#11 Hardware Keys (YubiKey PIV / Smart Card)**, **Kerberos / GSSAPI (`gssapi-with-mic`) SSO**, reusable Global Auth Profiles, and multi-hop ProxyJump.
-- **Session Recording & Desktop Integration**: Terminal session recording and variable-speed playback (`.qsr` / asciinema `.cast`), system tray quick connect, and desktop shortcuts.
+- **Session Recording & Desktop Integration**: Terminal session recording and variable-speed playback (`.jsonl` / asciinema `.cast`), system tray quick connect, and desktop shortcuts.
 - **Server Recycle Bin**: Soft deletion with one-click recovery.
 
 ### 7. 📊 Agentless System Monitoring & Ops Toolbox
@@ -210,9 +210,12 @@ Qshell provides official binaries and portable packages across major operating s
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | Cycle to **Previous Tab** |
 | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>L</kbd> | <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>L</kbd> | **Lock Application** (Lock screen / setup security) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | <kbd>Cmd</kbd> + <kbd>F</kbd> | Toggle **Terminal Search Bar** (Tabular figure anti-jitter) |
-| <kbd>Alt</kbd> + <kbd>↑</kbd> | <kbd>Option</kbd> + <kbd>↑</kbd> | **SFTP Parent Directory** navigation (`FolderUp`) |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> | <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> | Toggle **Multi-Line Command Compose Bar** |
+| <kbd>Alt</kbd> + <kbd>C</kbd> | <kbd>Alt</kbd> + <kbd>C</kbd> | Open **Quick Commands** Drawer |
+| <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | <kbd>Cmd</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | **Zoom Terminal Font** (In / Out / Reset) |
+| <kbd>F11</kbd> | <kbd>F11</kbd> | Toggle **Terminal Fullscreen** |
+| <kbd>F5</kbd> / <kbd>F2</kbd> / <kbd>Delete</kbd> | <kbd>F5</kbd> / <kbd>F2</kbd> / <kbd>Delete</kbd> | **SFTP File Actions** (Refresh / Rename / Delete) |
 | <kbd>Esc</kbd> | <kbd>Esc</kbd> | Close search bar / dialog, restoring focus to active terminal |
-| <kbd>Ctrl</kbd> + <kbd>L</kbd> | <kbd>Cmd</kbd> + <kbd>L</kbd> | Clear terminal buffer and reset viewport |
 | **Drag Tab to Pane Edge** | **Drag Tab to Pane Edge** | **Unlimited Multi-Pane Split**: Drag to top/bottom/left/right highlights |
 | **Tab Context Menu** | **Tab Context Menu** | Session clone, rename, lock protection, and color classification |
 
