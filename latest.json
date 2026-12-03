@@ -1,35 +1,35 @@
 {
-  "version": "1.0.22",
-  "notes": "",
-  "pub_date": "2026-11-20T08:35:50.344Z",
+  "version": "1.0.23",
+  "notes": "### 新增与体验优化\n- **服务器卡片与列表分组展示**：列表视图新增独立「分组」列（悬停查看完整层级路径）；卡片视图仅在全部/收藏/最近或父级分组混排视图的卡片第二行右侧弱化展示末级分组名，保持双行紧凑高度。\n- **终端断线左下角重连浮窗**：已连接过的会话中途断线或进入自动重连时不再覆盖全屏毛玻璃遮罩，保留终端历史输出可滚动与复制，改在左下角展示 Qshell 风格环形倒计时与快速操作浮窗（支持「立即重试 ↵」、取消自动重连与收起胶囊）。\n- **系统原生通知聚合与防刷屏**：多台服务器或批量文件传输同时触发后台通知时，自动按 1.5s 窗口汇总为 1 条通知，并对同一服务器（30s）与同类别通知（10s）去重限流；开启自动重连时的瞬时断线不再抢先弹出系统提示。\n- **发版说明自动化与文档完善**：支持从 `CHANGELOG.md` 自动提取版本更新日志写入 GitHub Release 与端内 OTA `latest.json`（`notes` 字段），优化公开文档与官网说明文案。\n\n### 缺陷修复\n- 修复长时间终端录制写入队列背压处理、网络切换重连检测及 Linux 路径兼容问题，提升整体稳定性。\n\n---",
+  "pub_date": "2026-12-03T06:55:58.795Z",
   "platforms": {
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQnBPaG5MRWVKaXhLcmpDTlpZVWhwejNDTkZ1K0l0ZFlyWnZOczhleUxDSkV5L0tvQVdyR1ZPR29vUFV2b0R2NHFUWmlGU0ZjdUhRVWJSZEt1TFBpOXd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTYzMzQ3CWZpbGU6UXNoZWxsXzEuMC4yMl9hbWQ2NC5BcHBJbWFnZQo5bll4R1IvV21uS0h0azBNYUdJWkZ3T3ljRlFHbTArN1FTUTdTT29PdW9GTU5pRnYvRllzcUMwcGpHNE00dnovNjBxbXdFaFFxSlBrd3ROS05taW1CQT09Cg==",
-      "url": "https://gh-proxy.com/https://github.com/Tomshushu/Qshell/releases/download/v1.0.22/Qshell_1.0.22_amd64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQnBkb0hKeGVFY3M0cVBISE9ocGlueERYRFBKbG5oVmpRUUJ6REE2QzRwZldyWHgyL013RnVOT0plSEpaVzNXOXhwb0ZZMUlla0J5VTNoT3Bvd1lrQWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjgwMzQ5CWZpbGU6UXNoZWxsXzEuMC4yM19hbWQ2NC5BcHBJbWFnZQoxa0VPNUFML21nNHJaTk53NDkxeW5QLzdwNFVoUjdJUmppcUJTK1ZNS25LdTVQb2F1R1ljRTE5eEFHZWR1MnRaUnBJOHZTKy9Udm5uMlhUaHJPdkNBZz09Cg==",
+      "url": "https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.AppImage"
     },
     "linux-x86_64-appimage": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQnBPaG5MRWVKaXhLcmpDTlpZVWhwejNDTkZ1K0l0ZFlyWnZOczhleUxDSkV5L0tvQVdyR1ZPR29vUFV2b0R2NHFUWmlGU0ZjdUhRVWJSZEt1TFBpOXd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTYzMzQ3CWZpbGU6UXNoZWxsXzEuMC4yMl9hbWQ2NC5BcHBJbWFnZQo5bll4R1IvV21uS0h0azBNYUdJWkZ3T3ljRlFHbTArN1FTUTdTT29PdW9GTU5pRnYvRllzcUMwcGpHNE00dnovNjBxbXdFaFFxSlBrd3ROS05taW1CQT09Cg==",
-      "url": "https://gh-proxy.com/https://github.com/Tomshushu/Qshell/releases/download/v1.0.22/Qshell_1.0.22_amd64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQnBkb0hKeGVFY3M0cVBISE9ocGlueERYRFBKbG5oVmpRUUJ6REE2QzRwZldyWHgyL013RnVOT0plSEpaVzNXOXhwb0ZZMUlla0J5VTNoT3Bvd1lrQWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjgwMzQ5CWZpbGU6UXNoZWxsXzEuMC4yM19hbWQ2NC5BcHBJbWFnZQoxa0VPNUFML21nNHJaTk53NDkxeW5QLzdwNFVoUjdJUmppcUJTK1ZNS25LdTVQb2F1R1ljRTE5eEFHZWR1MnRaUnBJOHZTKy9Udm5uMlhUaHJPdkNBZz09Cg==",
+      "url": "https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.AppImage"
     },
     "linux-x86_64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQmxvWkUxWjdsZTFRM0ZrTW5GQTMvRmY3SGh6Ry9sT3pHdEJDRU5na1JZdmFyU1lPdUpQbzJlNU1icE9Cekd3am5tdFQrQ1BKeDd3dEw3dnlIOFFzS1FjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTYzMzQ3CWZpbGU6UXNoZWxsXzEuMC4yMl9hbWQ2NC5kZWIKellKeHJxUnNPWTYza3RkQmdpTW1XRjdZSmJwYWRiTy9DekdIdTVXaHhGSmVSWDZObjQ1T1pFZXcxS1JCN1h5NCtLcU15S1JOZ3JmS1gyRUNLNHJGRFE9PQo=",
-      "url": "https://gh-proxy.com/https://github.com/Tomshushu/Qshell/releases/download/v1.0.22/Qshell_1.0.22_amd64.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQnJiSVcxbDZrd1RCMW03WDJiU3ZnVU9xV3Qwck1qRy9xaU9lK0I2bFNqVUZ0OXJVK09KMWE1M2dMK0J1dlFTbjRJRTJkY2NlNElMbTlWaElSMmhIcWdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjgwMzUwCWZpbGU6UXNoZWxsXzEuMC4yM19hbWQ2NC5kZWIKZzA5WHNkRW9kczBZOC80SmlCVnhJVU4rTkcxVzB0RWR6cktPYmR3dE90QmJhUG91MzlZU3NqKzJabHZtQ3VHM0o3Y1kwTU5kNjVlbFlNZENhZ2JYQ1E9PQo=",
+      "url": "https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.deb"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQmtrVnVtRndkTUlkNlZtQ2RoOHZhblVuc1JRNm9zOVAyd2d6Ky9kV0JFYm90VVlDTEdKUHd3Z3FQdmRlaEs3eXdOQmw5bk83VXNVMGtJVjNBWlVJWlFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTYzMzgzCWZpbGU6UXNoZWxsXzEuMC4yMl94NjQtc2V0dXAuZXhlCkFwc0dDVFR5aDJyWGdnUHRpWHdSK01yTVRVeDdxRlFwUWZja296a2RrelhPa2VaS01XdVVmL0NvOU9BSTVaRUQ3dGlVNU5sMjNTNnNBbGROaTRhNUJnPT0K",
-      "url": "https://gh-proxy.com/https://github.com/Tomshushu/Qshell/releases/download/v1.0.22/Qshell_1.0.22_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQnA4ZUF1Z2orZW1FNTcvckdlMlpNTVhHSXpaZGNHTThQUUZPNGEzVG1RMmJzU1A0Rm13OFFJOEtUQ21uazhiV1FWOWpaby9ScitZUnFYc2F2NjgzS0FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjgwNzg5CWZpbGU6UXNoZWxsXzEuMC4yM194NjQtc2V0dXAuZXhlClpjWmhEZ0d6YmVDTVpQNzhKMEZTczVvSnpmdHJ5N25wbnhxVzI5YW1SUHlSRDZRL3ZGQUlCdmt6Wm1ScGU5K1hPYUZVMkh4bHZBcDF0ZXpwcVhpRERRPT0K",
+      "url": "https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_x64-setup.exe"
     },
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQmtrVnVtRndkTUlkNlZtQ2RoOHZhblVuc1JRNm9zOVAyd2d6Ky9kV0JFYm90VVlDTEdKUHd3Z3FQdmRlaEs3eXdOQmw5bk83VXNVMGtJVjNBWlVJWlFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTYzMzgzCWZpbGU6UXNoZWxsXzEuMC4yMl94NjQtc2V0dXAuZXhlCkFwc0dDVFR5aDJyWGdnUHRpWHdSK01yTVRVeDdxRlFwUWZja296a2RrelhPa2VaS01XdVVmL0NvOU9BSTVaRUQ3dGlVNU5sMjNTNnNBbGROaTRhNUJnPT0K",
-      "url": "https://gh-proxy.com/https://github.com/Tomshushu/Qshell/releases/download/v1.0.22/Qshell_1.0.22_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQnA4ZUF1Z2orZW1FNTcvckdlMlpNTVhHSXpaZGNHTThQUUZPNGEzVG1RMmJzU1A0Rm13OFFJOEtUQ21uazhiV1FWOWpaby9ScitZUnFYc2F2NjgzS0FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjgwNzg5CWZpbGU6UXNoZWxsXzEuMC4yM194NjQtc2V0dXAuZXhlClpjWmhEZ0d6YmVDTVpQNzhKMEZTczVvSnpmdHJ5N25wbnhxVzI5YW1SUHlSRDZRL3ZGQUlCdmt6Wm1ScGU5K1hPYUZVMkh4bHZBcDF0ZXpwcVhpRERRPT0K",
+      "url": "https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_x64-setup.exe"
     },
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQmhrWFZRNjVCQzlubHdQckhXMGQxbTZqRk9PaCtOTUY1amNCaFp6K2xzdDFBWCtSaHpsZ20wRWx4L1RXTnhhTjZFSFlELzVKamo1enYzWTJQSWJweEFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTYzNzQ1CWZpbGU6UXNoZWxsLmFwcC50YXIuZ3oKRGVJZUdOUWVNOG1iaU96bURGRW90OWhjZWp0TC80VVQybVRUNkd1SmVnVllCQUc3blZRODErREhQNmNaaXBLb1BzdTVTMGN5clA3RVNhUm82Rys0QVE9PQo=",
-      "url": "https://gh-proxy.com/https://github.com/Tomshushu/Qshell/releases/download/v1.0.22/Qshell_1.0.22_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQmpwTURJTytlYUY5Y0RPV1Z4MXpVY0luS28ybVo2VHE2eWt4azZFZzZ4dFZPRGRqVm8yWnVPaGFBUjkxWUhZdDk0bFFTRjh0NVJRcC9vRmhOU3F1K3dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjgwOTUwCWZpbGU6UXNoZWxsLmFwcC50YXIuZ3oKa0JqdXNVL2Z3RGRERU4zeEtaeGY1Yk5lMXd0S1FVZWFwVTdaMTVXOXRDSllMSlR4NUdxMTRTNHBSSFFPWi9lVE9ad2FaYUtQUWsxU3EzMytIMFZUQmc9PQo=",
+      "url": "https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_aarch64.app.tar.gz"
     },
     "darwin-aarch64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQmhrWFZRNjVCQzlubHdQckhXMGQxbTZqRk9PaCtOTUY1amNCaFp6K2xzdDFBWCtSaHpsZ20wRWx4L1RXTnhhTjZFSFlELzVKamo1enYzWTJQSWJweEFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTYzNzQ1CWZpbGU6UXNoZWxsLmFwcC50YXIuZ3oKRGVJZUdOUWVNOG1iaU96bURGRW90OWhjZWp0TC80VVQybVRUNkd1SmVnVllCQUc3blZRODErREhQNmNaaXBLb1BzdTVTMGN5clA3RVNhUm82Rys0QVE9PQo=",
-      "url": "https://gh-proxy.com/https://github.com/Tomshushu/Qshell/releases/download/v1.0.22/Qshell_1.0.22_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTWo3SmRaaTIzQmpwTURJTytlYUY5Y0RPV1Z4MXpVY0luS28ybVo2VHE2eWt4azZFZzZ4dFZPRGRqVm8yWnVPaGFBUjkxWUhZdDk0bFFTRjh0NVJRcC9vRmhOU3F1K3dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjgwOTUwCWZpbGU6UXNoZWxsLmFwcC50YXIuZ3oKa0JqdXNVL2Z3RGRERU4zeEtaeGY1Yk5lMXd0S1FVZWFwVTdaMTVXOXRDSllMSlR4NUdxMTRTNHBSSFFPWi9lVE9ad2FaYUtQUWsxU3EzMytIMFZUQmc9PQo=",
+      "url": "https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_aarch64.app.tar.gz"
     }
   }
 }
