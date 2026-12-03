@@ -185,7 +185,7 @@ export function NetworkModule({ serverId, onNavigate }: NetworkModuleProps) {
             {overview?.defaultGateway ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-primary/25 bg-primary/10 text-primary text-[11px] font-medium whitespace-nowrap">
                 <Route className="w-3 h-3 shrink-0" />
-                <span>网关: {overview.defaultGateway}</span>
+                <span>{t('net_ext_gateway_label', { gateway: overview.defaultGateway })}</span>
                 {overview.defaultIface && (
                   <span className="text-[10px] opacity-70 font-mono">({overview.defaultIface})</span>
                 )}

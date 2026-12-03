@@ -130,7 +130,7 @@ export function AppLockSetupDialog({
       playSound(SoundType.Complete);
       if (mode === "disable") {
         setAppLock(false, null);
-        toast.success(t("app_lock_disabled_toast") || "应用锁已关闭");
+        toast.success(t("app_lock_disabled_toast"));
         onSuccess?.();
         onClose();
       } else {
@@ -141,7 +141,7 @@ export function AppLockSetupDialog({
     } else {
       playSound(SoundType.Error);
       setOldPatternStatus("error");
-      setError(t("app_lock_pattern_wrong") || "图案错误，请重试");
+      setError(t("app_lock_pattern_wrong"));
       setTimeout(() => {
         setOldPatternStatus("normal");
         setOldPatternResetKey((k) => k + 1);
@@ -156,7 +156,7 @@ export function AppLockSetupDialog({
       if (pattern.length < MIN_PATTERN_POINTS) {
         playSound(SoundType.Error);
         setPatternStatus("error");
-        setError(t("app_lock_pattern_too_short") || "至少需要连接 4 个点");
+        setError(t("app_lock_pattern_too_short"));
         setTimeout(() => {
           setPatternStatus("normal");
           setPatternResetKey((k) => k + 1);
@@ -183,7 +183,7 @@ export function AppLockSetupDialog({
       } else {
         playSound(SoundType.Error);
         setPatternStatus("error");
-        setError(t("app_lock_pattern_mismatch") || "两次绘制的图案不一致，请重试");
+        setError(t("app_lock_pattern_mismatch"));
         setTimeout(() => {
           setPatternStatus("normal");
           setPatternResetKey((k) => k + 1);
@@ -214,23 +214,23 @@ export function AppLockSetupDialog({
         return;
       }
       if (!oldPassword.trim()) {
-        setError(t("app_lock_err_current_required") || "请输入当前密码以验证身份");
+        setError(t("app_lock_err_current_required"));
         return;
       }
       setSubmitting(true);
       try {
         const isValid = await verifyAppLockPassword(oldPassword, appLockPasswordHash);
         if (!isValid) {
-          setError(t("app_lock_err_old_wrong") || "当前密码错误");
+          setError(t("app_lock_err_old_wrong"));
           setSubmitting(false);
           return;
         }
         setAppLock(false, null);
-        toast.success(t("app_lock_disabled_toast") || "应用锁已关闭");
+        toast.success(t("app_lock_disabled_toast"));
         onSuccess?.();
         onClose();
       } catch {
-        setError(t("common_error") || "操作失败，请重试");
+        setError(t("common_error"));
       } finally {
         setSubmitting(false);
       }
@@ -240,12 +240,12 @@ export function AppLockSetupDialog({
     // 2. 修改模式下校验原身份（若原锁为密码）
     if (mode === "change" && appLockType === "password") {
       if (!oldPassword.trim()) {
-        setError(t("app_lock_err_current_required") || "请输入当前密码以验证身份");
+        setError(t("app_lock_err_current_required"));
         return;
       }
       const isValid = await verifyAppLockPassword(oldPassword, appLockPasswordHash);
       if (!isValid) {
-        setError(t("app_lock_err_old_wrong") || "当前密码错误");
+        setError(t("app_lock_err_old_wrong"));
         return;
       }
     }
@@ -253,7 +253,7 @@ export function AppLockSetupDialog({
     // 3. 图案锁保存
     if (selectedType === "pattern") {
       if (!confirmedPattern) {
-        setError(t("app_lock_pattern_draw") || "请绘制解锁图案");
+        setError(t("app_lock_pattern_draw"));
         return;
       }
       setSubmitting(true);
@@ -263,8 +263,8 @@ export function AppLockSetupDialog({
         setAppLock(true, hash, "pattern");
         toast.success(
           mode === "change"
-            ? t("app_lock_pattern_changed_toast") || "九点图案锁已成功修改"
-            : t("app_lock_pattern_enabled_toast") || "九点图案锁已成功启用",
+            ? t("app_lock_pattern_changed_toast")
+            : t("app_lock_pattern_enabled_toast"),
         );
         onSuccess?.();
         onClose();
@@ -272,7 +272,7 @@ export function AppLockSetupDialog({
           setTimeout(() => lockApp(), 100);
         }
       } catch {
-        setError(t("common_error") || "保存失败，请重试");
+        setError(t("common_error"));
       } finally {
         setSubmitting(false);
       }
@@ -281,11 +281,11 @@ export function AppLockSetupDialog({
 
     // 4. 密码锁保存
     if (!newPassword.trim()) {
-      setError(t("app_lock_err_new_required") || "请输入新密码");
+      setError(t("app_lock_err_new_required"));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError(t("app_lock_err_mismatch") || "两次输入的密码不一致");
+      setError(t("app_lock_err_mismatch"));
       return;
     }
     setSubmitting(true);
@@ -294,8 +294,8 @@ export function AppLockSetupDialog({
       setAppLock(true, newHash, "password");
       toast.success(
         mode === "change"
-          ? t("app_lock_changed_toast") || "应用锁密码已成功修改"
-          : t("app_lock_enabled_toast") || "应用锁已成功启用",
+          ? t("app_lock_changed_toast")
+          : t("app_lock_enabled_toast"),
       );
       onSuccess?.();
       onClose();
@@ -303,39 +303,30 @@ export function AppLockSetupDialog({
         setTimeout(() => lockApp(), 100);
       }
     } catch {
-      setError(t("common_error") || "保存失败，请重试");
+      setError(t("common_error"));
     } finally {
       setSubmitting(false);
     }
   };
 
   const getTitle = () => {
-    if (mode === "disable") return t("app_lock_disable_title") || "关闭应用锁";
+    if (mode === "disable") return t("app_lock_disable_title");
     if (mode === "change") {
       return selectedType === "pattern"
-        ? t("app_lock_change_pattern_btn") || "修改九点图案锁"
-        : t("app_lock_change_title") || "修改应用锁密码";
+        ? t("app_lock_change_pattern_btn")
+        : t("app_lock_change_title");
     }
-    return t("app_lock_setup_title") || "设置应用锁";
+    return t("app_lock_setup_title");
   };
 
   const getDescription = () => {
     if (mode === "disable") {
-      return (
-        t("app_lock_disable_desc") ||
-        "请输入当前应用锁密码以验证操作权限，关闭后将不再对界面进行离席锁定。"
-      );
+      return t("app_lock_disable_desc");
     }
     if (mode === "change") {
-      return (
-        t("app_lock_change_desc") ||
-        "输入原密码验证后设置新的应用锁密码或 PIN 码。"
-      );
+      return t("app_lock_change_desc");
     }
-    return (
-      t("app_lock_setup_desc") ||
-      "设置应用锁后，离开工位可一键锁定整个客户端，防止他人误触或窥视，后台所有 SSH 会话与任务持续运行。"
-    );
+    return t("app_lock_setup_desc");
   };
 
   // 是否需要先验证原图案锁（在 change 或 disable 模式下）
@@ -387,7 +378,7 @@ export function AppLockSetupDialog({
           {needsVerifyOldPattern ? (
             <div className="flex flex-col items-center py-4">
               <p className="text-xs font-medium text-muted-foreground mb-2">
-                {t("app_lock_pattern_verify_current") || "请绘制当前图案以验证身份"}
+                {t("app_lock_pattern_verify_current")}
               </p>
               <PatternLock
                 size={220}
@@ -408,7 +399,7 @@ export function AppLockSetupDialog({
                   className="w-full h-8 text-xs"
                   onClick={onClose}
                 >
-                  {t("common_cancel") || "取消"}
+                  {t("common_cancel")}
                 </Button>
               </div>
             </div>
@@ -433,7 +424,7 @@ export function AppLockSetupDialog({
                       )}
                     >
                       <Lock className="h-3 w-3" />
-                      <span>{t("app_lock_type_password") || "密码 / PIN"}</span>
+                      <span>{t("app_lock_type_password")}</span>
                     </button>
                     <button
                       type="button"
@@ -450,7 +441,7 @@ export function AppLockSetupDialog({
                       )}
                     >
                       <Grid3X3 className="h-3 w-3" />
-                      <span>{t("app_lock_type_pattern") || "九点图案锁"}</span>
+                      <span>{t("app_lock_type_pattern")}</span>
                     </button>
                   </div>
                 </div>
@@ -462,15 +453,13 @@ export function AppLockSetupDialog({
                 {mode === "change" && appLockType === "password" && (
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-muted-foreground block text-left">
-                      {t("app_lock_old_pwd_label") || "当前密码"}
+                      {t("app_lock_old_pwd_label")}
                     </label>
                     <div className="relative">
                       <Input
                         ref={inputRef}
                         type={showOldPassword ? "text" : "password"}
-                        placeholder={
-                          t("app_lock_old_pwd_placeholder") || "输入当前正在使用的密码"
-                        }
+                        placeholder={t("app_lock_old_pwd_placeholder")}
                         value={oldPassword}
                         onChange={(e) => {
                           setOldPassword(e.target.value);
@@ -499,15 +488,13 @@ export function AppLockSetupDialog({
                 {mode === "disable" && appLockType === "password" && (
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-muted-foreground block text-left">
-                      {t("app_lock_old_pwd_label") || "当前密码"}
+                      {t("app_lock_old_pwd_label")}
                     </label>
                     <div className="relative">
                       <Input
                         ref={inputRef}
                         type={showOldPassword ? "text" : "password"}
-                        placeholder={
-                          t("app_lock_old_pwd_placeholder") || "输入当前正在使用的密码"
-                        }
+                        placeholder={t("app_lock_old_pwd_placeholder")}
                         value={oldPassword}
                         onChange={(e) => {
                           setOldPassword(e.target.value);
@@ -538,8 +525,8 @@ export function AppLockSetupDialog({
                     <div className="flex items-center justify-between w-full px-2 mb-1.5 text-xs text-muted-foreground">
                       <span className="font-medium text-foreground">
                         {patternStep === 1
-                          ? t("app_lock_pattern_draw") || "请绘制解锁图案（至少 4 个点）"
-                          : t("app_lock_pattern_draw_confirm") || "请再次绘制图案以确认"}
+                          ? t("app_lock_pattern_draw")
+                          : t("app_lock_pattern_draw_confirm")}
                       </span>
                       {patternStep === 2 && (
                         <button
@@ -548,7 +535,7 @@ export function AppLockSetupDialog({
                           className="flex items-center gap-1 text-[11px] text-primary hover:underline underline-offset-2"
                         >
                           <RotateCcw className="h-3 w-3" />
-                          <span>{t("app_lock_pattern_redraw") || "重新绘制"}</span>
+                          <span>{t("app_lock_pattern_redraw")}</span>
                         </button>
                       )}
                     </div>
@@ -565,7 +552,7 @@ export function AppLockSetupDialog({
                     {confirmedPattern && (
                       <p className="text-[11px] font-medium text-emerald-500 flex items-center gap-1 mt-2 animate-in fade-in duration-150">
                         <Check className="h-3 w-3" />
-                        <span>{t("app_lock_pattern_matched") || "图案一致"}</span>
+                        <span>{t("app_lock_pattern_matched")}</span>
                       </p>
                     )}
                   </div>
@@ -577,16 +564,14 @@ export function AppLockSetupDialog({
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-muted-foreground block text-left">
                         {mode === "change"
-                          ? t("app_lock_new_pwd_label") || "新密码 / PIN"
-                          : t("app_lock_pwd_label") || "解锁密码 / PIN"}
+                          ? t("app_lock_new_pwd_label")
+                          : t("app_lock_pwd_label")}
                       </label>
                       <div className="relative">
                         <Input
                           ref={mode === "setup" ? inputRef : undefined}
                           type={showNewPassword ? "text" : "password"}
-                          placeholder={
-                            t("app_lock_pwd_placeholder") || "设置应用锁密码"
-                          }
+                          placeholder={t("app_lock_pwd_placeholder")}
                           value={newPassword}
                           onChange={(e) => {
                             setNewPassword(e.target.value);
@@ -612,15 +597,15 @@ export function AppLockSetupDialog({
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-muted-foreground block text-left">
-                        {t("app_lock_pwd_confirm") || "再次确认密码"}
+                        {t("app_lock_pwd_confirm")}
                       </label>
                       <div className="relative">
                         <Input
                           type={showConfirmPassword ? "text" : "password"}
                           placeholder={
                             mode === "setup"
-                              ? t("app_lock_pwd_confirm_placeholder") || "再次输入上方密码"
-                              : t("app_lock_new_pwd_confirm_ph") || "再次输入新密码"
+                              ? t("app_lock_pwd_confirm_placeholder")
+                              : t("app_lock_new_pwd_confirm_ph")
                           }
                           value={confirmPassword}
                           onChange={(e) => {
@@ -652,19 +637,19 @@ export function AppLockSetupDialog({
                       {isMatch && (
                         <p className="text-[11px] font-medium text-emerald-500 flex items-center gap-1 mt-1 animate-in fade-in duration-150 text-left">
                           <Check className="h-3 w-3" />
-                          <span>{t("app_lock_pwd_matched") || "密码一致"}</span>
+                          <span>{t("app_lock_pwd_matched")}</span>
                         </p>
                       )}
                       {isMismatch && (
                         <p className="text-[11px] font-medium text-destructive flex items-center gap-1 mt-1 animate-in fade-in duration-150 text-left">
-                          <span>{t("app_lock_err_mismatch") || "两次输入的密码不一致"}</span>
+                          <span>{t("app_lock_err_mismatch")}</span>
                         </p>
                       )}
                     </div>
                   </>
                 )}
 
-                {error && (!isMismatch || error !== (t("app_lock_err_mismatch") || "两次输入的密码不一致")) && (
+                {error && (!isMismatch || error !== t("app_lock_err_mismatch")) && (
                   <p className="text-xs font-medium text-destructive animate-in fade-in duration-150 text-center">
                     {error}
                   </p>
@@ -681,7 +666,7 @@ export function AppLockSetupDialog({
                   onClick={onClose}
                   disabled={submitting}
                 >
-                  {t("common_cancel") || "取消"}
+                  {t("common_cancel")}
                 </Button>
                 <Button
                   type="submit"
@@ -697,10 +682,10 @@ export function AppLockSetupDialog({
                   }
                 >
                   {mode === "disable"
-                    ? t("app_lock_confirm_disable_btn") || "确认关闭"
+                    ? t("app_lock_confirm_disable_btn")
                     : lockImmediatelyOnSetup
-                      ? t("app_lock_confirm_and_lock_btn") || "保存并锁定"
-                      : t("common_save") || "保存"}
+                      ? t("app_lock_confirm_and_lock_btn")
+                      : t("common_save")}
                 </Button>
               </div>
             </>

@@ -13,6 +13,7 @@
 
 import { backend } from '@/services/api'
 import { useAppStore } from '@/store'
+import { translate } from '@/i18n'
 import { getServerConnectionFlags } from '@/services/connection-targets'
 import type { Server, ServerGroup, SystemMetrics } from '@/types'
 
@@ -70,8 +71,9 @@ export const SAFE_PROBE_COMMANDS = {
   /**
    * Linux 运行容器状态探测 (Docker / Podman，只读查看，无写操作)
    */
-  linuxContainer:
-    'docker ps --format "table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || podman ps --format "table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || echo "未检测到运行中的 Docker/Podman 容器"',
+  get linuxContainer(): string {
+    return `docker ps --format "table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || podman ps --format "table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || echo "${translate('ai_svc_probe_no_containers')}"`
+  },
 
   /**
    * Linux 端口与网络监听状态 (ss / netstat 只读，限前 25 行)
@@ -162,9 +164,9 @@ export function formatSystemMetricsSummary(
   // 采集失败/不支持的主机返回的全 0 结构不能作为诊断依据注入模型上下文
   if (metrics.metricsAvailable === false) {
     return [
-      '【系统指标采集状态】',
-      '- 该主机本次指标采集失败或不支持（远端只读命令无有效输出）',
-      '- 请勿把 0 值当作真实负载，请依据实时指令输出或主机侧工具判断',
+      translate('ai_svc_probe_metrics_status_header'),
+      translate('ai_svc_probe_metrics_status_failed'),
+      translate('ai_svc_probe_metrics_status_hint'),
     ].join('\n')
   }
 
@@ -172,27 +174,27 @@ export function formatSystemMetricsSummary(
 
   // 1. CPU / 负载
   if (metric === 'cpu' || metric === 'all') {
-    const usage = metrics.cpuUsage !== undefined ? metrics.cpuUsage.toFixed(1) + '%' : '未知'
+    const usage = metrics.cpuUsage !== undefined ? metrics.cpuUsage.toFixed(1) + '%' : translate('ai_svc_probe_unknown')
     const loads =
       metrics.cpuLoad && metrics.cpuLoad.length > 0
         ? metrics.cpuLoad.map((v) => Number(v).toFixed(2)).join(', ')
         : null
-    lines.push(`【CPU 与系统负载】`)
-    lines.push(`- CPU 总使用率: ${usage}`)
+    lines.push(translate('ai_svc_probe_cpu_header'))
+    lines.push(translate('ai_svc_probe_cpu_usage', { usage }))
     if (loads) {
-      lines.push(`- 系统平均负载 (1/5/15分钟): ${loads}`)
+      lines.push(translate('ai_svc_probe_cpu_load', { loads }))
     }
     if (metrics.uptime) {
       const days = Math.floor(metrics.uptime / 86400)
       const hours = Math.floor((metrics.uptime % 86400) / 3600)
       const mins = Math.floor((metrics.uptime % 3600) / 60)
-      lines.push(`- 连续运行时间 (Uptime): ${days}天 ${hours}小时 ${mins}分钟`)
+      lines.push(translate('ai_svc_probe_uptime', { days, hours, mins }))
     }
   }
 
   // 2. 内存
   if (metric === 'memory' || metric === 'all') {
-    lines.push(`【内存指标】`)
+    lines.push(translate('ai_svc_probe_mem_header'))
     const totalGb = metrics.memoryTotal ? metrics.memoryTotal.toFixed(1) : '0'
     const usedGb = metrics.memoryUsed ? metrics.memoryUsed.toFixed(1) : '0'
     const memPct =
@@ -200,14 +202,14 @@ export function formatSystemMetricsSummary(
         ? (((metrics.memoryUsed || 0) / metrics.memoryTotal) * 100).toFixed(1) + '%'
         : metrics.memPressure !== undefined
           ? (metrics.memPressure * 100).toFixed(1) + '%'
-          : '未知'
+          : translate('ai_svc_probe_unknown')
     const availGb =
       metrics.memoryTotal && metrics.memoryUsed !== undefined
         ? Math.max(0, metrics.memoryTotal - metrics.memoryUsed).toFixed(1)
         : '0'
 
     lines.push(
-      `- 物理内存: 已使用 ${usedGb} GB / 总计 ${totalGb} GB (占用率: ${memPct}, 剩余可用: 约 ${availGb} GB)`,
+      translate('ai_svc_probe_mem_physical', { used: usedGb, total: totalGb, pct: memPct, avail: availGb }),
     )
 
     if (metrics.swapTotal && metrics.swapTotal > 0) {
@@ -216,20 +218,20 @@ export function formatSystemMetricsSummary(
       const swapPct =
         (((metrics.swapUsed || 0) / metrics.swapTotal) * 100).toFixed(1) + '%'
       lines.push(
-        `- 交换分区 (Swap): 已使用 ${swapUsedGb} GB / 总计 ${swapTotalGb} GB (使用率: ${swapPct})`,
+        translate('ai_svc_probe_mem_swap', { used: swapUsedGb, total: swapTotalGb, pct: swapPct }),
       )
     }
   }
 
   // 3. 磁盘
   if (metric === 'disk' || metric === 'all') {
-    lines.push(`【磁盘存储指标】`)
+    lines.push(translate('ai_svc_probe_disk_header'))
     const disks = metrics.disks || []
     const physicalDisks = disks.filter((d) => d.category === 'disk' || !d.category)
     const targetDisks = physicalDisks.length > 0 ? physicalDisks : disks.slice(0, 5)
 
     if (targetDisks.length === 0) {
-      lines.push(`- 暂未采集到物理磁盘挂载信息`)
+      lines.push(translate('ai_svc_probe_disk_empty'))
     } else {
       for (const d of targetDisks) {
         const total = d.total ? d.total.toFixed(1) : '0'
@@ -237,7 +239,14 @@ export function formatSystemMetricsSummary(
         const avail = d.available ? d.available.toFixed(1) : '0'
         const pct = d.usePercent !== undefined ? d.usePercent.toFixed(1) + '%' : '0%'
         lines.push(
-          `- 挂载点 ${d.mountPoint || '/'}: 已用 ${used} GB / 总计 ${total} GB (使用率: ${pct}, 可用: ${avail} GB) [${d.filesystem || ''}]`,
+          translate('ai_svc_probe_disk_mount', {
+            mount: d.mountPoint || '/',
+            used,
+            total,
+            pct,
+            avail,
+            fs: d.filesystem || '',
+          }),
         )
       }
     }
@@ -251,7 +260,7 @@ export function formatSystemMetricsSummary(
  * 绝不包含密码、密钥、端口转发私密凭据
  */
 export function buildServerInventory(servers: Server[], serverGroups: ServerGroup[]): string {
-  if (!servers || servers.length === 0) return '（暂无已纳管的服务器）'
+  if (!servers || servers.length === 0) return translate('ai_svc_probe_inv_empty')
 
   const groupMap = new Map<string, string>()
   for (const g of serverGroups) {
@@ -261,10 +270,17 @@ export function buildServerInventory(servers: Server[], serverGroups: ServerGrou
   return servers
     .slice(0, 30) // 限制展示上限，节约 token
     .map((s) => {
-      const groupName = s.groupId ? groupMap.get(s.groupId) || '默认分组' : '根目录/未分组'
+      const groupName = s.groupId
+        ? groupMap.get(s.groupId) || translate('ai_svc_probe_inv_default_group')
+        : translate('ai_svc_probe_inv_ungrouped')
       const targetType = s.targetType || 'linux'
       const osDetail = s.osInfo ? ` (${s.osInfo})` : s.osType ? ` (${s.osType})` : ''
-      return `- ${s.name} (IP/Host: ${s.host}, 分组: ${groupName}, 系统: ${targetType}${osDetail})`
+      return translate('ai_svc_probe_inv_item', {
+        name: s.name,
+        host: s.host,
+        group: groupName,
+        os: `${targetType}${osDetail}`,
+      })
     })
     .join('\n')
 }
@@ -409,7 +425,7 @@ export function resolveProbePlan(
     return {
       shouldProbe: false,
       targetServers: [],
-      targetExplanation: '未找到可探测的服务器',
+      targetExplanation: translate('ai_svc_probe_plan_none'),
       metric,
     }
   }
@@ -431,7 +447,7 @@ export function resolveProbePlan(
       return {
         shouldProbe: true,
         targetServers: groupServers.slice(0, 10), // 最多一次探测 10 台，保证在 2 秒内完成
-        targetExplanation: `【${matchedGroup.name}】分组 (${groupServers.length} 台服务器)`,
+        targetExplanation: translate('ai_svc_probe_plan_group', { name: matchedGroup.name, count: groupServers.length }),
         metric,
       }
     }
@@ -452,7 +468,7 @@ export function resolveProbePlan(
     return {
       shouldProbe: true,
       targetServers: matchedServers.slice(0, 5),
-      targetExplanation: `指定服务器: ${matchedServers.map((s) => s.name || s.host).join(', ')}`,
+      targetExplanation: translate('ai_svc_probe_plan_named', { servers: matchedServers.map((s) => s.name || s.host).join(', ') }),
       metric,
     }
   }
@@ -477,7 +493,7 @@ export function resolveProbePlan(
     return {
       shouldProbe: true,
       targetServers: targetList,
-      targetExplanation: `集群服务器 (共 ${targetList.length} 台)`,
+      targetExplanation: translate('ai_svc_probe_plan_cluster', { count: targetList.length }),
       metric,
     }
   }
@@ -500,7 +516,7 @@ export function resolveProbePlan(
         return {
           shouldProbe: true,
           targetServers: [currentServer],
-          targetExplanation: `当前工作区服务器: ${currentServer.name || currentServer.host}`,
+          targetExplanation: translate('ai_svc_probe_plan_workspace', { target: currentServer.name || currentServer.host }),
           metric,
         }
       }
@@ -509,7 +525,7 @@ export function resolveProbePlan(
     return {
       shouldProbe: false,
       targetServers: [],
-      targetExplanation: '当前未连接任何活动服务器终端',
+      targetExplanation: translate('ai_svc_probe_plan_no_active'),
       metric,
     }
   }
@@ -519,7 +535,7 @@ export function resolveProbePlan(
     return {
       shouldProbe: false,
       targetServers: [],
-      targetExplanation: '当前未连接任何活动服务器终端',
+      targetExplanation: translate('ai_svc_probe_plan_no_active'),
       metric,
     }
   }
@@ -531,7 +547,7 @@ export function resolveProbePlan(
       return {
         shouldProbe: true,
         targetServers: [activeServer],
-        targetExplanation: `当前服务器: ${activeServer.name || activeServer.host}`,
+        targetExplanation: translate('ai_svc_probe_plan_current', { target: activeServer.name || activeServer.host }),
         metric,
       }
     }
@@ -588,7 +604,7 @@ export async function executeSafeProbe(
         host: s.host,
         success: false,
         output: '',
-        error: '当前环境未连接桌面 SSH 运行时引擎，无法获取实时指标',
+        error: translate('ai_svc_probe_no_desktop_ssh'),
       })),
     }
   }
@@ -656,7 +672,7 @@ export async function executeSafeProbe(
           const timeoutMs = 4500
           let timeoutId: ReturnType<typeof setTimeout> | undefined
           const timeoutPromise = new Promise<never>((_, reject) => {
-            timeoutId = setTimeout(() => reject(new Error('采集超时')), timeoutMs)
+            timeoutId = setTimeout(() => reject(new Error(translate('ai_svc_probe_collect_timeout'))), timeoutMs)
           })
 
           let metricsResult: PromiseSettledResult<unknown>
@@ -665,10 +681,10 @@ export async function executeSafeProbe(
             ;[metricsResult, cmdResult] = await Promise.allSettled([
               backend?.metrics?.collect
                 ? Promise.race([backend.metrics.collect(activeConnId), timeoutPromise])
-                : Promise.reject(new Error('无 metrics 采集器')),
+                : Promise.reject(new Error(translate('ai_svc_probe_no_metrics_collector'))),
               backend?.ssh?.execute
                 ? Promise.race([backend.ssh.execute(activeConnId, cmd), timeoutPromise])
-                : Promise.reject(new Error('无 ssh 执行器')),
+                : Promise.reject(new Error(translate('ai_svc_probe_no_ssh_executor'))),
             ])
           } finally {
             // race 已 settle 后必须清掉定时器，否则每次采集都留下一个 4.5s 悬挂回调
@@ -691,7 +707,10 @@ export async function executeSafeProbe(
             }
           }
 
-          const combined = [structuredSummary, rawOutput ? `【只读指令实时输出】\n${rawOutput}` : '']
+          const combined = [
+            structuredSummary,
+            rawOutput ? `${translate('ai_svc_probe_realtime_cmd_output')}\n${rawOutput}` : '',
+          ]
             .filter(Boolean)
             .join('\n\n')
 
@@ -712,7 +731,7 @@ export async function executeSafeProbe(
             host: server.host,
             success: false,
             output: '',
-            error: '工作区实时通道未在指定时间内响应指标数据',
+            error: translate('ai_svc_probe_ws_no_response'),
           })
         } catch (err) {
           resultItems.push({
@@ -721,7 +740,7 @@ export async function executeSafeProbe(
             host: server.host,
             success: false,
             output: '',
-            error: (err as Error)?.message || '工作区会话指标采集异常',
+            error: (err as Error)?.message || translate('ai_svc_probe_ws_collect_error'),
           })
         }
       })(),
@@ -751,7 +770,7 @@ export async function executeSafeProbe(
                   host: server?.host || '',
                   success: isSuccess,
                   output: (item.stdout || item.stderr || '').trim(),
-                  error: isSuccess ? undefined : (item.error || '未能在10秒内建立连接或通道未响应'),
+                  error: isSuccess ? undefined : (item.error || translate('ai_svc_probe_cold_timeout')),
                 })
               }
             })
@@ -763,7 +782,7 @@ export async function executeSafeProbe(
                   host: server.host,
                   success: false,
                   output: '',
-                  error: (err as Error)?.message || '批量执行连接超时或失败',
+                  error: (err as Error)?.message || translate('ai_svc_probe_batch_failed'),
                 })
               }
             }),
@@ -787,7 +806,7 @@ export async function executeSafeProbe(
                   host: server?.host || '',
                   success: isSuccess,
                   output: (item.stdout || item.stderr || '').trim(),
-                  error: isSuccess ? undefined : (item.error || '未能在10秒内建立连接或通道未响应'),
+                  error: isSuccess ? undefined : (item.error || translate('ai_svc_probe_cold_timeout')),
                 })
               }
             })
@@ -799,7 +818,7 @@ export async function executeSafeProbe(
                   host: server.host,
                   success: false,
                   output: '',
-                  error: (err as Error)?.message || '批量执行连接超时或失败',
+                  error: (err as Error)?.message || translate('ai_svc_probe_batch_failed'),
                 })
               }
             }),
@@ -813,7 +832,7 @@ export async function executeSafeProbe(
           host: server.host,
           success: false,
           output: '',
-          error: '桌面批量 SSH 执行后端不可用',
+          error: translate('ai_svc_probe_batch_unavailable'),
         })
       }
     }
@@ -842,42 +861,54 @@ export function formatProbeReportForAI(
 ): string {
   const metricLabel =
     result.metric === 'disk'
-      ? '磁盘存储指标'
+      ? translate('ai_svc_probe_metric_disk')
       : result.metric === 'memory'
-        ? '内存占用指标'
+        ? translate('ai_svc_probe_metric_memory')
         : result.metric === 'cpu'
-          ? 'CPU与系统负载指标'
+          ? translate('ai_svc_probe_metric_cpu')
           : result.metric === 'container'
-            ? '运行中的容器状态 (Docker/Podman)'
+            ? translate('ai_svc_probe_metric_container')
             : result.metric === 'network'
-              ? '网络端口与连接监听状态'
+              ? translate('ai_svc_probe_metric_network')
               : result.metric === 'process'
-                ? '系统高占用进程列表'
-                : '全能综合健康指标'
+                ? translate('ai_svc_probe_metric_process')
+                : translate('ai_svc_probe_metric_all')
 
   const lines: string[] = []
-  lines.push(
-    `【只读指标实时探测结果】（已安全执行非阻塞只读白名单指令与系统级指标采集，无深度递归，耗时约 1~2s）`,
-  )
-  lines.push(`探测维度: ${metricLabel}`)
+  lines.push(translate('ai_svc_probe_report_header'))
+  lines.push(translate('ai_svc_probe_report_dim', { metric: metricLabel }))
   if (targetExplanation) {
-    lines.push(`探测目标范围: ${targetExplanation}`)
+    lines.push(translate('ai_svc_probe_report_target', { target: targetExplanation }))
   }
   lines.push(
-    `统计: 共探测 ${result.total} 台，成功获取指标 ${result.succeeded} 台，未能获取 ${result.failed} 台`,
+    translate('ai_svc_probe_report_stats', {
+      total: result.total,
+      succeeded: result.succeeded,
+      failed: result.failed,
+    }),
   )
   lines.push(`---`)
 
   for (const item of result.items) {
     lines.push(
-      `主机: ${item.serverName} (IP: ${item.host}) — 状态: ${item.success ? '✅ 成功获取实时指标' : '⚠️ 实时指标未命中'}`,
+      translate('ai_svc_probe_report_host_line', {
+        name: item.serverName,
+        host: item.host,
+        status: item.success
+          ? translate('ai_svc_probe_report_status_ok')
+          : translate('ai_svc_probe_report_status_miss'),
+      }),
     )
     if (item.success && item.output.trim()) {
       lines.push('```text')
       lines.push(item.output.trim())
       lines.push('```')
     } else {
-      lines.push(`原因: ${item.error || '连接超时或未开启工作区实时监控通道'}`)
+      lines.push(
+        translate('ai_svc_probe_report_reason', {
+          reason: item.error || translate('ai_svc_probe_report_default_err'),
+        }),
+      )
     }
     lines.push('')
   }

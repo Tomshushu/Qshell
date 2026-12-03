@@ -15,6 +15,7 @@ import { useTextFormatterStore } from "@/store/text-formatter-store";
 import { useAppStore } from "@/store";
 import { DEV_TOOLS, guessBestToolId } from "./tools/tool-registry";
 import { useWindowLayer } from "@/hooks/use-window-layer";
+import { useTranslation } from "@/i18n";
 
 const DEFAULT_WIDTH = 980;
 const DEFAULT_HEIGHT = 650;
@@ -94,6 +95,7 @@ function getTerminalViewportBounds(): BoundingBox {
 }
 
 export function FloatingTextFormatter() {
+  const { t } = useTranslation();
   const open = useTextFormatterStore((s) => s.open);
   const seed = useTextFormatterStore((s) => s.seed);
   const closeTextFormatter = useTextFormatterStore((s) => s.closeTextFormatter);
@@ -390,12 +392,12 @@ export function FloatingTextFormatter() {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return DEV_TOOLS;
     return DEV_TOOLS.filter(
-      (t) =>
-        t.name.toLowerCase().includes(q) ||
-        t.description.toLowerCase().includes(q) ||
-        t.keywords.some((k) => k.toLowerCase().includes(q))
+      (tool) =>
+        t(tool.nameKey).toLowerCase().includes(q) ||
+        t(tool.descriptionKey).toLowerCase().includes(q) ||
+        tool.keywords.some((k) => k.toLowerCase().includes(q))
     );
-  }, [searchQuery]);
+  }, [searchQuery, t]);
 
   const activeTool = DEV_TOOLS.find((t) => t.id === activeToolId) || DEV_TOOLS[0];
   const ActiveComponent = activeTool.component;
@@ -471,7 +473,7 @@ export function FloatingTextFormatter() {
             type="button"
             onClick={() => setSidebarCollapsed((c) => !c)}
             className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
-            title={sidebarCollapsed ? "展开工具侧边栏" : "折叠工具侧边栏 (释放编辑区宽度)"}
+            title={sidebarCollapsed ? t("dt_expand_sidebar") : t("dt_collapse_sidebar")}
           >
             {sidebarCollapsed ? <PanelLeft className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
           </button>
@@ -479,7 +481,7 @@ export function FloatingTextFormatter() {
             <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Terminal className="h-3.5 w-3.5" />
             </div>
-            <span className="text-[13px] font-semibold text-foreground">开发运维工具箱</span>
+            <span className="text-[13px] font-semibold text-foreground">{t("dt_toolbox_title")}</span>
             <span className="rounded-md border border-border bg-background/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground hidden sm:inline">
               DevTools
             </span>
@@ -491,7 +493,7 @@ export function FloatingTextFormatter() {
             type="button"
             onClick={() => setIsMaximized((m) => !m)}
             className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
-            title={isMaximized ? "还原窗口" : "最大化 (贴合终端区域，双击标题栏)"}
+            title={isMaximized ? t("dt_restore_window") : t("dt_maximize_window")}
           >
             {isMaximized ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>
@@ -499,7 +501,7 @@ export function FloatingTextFormatter() {
             type="button"
             onClick={handleClose}
             className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-            title="关闭 (Esc)"
+            title={t("dt_close_esc")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -521,7 +523,7 @@ export function FloatingTextFormatter() {
                 type="button"
                 onClick={() => setSidebarCollapsed(false)}
                 className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer transition-colors"
-                title="展开工具列表"
+                title={t("dt_expand_tool_list")}
               >
                 <PanelLeft className="h-4 w-4" />
               </button>
@@ -535,14 +537,14 @@ export function FloatingTextFormatter() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="搜索工具..."
+                  placeholder={t("dt_search_tools")}
                   className="h-7 w-full rounded-md border border-input bg-background pl-8 pr-7 text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
                 <button
                   type="button"
                   onClick={handlePasteAndJump}
                   className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground cursor-pointer"
-                  title="读取剪贴板并跳转"
+                  title={t("dt_paste_and_jump")}
                 >
                   <ClipboardPaste className="h-3 w-3" />
                 </button>
@@ -551,7 +553,7 @@ export function FloatingTextFormatter() {
                 type="button"
                 onClick={() => setSidebarCollapsed(true)}
                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer transition-colors"
-                title="折叠工具列表 (释放编辑器宽度)"
+                title={t("dt_collapse_tool_list")}
               >
                 <PanelLeftClose className="h-3.5 w-3.5" />
               </button>
@@ -563,6 +565,8 @@ export function FloatingTextFormatter() {
             {filteredTools.map((tool) => {
               const Icon = tool.icon;
               const isActive = tool.id === activeToolId;
+              const toolName = t(tool.nameKey);
+              const toolDesc = t(tool.descriptionKey);
               if (sidebarCollapsed) {
                 return (
                   <button
@@ -572,7 +576,7 @@ export function FloatingTextFormatter() {
                       setActiveToolId(tool.id);
                       playSound(SoundType.Click);
                     }}
-                    title={`${tool.name} — ${tool.description}`}
+                    title={`${toolName} — ${toolDesc}`}
                     className={cn(
                       "group relative flex h-9 w-9 mx-auto items-center justify-center rounded-lg transition-colors cursor-pointer select-none",
                       isActive
@@ -617,7 +621,7 @@ export function FloatingTextFormatter() {
                       isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
                     )}
                   />
-                  <span className="truncate">{tool.name}</span>
+                  <span className="truncate">{toolName}</span>
                 </button>
               );
             })}
@@ -625,13 +629,13 @@ export function FloatingTextFormatter() {
             {filteredTools.length === 0 && (
               <div className="flex flex-col items-center gap-1.5 py-10 text-center">
                 <Search className="h-5 w-5 text-muted-foreground/60" />
-                <span className="text-xs text-muted-foreground">没有匹配的工具</span>
+                <span className="text-xs text-muted-foreground">{t("dt_no_matching_tools")}</span>
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
                   className="text-xs text-primary hover:underline cursor-pointer"
                 >
-                  清除搜索
+                  {t("dt_clear_search")}
                 </button>
               </div>
             )}
@@ -639,8 +643,8 @@ export function FloatingTextFormatter() {
 
           {!sidebarCollapsed && (
             <div className="flex shrink-0 select-none items-center justify-between border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
-              <span>Ctrl+F 搜索</span>
-              <span className="tabular-nums">{filteredTools.length} 个工具</span>
+              <span>{t("dt_ctrl_f_search")}</span>
+              <span className="tabular-nums">{t("dt_tool_count", { count: filteredTools.length })}</span>
             </div>
           )}
         </div>
@@ -655,14 +659,14 @@ export function FloatingTextFormatter() {
                   return <ActiveIcon className="h-4 w-4 shrink-0 text-primary" />;
                 })()}
                 <span className="truncate text-[13px] font-semibold text-foreground">
-                  {activeTool.name}
+                  {t(activeTool.nameKey)}
                 </span>
                 <span className="hidden truncate text-xs text-muted-foreground md:inline">
-                  — {activeTool.description}
+                  — {t(activeTool.descriptionKey)}
                 </span>
               </div>
               <span className="hidden shrink-0 rounded-md border border-border px-2 py-0.5 text-[10px] text-muted-foreground lg:inline">
-                {activeTool.categoryLabel}
+                {t(activeTool.categoryLabelKey)}
               </span>
             </div>
           )}

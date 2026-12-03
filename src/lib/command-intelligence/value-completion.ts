@@ -10,11 +10,22 @@
  * 引擎在「位置参数」或「参数值」阶段调用 getStaticValues，命中则直接展示。
  */
 
+import { translate } from '@/i18n'
+
 export interface ValueSuggestion {
   /** 补全插入文本 */
   insertText: string
   /** 说明 */
   desc: string
+}
+
+function createValueSuggestion(insertText: string, descKey: string): ValueSuggestion {
+  return {
+    insertText,
+    get desc() {
+      return translate(descKey)
+    },
+  }
 }
 
 /**
@@ -26,27 +37,27 @@ export interface ValueSuggestion {
 export const STATIC_VALUES: Record<string, ValueSuggestion[]> = {
   // chmod 权限模式
   chmod: [
-    { insertText: '755', desc: 'rwxr-xr-x · 目录/脚本常用' },
-    { insertText: '644', desc: 'rw-r--r-- · 普通文件常用' },
-    { insertText: '600', desc: 'rw------- · 私密文件' },
-    { insertText: '700', desc: 'rwx------ · 私密目录' },
-    { insertText: '640', desc: 'rw-r----- · 组可读' },
-    { insertText: '775', desc: 'rwxrwxr-x · 组可写目录' },
-    { insertText: '664', desc: 'rw-rw-r-- · 组可写文件' },
-    { insertText: '777', desc: 'rwxrwxrwx · 全开放（慎用）' },
-    { insertText: '+x', desc: '追加可执行权限' },
-    { insertText: 'u+x', desc: '所有者追加可执行' },
-    { insertText: 'g+w', desc: '组追加写权限' },
-    { insertText: 'o-r', desc: '其他移除读权限' },
-    { insertText: 'a+r', desc: '所有人追加读权限' },
-    { insertText: 'a-w', desc: '所有人移除写权限' },
+    createValueSuggestion('755', 'ci_ext_val_chmod_755'),
+    createValueSuggestion('644', 'ci_ext_val_chmod_644'),
+    createValueSuggestion('600', 'ci_ext_val_chmod_600'),
+    createValueSuggestion('700', 'ci_ext_val_chmod_700'),
+    createValueSuggestion('640', 'ci_ext_val_chmod_640'),
+    createValueSuggestion('775', 'ci_ext_val_chmod_775'),
+    createValueSuggestion('664', 'ci_ext_val_chmod_664'),
+    createValueSuggestion('777', 'ci_ext_val_chmod_777'),
+    createValueSuggestion('+x', 'ci_ext_val_chmod_plus_x'),
+    createValueSuggestion('u+x', 'ci_ext_val_chmod_u_plus_x'),
+    createValueSuggestion('g+w', 'ci_ext_val_chmod_g_plus_w'),
+    createValueSuggestion('o-r', 'ci_ext_val_chmod_o_minus_r'),
+    createValueSuggestion('a+r', 'ci_ext_val_chmod_a_plus_r'),
+    createValueSuggestion('a-w', 'ci_ext_val_chmod_a_minus_w'),
   ],
   // umask 掩码
   umask: [
-    { insertText: '022', desc: '默认：文件 644 / 目录 755' },
-    { insertText: '077', desc: '私密：文件 600 / 目录 700' },
-    { insertText: '002', desc: '组共享：文件 664 / 目录 775' },
-    { insertText: '007', desc: '组私密：文件 660 / 目录 770' },
+    createValueSuggestion('022', 'ci_ext_val_umask_022'),
+    createValueSuggestion('077', 'ci_ext_val_umask_077'),
+    createValueSuggestion('002', 'ci_ext_val_umask_002'),
+    createValueSuggestion('007', 'ci_ext_val_umask_007'),
   ],
 }
 
@@ -59,45 +70,45 @@ export const STATIC_VALUES: Record<string, ValueSuggestion[]> = {
 export const PARAM_STATIC_VALUES: Record<string, ValueSuggestion[]> = {
   // docker logs 的 --since/--until：Go duration 语法（h/m/s，不支持 d）
   'docker logs --since': [
-    { insertText: '1h', desc: '最近 1 小时' },
-    { insertText: '6h', desc: '最近 6 小时' },
-    { insertText: '12h', desc: '最近 12 小时' },
-    { insertText: '24h', desc: '最近 24 小时' },
-    { insertText: '72h', desc: '最近 3 天' },
-    { insertText: '168h', desc: '最近 7 天' },
+    createValueSuggestion('1h', 'ci_ext_val_last_1h'),
+    createValueSuggestion('6h', 'ci_ext_val_last_6h'),
+    createValueSuggestion('12h', 'ci_ext_val_last_12h'),
+    createValueSuggestion('24h', 'ci_ext_val_last_24h'),
+    createValueSuggestion('72h', 'ci_ext_val_last_3d'),
+    createValueSuggestion('168h', 'ci_ext_val_last_7d'),
   ],
   'docker logs --until': [
-    { insertText: '1h', desc: '截至 1 小时前' },
-    { insertText: '24h', desc: '截至 24 小时前' },
-    { insertText: '72h', desc: '截至 3 天前' },
-    { insertText: '168h', desc: '截至 7 天前' },
+    createValueSuggestion('1h', 'ci_ext_val_until_1h'),
+    createValueSuggestion('24h', 'ci_ext_val_until_24h'),
+    createValueSuggestion('72h', 'ci_ext_val_until_3d'),
+    createValueSuggestion('168h', 'ci_ext_val_until_7d'),
   ],
   // journalctl 的 --since/--until：systemd time 语法（today/yesterday/相对时间）
   'journalctl --since': [
-    { insertText: 'today', desc: '今天 00:00 起' },
-    { insertText: 'yesterday', desc: '昨天 00:00 起' },
-    { insertText: '-1h', desc: '最近 1 小时' },
-    { insertText: '-24h', desc: '最近 24 小时' },
-    { insertText: '-7d', desc: '最近 7 天' },
-    { insertText: '-30d', desc: '最近 30 天' },
+    createValueSuggestion('today', 'ci_ext_val_since_today'),
+    createValueSuggestion('yesterday', 'ci_ext_val_since_yesterday'),
+    createValueSuggestion('-1h', 'ci_ext_val_last_1h'),
+    createValueSuggestion('-24h', 'ci_ext_val_last_24h'),
+    createValueSuggestion('-7d', 'ci_ext_val_last_7d'),
+    createValueSuggestion('-30d', 'ci_ext_val_last_30d'),
   ],
   'journalctl --until': [
-    { insertText: 'today', desc: '截至今天 00:00' },
-    { insertText: 'yesterday', desc: '截至昨天 00:00' },
-    { insertText: '-24h', desc: '截至 24 小时前' },
-    { insertText: '-7d', desc: '截至 7 天前' },
+    createValueSuggestion('today', 'ci_ext_val_until_today'),
+    createValueSuggestion('yesterday', 'ci_ext_val_until_yesterday'),
+    createValueSuggestion('-24h', 'ci_ext_val_until_24h'),
+    createValueSuggestion('-7d', 'ci_ext_val_until_7d'),
   ],
   // kill -s 的信号名（kill -s TERM <pid>）
   'kill -s': [
-    { insertText: 'TERM', desc: 'SIGTERM · 优雅终止（默认）' },
-    { insertText: 'KILL', desc: 'SIGKILL · 强制终止' },
-    { insertText: 'HUP', desc: 'SIGHUP · 重载配置' },
-    { insertText: 'INT', desc: 'SIGINT · 中断（Ctrl+C）' },
-    { insertText: 'QUIT', desc: 'SIGQUIT · 退出并核心转储' },
-    { insertText: 'USR1', desc: 'SIGUSR1 · 用户自定义（如 nginx 重开日志）' },
-    { insertText: 'USR2', desc: 'SIGUSR2 · 用户自定义（如 nginx 平滑重启）' },
-    { insertText: 'STOP', desc: 'SIGSTOP · 暂停进程' },
-    { insertText: 'CONT', desc: 'SIGCONT · 恢复进程' },
+    createValueSuggestion('TERM', 'ci_ext_val_sig_term'),
+    createValueSuggestion('KILL', 'ci_ext_val_sig_kill'),
+    createValueSuggestion('HUP', 'ci_ext_val_sig_hup'),
+    createValueSuggestion('INT', 'ci_ext_val_sig_int'),
+    createValueSuggestion('QUIT', 'ci_ext_val_sig_quit'),
+    createValueSuggestion('USR1', 'ci_ext_val_sig_usr1'),
+    createValueSuggestion('USR2', 'ci_ext_val_sig_usr2'),
+    createValueSuggestion('STOP', 'ci_ext_val_sig_stop'),
+    createValueSuggestion('CONT', 'ci_ext_val_sig_cont'),
   ],
 }
 

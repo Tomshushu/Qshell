@@ -147,7 +147,7 @@ export function HistoryTab({
             <table className="w-full text-left text-xs border-collapse">
               <thead className="sticky top-0 bg-muted/95 backdrop-blur-xs z-10">
                 <tr className="border-b border-border/60 text-muted-foreground text-[11px] font-medium">
-                  <th className="py-2.5 px-3 w-10 text-center">对比</th>
+                  <th className="py-2.5 px-3 w-10 text-center">{t('net_ext_hist_compare')}</th>
                   <th className="py-2.5 px-3">{t('net_hist_target')}</th>
                   <th className="py-2.5 px-3">{t('net_hist_status')}</th>
                   <th className="py-2.5 px-3">{t('net_diag_failed_layer')}</th>
@@ -215,21 +215,21 @@ export function HistoryTab({
                                 variant="ghost"
                                 size="sm"
                                 className="h-6 px-1.5 text-[10px] text-muted-foreground hover:text-foreground gap-1"
-                                title="导出报告 (HTML/JSON/CSV)"
+                                title={t('net_ext_export_report_tip')}
                               >
                                 <Download className="h-3 w-3" />
-                                <span>导出</span>
+                                <span>{t('net_ext_export_btn')}</span>
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="text-xs">
                               <DropdownMenuItem onClick={() => handleExport(r.id, 'html')} className="cursor-pointer">
-                                HTML 网页报告 (.html)
+                                {t('net_ext_export_html')}
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleExport(r.id, 'json')} className="cursor-pointer">
-                                JSON 原始数据 (.json)
+                                {t('net_ext_export_json')}
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleExport(r.id, 'csv')} className="cursor-pointer">
-                                CSV 数据表格 (.csv)
+                                {t('net_ext_export_csv')}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -259,7 +259,7 @@ export function HistoryTab({
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold flex items-center gap-2">
               <Activity className="h-4 w-4 text-primary" />
-              <span>体检记录详情: {activeRun?.spec.target}</span>
+              <span>{t('net_ext_hist_detail_title', { target: activeRun?.spec.target ?? '' })}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -270,7 +270,7 @@ export function HistoryTab({
               )}
               <div className="space-y-2">
                 <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                  分层流水线记录
+                  {t('net_ext_hist_pipeline_title')}
                 </span>
                 <LayerPipeline steps={activeRun.steps} />
               </div>
@@ -294,7 +294,7 @@ export function HistoryTab({
               {/* Top comparison summary */}
               <div className="grid grid-cols-2 gap-3 p-3 rounded-lg border bg-muted/20 font-mono">
                 <div>
-                  <div className="text-[10px] text-muted-foreground uppercase">Run A (基准)</div>
+                  <div className="text-[10px] text-muted-foreground uppercase">{t('net_ext_diff_run_a')}</div>
                   <div className="font-bold text-foreground text-sm mt-0.5">{diffResult.runA.spec.target}</div>
                   <div className="text-muted-foreground text-[10px]">
                     {new Date(diffResult.runA.startedAt).toLocaleString()}
@@ -304,7 +304,7 @@ export function HistoryTab({
                   </Badge>
                 </div>
                 <div>
-                  <div className="text-[10px] text-muted-foreground uppercase">Run B (比对)</div>
+                  <div className="text-[10px] text-muted-foreground uppercase">{t('net_ext_diff_run_b')}</div>
                   <div className="font-bold text-foreground text-sm mt-0.5">{diffResult.runB.spec.target}</div>
                   <div className="text-muted-foreground text-[10px]">
                     {new Date(diffResult.runB.startedAt).toLocaleString()}
@@ -319,27 +319,27 @@ export function HistoryTab({
               <div className="space-y-2 font-mono">
                 {diffResult.dnsDiff && (
                   <div className="p-3 rounded-lg border bg-yellow-500/5 border-yellow-500/20">
-                    <span className="font-semibold text-foreground block mb-1">DNS 解析差异:</span>
+                    <span className="font-semibold text-foreground block mb-1">{t('net_ext_diff_dns')}</span>
                     <p className="text-muted-foreground">{diffResult.dnsDiff}</p>
                   </div>
                 )}
                 {diffResult.routeDiff && (
                   <div className="p-3 rounded-lg border bg-yellow-500/5 border-yellow-500/20">
-                    <span className="font-semibold text-foreground block mb-1">选路差异:</span>
+                    <span className="font-semibold text-foreground block mb-1">{t('net_ext_diff_route')}</span>
                     <p className="text-muted-foreground">{diffResult.routeDiff}</p>
                   </div>
                 )}
                 {diffResult.latencyDiffMs != null && (
                   <div className="p-3 rounded-lg border bg-muted/30">
-                    <span className="font-semibold text-foreground block mb-1">耗时差异:</span>
+                    <span className="font-semibold text-foreground block mb-1">{t('net_ext_diff_latency')}</span>
                     <p className="text-muted-foreground">
-                      Run B 耗时相较 Run A 变化: {diffResult.latencyDiffMs > 0 ? `+${diffResult.latencyDiffMs}ms` : `${diffResult.latencyDiffMs}ms`}
+                      {t('net_ext_diff_latency_delta', { delta: diffResult.latencyDiffMs > 0 ? `+${diffResult.latencyDiffMs}ms` : `${diffResult.latencyDiffMs}ms` })}
                     </p>
                   </div>
                 )}
                 {!diffResult.dnsDiff && !diffResult.routeDiff && (
                   <div className="p-4 text-center text-muted-foreground bg-muted/20 rounded-lg">
-                    两次体检的 DNS 解析与路由出接口一致，无明显拓扑漂移。
+                    {t('net_ext_diff_no_drift')}
                   </div>
                 )}
               </div>

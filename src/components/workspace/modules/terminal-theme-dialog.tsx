@@ -1000,7 +1000,7 @@ export function TerminalThemeDialog({ open, onOpenChange, windowMode = false, di
 
                         {/* Cursor Foreground —— 光标所在字符的前景色 */}
                         <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-2">
-                          <span className="text-[11px] font-medium" title={t('thm_cursor_fg') + '：避免亮色光标 + 亮色背景时字符看不清'}>{t('thm_cursor_fg')}</span>
+                          <span className="text-[11px] font-medium" title={`${t('thm_cursor_fg')}：${t('tm_ext_cursor_fg_hint')}`}>{t('thm_cursor_fg')}</span>
                           <div className="flex items-center gap-1.5">
                             <input
                               type="color"
@@ -1086,14 +1086,14 @@ export function TerminalThemeDialog({ open, onOpenChange, windowMode = false, di
                               }}
                               disabled={!isCustom}
                               className="w-24 h-6 text-[10px] font-mono px-1 border"
-                              placeholder="rgba() 或 #hex"
+                              placeholder={t('tm_ext_rgba_or_hex')}
                             />
                           </div>
                         </div>
 
                         {/* Selection Foreground —— 选中文本的前景色 */}
                         <div className="flex items-center justify-between gap-2 pt-1">
-                          <span className="text-[11px] font-medium text-primary" title={t('thm_selection_fg') + '：选区背景与文字色接近时保证可读'}>{t('thm_selection_fg')}</span>
+                          <span className="text-[11px] font-medium text-primary" title={`${t('thm_selection_fg')}：${t('tm_ext_selection_fg_hint')}`}>{t('thm_selection_fg')}</span>
                           <div className="flex items-center gap-1.5">
                             <input
                               type="color"
@@ -1296,13 +1296,13 @@ export function TerminalThemeDialog({ open, onOpenChange, windowMode = false, di
                             <div className="flex flex-col gap-0.5 min-w-0">
                               <span className="text-xs font-medium text-foreground truncate">
                                 {hasBgMedia
-                                  ? (editBgType === 'video' ? '当前已应用动态视频背景' : '当前已应用图片背景')
-                                  : '纯色终端背景'}
+                                  ? (editBgType === 'video' ? t('tm_ext_bg_video_applied') : t('tm_ext_bg_image_applied'))
+                                  : t('tm_ext_bg_solid')}
                               </span>
                               <span className="text-[10px] text-muted-foreground leading-tight">
                                 {hasBgMedia
-                                  ? '从下方点选其他背景即可快速切换，或点击清除恢复纯色'
-                                  : '未设置背景，可从下方点选预置背景或在图片库中上传'}
+                                  ? t('tm_ext_bg_switch_hint')
+                                  : t('tm_ext_bg_empty_hint')}
                               </span>
                             </div>
 
@@ -1312,10 +1312,10 @@ export function TerminalThemeDialog({ open, onOpenChange, windowMode = false, di
                                 size="sm"
                                 className="h-7 px-2.5 gap-1 text-[11px] text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 border-rose-500/30 shrink-0 cursor-pointer"
                                 onClick={handleClearBgImage}
-                                title="清除当前背景，恢复纯色终端"
+                                title={t('tm_ext_bg_clear_tip')}
                               >
                                 <Trash2 className="h-3 w-3" />
-                                <span>清除背景</span>
+                                <span>{t('tm_ext_bg_clear_btn')}</span>
                               </Button>
                             )}
                           </div>

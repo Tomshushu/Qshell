@@ -1,3 +1,5 @@
+import { translate } from "@/i18n";
+
 /**
  * IP / CIDR 网段计算器核心算法
  */
@@ -52,16 +54,16 @@ function toBinaryStr(long: number): string {
  */
 function getIpType(long: number): string {
   const ip = longToIp(long);
-  if (ip.startsWith("10.")) return "私有网络 (Class A, RFC 1918)";
+  if (ip.startsWith("10.")) return translate("dt_cidr_type_private_a");
   if (ip.startsWith("172.")) {
     const second = (long >>> 16) & 255;
-    if (second >= 16 && second <= 31) return "私有网络 (Class B, RFC 1918)";
+    if (second >= 16 && second <= 31) return translate("dt_cidr_type_private_b");
   }
-  if (ip.startsWith("192.168.")) return "私有网络 (Class C, RFC 1918)";
-  if (ip.startsWith("127.")) return "回环地址 (Loopback, RFC 1122)";
-  if (ip.startsWith("169.254.")) return "链路本地地址 (Link-local, RFC 3927)";
-  if (long >= ipToLong("224.0.0.0") && long <= ipToLong("239.255.255.255")) return "组播地址 (Multicast)";
-  return "公网地址 (Public IP)";
+  if (ip.startsWith("192.168.")) return translate("dt_cidr_type_private_c");
+  if (ip.startsWith("127.")) return translate("dt_cidr_type_loopback");
+  if (ip.startsWith("169.254.")) return translate("dt_cidr_type_link_local");
+  if (long >= ipToLong("224.0.0.0") && long <= ipToLong("239.255.255.255")) return translate("dt_cidr_type_multicast");
+  return translate("dt_cidr_type_public");
 }
 
 export function calculateCidr(input: string): CidrResult {
@@ -69,7 +71,7 @@ export function calculateCidr(input: string): CidrResult {
   if (!trimmed) {
     return {
       valid: false,
-      error: "请输入 IP 地址与掩码 (例如 192.168.1.1/24)",
+      error: translate("dt_cidr_err_empty"),
       ip: "",
       cidr: 24,
       netmask: "",
@@ -96,7 +98,7 @@ export function calculateCidr(input: string): CidrResult {
     if (isNaN(c) || c < 0 || c > 32) {
       return {
         valid: false,
-        error: "CIDR 掩码位必须在 0 ~ 32 之间",
+        error: translate("dt_cidr_err_mask_range"),
         ip: ipPart,
         cidr: 24,
         netmask: "",
@@ -120,7 +122,7 @@ export function calculateCidr(input: string): CidrResult {
   if (!match) {
     return {
       valid: false,
-      error: "IP 地址格式不正确，必须为合法的 IPv4 格式",
+      error: translate("dt_cidr_err_ipv4_format"),
       ip: ipPart,
       cidr: cidrPart,
       netmask: "",
@@ -142,7 +144,7 @@ export function calculateCidr(input: string): CidrResult {
     if (n < 0 || n > 255) {
       return {
         valid: false,
-        error: `IP 地址中的数值 ${n} 超出 0~255 合法范围`,
+        error: translate("dt_cidr_err_octet_range", { value: n }),
         ip: ipPart,
         cidr: cidrPart,
         netmask: "",

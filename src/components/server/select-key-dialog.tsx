@@ -11,6 +11,7 @@ import { Key as KeyIcon, Eye, EyeOff } from 'lucide-react'
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog'
 import type { ServerKeyEntry } from '@/types'
 import { backend } from '@/services/api'
+import { useTranslation } from '@/i18n'
 
 /** 脱敏显示私钥路径（仅保留根/盘符 + 文件名） */
 export function maskPath(path?: string): string {
@@ -51,6 +52,8 @@ export function SelectKeyDialog({
   authType = 'privateKey',
   onConfirm,
 }: SelectKeyDialogProps) {
+  const { t } = useTranslation()
+  const defaultKeyPrefix = t('key_ext_default_prefix')
   const [selectedIdInModal, setSelectedIdInModal] = useState<string>(
     selectedKeyId || authKeys[0]?.id || ''
   )
@@ -124,7 +127,7 @@ export function SelectKeyDialog({
   // 打开“导入私钥”子窗口（新建）
   const handleOpenImport = () => {
     setKeyModalForm({
-      name: `密钥-${authKeys.length + 1}`,
+      name: `${defaultKeyPrefix}-${authKeys.length + 1}`,
       keyType: authType === 'certificate' ? 'certificate' : 'private',
       privateKeyPath: '',
       passphrase: '',
@@ -206,7 +209,7 @@ export function SelectKeyDialog({
       const selected = await openFileDialog({
         multiple: false,
         directory: false,
-        title: '选择私钥文件',
+        title: t('key_ext_select_key_file_title'),
         filters: [
           {
             name: 'All Files / Private Keys',
@@ -219,7 +222,7 @@ export function SelectKeyDialog({
         const baseName = fileName.replace(/\.[^/.]+$/, '')
         setKeyModalForm((prev) => ({
           ...prev,
-          name: prev.name && !prev.name.startsWith('密钥-') ? prev.name : baseName,
+          name: prev.name && !prev.name.startsWith(`${defaultKeyPrefix}-`) && !prev.name.startsWith('密钥-') ? prev.name : baseName,
           privateKeyPath: selected,
         }))
       }
@@ -234,7 +237,7 @@ export function SelectKeyDialog({
       const selected = await openFileDialog({
         multiple: false,
         directory: false,
-        title: '选择 OpenSSH 证书文件 (*-cert.pub)',
+        title: t('key_ext_select_cert_file_title'),
         filters: [
           {
             name: 'OpenSSH Certificates (*.pub, *-cert.pub)',
@@ -259,7 +262,7 @@ export function SelectKeyDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-[480px] w-[min(480px,calc(100vw-2rem))] p-0 gap-0 overflow-hidden border border-border/80 bg-background rounded-xl shadow-2xl">
           <DialogHeader className="px-4 py-2.5 border-b border-border/60 bg-muted/20 flex flex-row items-center justify-between">
-            <DialogTitle className="text-xs font-semibold text-foreground">选择私钥</DialogTitle>
+            <DialogTitle className="text-xs font-semibold text-foreground">{t('key_ext_select_private_key')}</DialogTitle>
           </DialogHeader>
 
           <div className="p-4 flex gap-3 min-h-[190px]">
@@ -267,15 +270,15 @@ export function SelectKeyDialog({
             <div className="flex-1 border border-input rounded overflow-hidden flex flex-col bg-background">
               {/* 表头 */}
               <div className="grid grid-cols-12 bg-muted/40 border-b border-border/60 text-[11px] font-medium text-foreground py-1 px-2 text-center">
-                <span className="col-span-5 text-left">名称</span>
-                <span className="col-span-3">类型</span>
-                <span className="col-span-4 text-right">路径 / 长度</span>
+                <span className="col-span-5 text-left">{t('key_ext_col_name')}</span>
+                <span className="col-span-3">{t('key_ext_col_type')}</span>
+                <span className="col-span-4 text-right">{t('key_ext_col_path_len')}</span>
               </div>
               {/* 列表内容 */}
               <div className="flex-1 overflow-y-auto divide-y divide-border/30 max-h-[160px]">
                 {authKeys.length === 0 ? (
                   <div className="h-28 flex items-center justify-center text-xs text-muted-foreground">
-                    暂无私钥
+                    {t('key_ext_no_keys')}
                   </div>
                 ) : (
                   authKeys.map((k) => {
@@ -300,10 +303,10 @@ export function SelectKeyDialog({
                           {k.name}
                         </span>
                         <span className="col-span-3 text-center text-muted-foreground">
-                          {k.keyType === 'certificate' ? '证书' : 'RSA/Ed25519'}
+                          {k.keyType === 'certificate' ? t('key_ext_type_cert') : 'RSA/Ed25519'}
                         </span>
                         <span className="col-span-4 text-right truncate text-muted-foreground font-mono">
-                          {k.privateKeyPath ? maskPath(k.privateKeyPath) : '内联'}
+                          {k.privateKeyPath ? maskPath(k.privateKeyPath) : t('key_ext_inline')}
                         </span>
                       </div>
                     )
@@ -321,7 +324,7 @@ export function SelectKeyDialog({
                 onClick={handleOpenImport}
                 className="h-7 text-xs cursor-pointer"
               >
-                导入...
+                {t('key_ext_import_btn')}
               </Button>
               <Button
                 type="button"
@@ -331,7 +334,7 @@ export function SelectKeyDialog({
                 onClick={handleOpenEdit}
                 className="h-7 text-xs cursor-pointer"
               >
-                编辑
+                {t('key_ext_edit_btn')}
               </Button>
               <Button
                 type="button"
@@ -341,7 +344,7 @@ export function SelectKeyDialog({
                 onClick={handleDelete}
                 className="h-7 text-xs text-destructive hover:text-destructive cursor-pointer"
               >
-                删除
+                {t('key_ext_delete_btn')}
               </Button>
             </div>
           </div>
@@ -354,7 +357,7 @@ export function SelectKeyDialog({
               onClick={handleConfirm}
               className="h-7 px-5 text-xs font-medium cursor-pointer"
             >
-              确定
+              {t('key_ext_confirm_btn')}
             </Button>
             <Button
               type="button"
@@ -363,7 +366,7 @@ export function SelectKeyDialog({
               onClick={() => onOpenChange(false)}
               className="h-7 px-4 text-xs cursor-pointer"
             >
-              取消
+              {t('key_ext_cancel_btn')}
             </Button>
           </div>
         </DialogContent>
@@ -374,7 +377,7 @@ export function SelectKeyDialog({
         <DialogContent className="max-w-[400px] w-[min(400px,calc(100vw-2rem))] p-0 gap-0 overflow-hidden border border-border/80 bg-background rounded-xl shadow-2xl">
           <DialogHeader className="px-4 py-2.5 border-b border-border/60 bg-muted/20 flex flex-row items-center justify-between">
             <DialogTitle className="text-xs font-semibold text-foreground">
-              {keyModalForm.id ? '编辑私钥' : '导入私钥'}
+              {keyModalForm.id ? t('key_ext_edit_private_key') : t('key_ext_import_private_key')}
             </DialogTitle>
           </DialogHeader>
 
@@ -382,13 +385,13 @@ export function SelectKeyDialog({
             {/* 名称 */}
             <div className="flex items-center gap-3">
               <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                名称:
+                {t('key_ext_name_label')}
               </label>
               <Input
                 value={keyModalForm.name}
                 onChange={(e) => setKeyModalForm((prev) => ({ ...prev, name: e.target.value }))}
                 maxLength={100}
-                placeholder="密钥名称"
+                placeholder={t('key_ext_name_placeholder')}
                 className="h-7 text-xs flex-1 bg-background"
                 autoFocus
               />
@@ -397,7 +400,7 @@ export function SelectKeyDialog({
             {/* 私钥路径 + 浏览 */}
             <div className="flex items-center gap-3">
               <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                私钥:
+                {t('key_ext_private_key_label')}
               </label>
               <div className="flex-1 flex gap-1.5 items-center">
                 <Input
@@ -416,7 +419,7 @@ export function SelectKeyDialog({
                   onClick={handleBrowseLocalFileInImportModal}
                   className="h-7 px-2 text-xs shrink-0 cursor-pointer"
                 >
-                  浏览...
+                  {t('key_ext_browse_btn')}
                 </Button>
               </div>
             </div>
@@ -425,7 +428,7 @@ export function SelectKeyDialog({
             {(authType === 'certificate' || keyModalForm.keyType === 'certificate') && (
               <div className="flex items-center gap-3">
                 <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                  证书文件:
+                  {t('key_ext_cert_file_label')}
                 </label>
                 <div className="flex-1 flex gap-1.5 items-center">
                   <Input
@@ -434,7 +437,7 @@ export function SelectKeyDialog({
                       setKeyModalForm((prev) => ({ ...prev, certificatePath: e.target.value }))
                     }
                     maxLength={1024}
-                    placeholder="证书文件路径"
+                    placeholder={t('key_ext_cert_path_placeholder')}
                     className="h-7 text-xs font-mono flex-1 bg-background"
                   />
                   <Button
@@ -444,7 +447,7 @@ export function SelectKeyDialog({
                     onClick={handleBrowseCertFileInImportModal}
                     className="h-7 px-2 text-xs shrink-0 cursor-pointer"
                   >
-                    浏览...
+                    {t('key_ext_browse_btn')}
                   </Button>
                 </div>
               </div>
@@ -453,7 +456,7 @@ export function SelectKeyDialog({
             {/* 私钥密码 */}
             <div className="flex items-center gap-3">
               <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                私钥密码:
+                {t('key_ext_passphrase_label')}
               </label>
               <div className="relative flex-1">
                 <Input
@@ -463,7 +466,7 @@ export function SelectKeyDialog({
                     setKeyModalForm((prev) => ({ ...prev, passphrase: e.target.value }))
                   }
                   maxLength={256}
-                  placeholder="无密码请留空"
+                  placeholder={t('key_ext_passphrase_empty_placeholder')}
                   className="h-7 text-xs pr-7 font-mono bg-background"
                   autoComplete="new-password"
                   spellCheck={false}
@@ -491,7 +494,7 @@ export function SelectKeyDialog({
               disabled={!keyModalForm.name.trim()}
               className="h-7 px-5 text-xs font-medium cursor-pointer"
             >
-              确定
+              {t('key_ext_confirm_btn')}
             </Button>
             <Button
               type="button"
@@ -500,7 +503,7 @@ export function SelectKeyDialog({
               onClick={() => setImportKeyModalOpen(false)}
               className="h-7 px-4 text-xs cursor-pointer"
             >
-              取消
+              {t('key_ext_cancel_btn')}
             </Button>
           </div>
         </DialogContent>

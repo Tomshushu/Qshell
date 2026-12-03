@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { isTauri } from '@/services/api'
+import { translate } from '@/i18n'
 import type { Update, DownloadEvent } from '@tauri-apps/plugin-updater'
 
 const AUTO_CHECK_STORAGE_KEY = 'qshell_updater_auto_check'
@@ -195,7 +196,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => {
       if (!isTauri) {
         if (!silent) {
           set({
-            errorMessage: '在线自动更新功能仅在桌面客户端下可用',
+            errorMessage: translate('upd_err_desktop_only'),
             isChecking: false,
             isDialogOpen: true,
           })
@@ -294,7 +295,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => {
 
         let friendlyMsg = rawMsg
         if (rawMsg.includes('None of the fallback platforms')) {
-          friendlyMsg = '更新清单中未配置当前平台的安装包条目，请稍后重试。'
+          friendlyMsg = translate('upd_err_no_platform')
         } else if (
           rawMsg.includes('error sending request') ||
           rawMsg.includes('connection') ||
@@ -302,13 +303,13 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => {
           rawMsg.includes('timed out') ||
           rawMsg.includes('dns')
         ) {
-          friendlyMsg = `无法连接到更新服务器，请检查网络连接或系统代理设置后重试。\n（详细错误：${rawMsg}）`
+          friendlyMsg = translate('upd_err_network', { error: rawMsg })
         } else if (
           rawMsg.includes('signature') ||
           rawMsg.includes('minisign') ||
           rawMsg.includes('verify')
         ) {
-          friendlyMsg = '更新包数字签名校验未通过，为保障系统安全已终止更新。'
+          friendlyMsg = translate('upd_err_signature')
         }
 
         set({
@@ -325,7 +326,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => {
 
     downloadAndInstall: async () => {
       if (!activeUpdate) {
-        set({ errorMessage: '未找到可下载的更新包信息' })
+        set({ errorMessage: translate('upd_err_no_package') })
         return
       }
       if (get().isDownloading) {
@@ -387,7 +388,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => {
         console.error('[Updater] Download & install failed:', msg)
         set({
           isDownloading: false,
-          errorMessage: `下载安装失败: ${msg}`,
+          errorMessage: translate('upd_err_download_failed', { error: msg }),
         })
       }
     },

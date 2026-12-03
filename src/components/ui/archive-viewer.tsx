@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 import { renderFileIcon } from '@/components/file-icons'
 import { LogViewer } from '@/components/ui/log-viewer'
 import { isLogFileName } from '@/components/workspace/modules/local-file-picker-utils'
+import { useTranslation } from '@/i18n'
 
 export interface ArchiveViewerProps {
   /** 压缩包二进制数据 (Uint8Array, ArrayBuffer, Blob, 或 base64/data URL 字符串) */
@@ -205,6 +206,9 @@ export function ArchiveViewer({
   onError,
   hideTitle = false,
 }: ArchiveViewerProps) {
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [treeRoot, setTreeRoot] = useState<ArchiveNode | null>(null)
@@ -330,7 +334,7 @@ export function ArchiveViewer({
 
     async function parseZip() {
       try {
-        if (!data) throw new Error('未提供压缩包数据')
+        if (!data) throw new Error(tRef.current('viewer_archive_no_data'))
 
         let buffer: ArrayBuffer
         if (data instanceof Uint8Array) {
@@ -354,7 +358,7 @@ export function ArchiveViewer({
             buffer = new TextEncoder().encode(data).buffer
           }
         } else {
-          throw new Error('不支持的数据格式')
+          throw new Error(tRef.current('viewer_archive_unsupported_format'))
         }
 
         const zip = await JSZip.loadAsync(buffer)
@@ -579,7 +583,7 @@ export function ArchiveViewer({
     return (
       <div className={cn('w-full h-full flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground', className)}>
         <Loader2 className="h-7 w-7 animate-spin text-primary" />
-        <p className="text-sm font-medium">正在解析压缩包目录结构...</p>
+        <p className="text-sm font-medium">{t('viewer_archive_parsing')}</p>
       </div>
     )
   }
@@ -588,8 +592,8 @@ export function ArchiveViewer({
     return (
       <div className={cn('w-full h-full flex flex-col items-center justify-center gap-2.5 p-6 bg-background text-center', className)}>
         <FileArchive className="h-10 w-10 text-muted-foreground/50 mb-1" />
-        <h4 className="font-semibold text-base text-foreground">压缩包解构失败</h4>
-        <p className="text-xs text-muted-foreground max-w-md">{loadError || '未能读取压缩包有效内容'}</p>
+        <h4 className="font-semibold text-base text-foreground">{t('viewer_archive_parse_failed')}</h4>
+        <p className="text-xs text-muted-foreground max-w-md">{loadError || t('viewer_archive_read_empty')}</p>
       </div>
     )
   }
@@ -609,11 +613,11 @@ export function ArchiveViewer({
             </>
           )}
           <span className="text-muted-foreground/80 tabular-nums font-mono text-[11px]">
-            {treeRoot.totalFiles.toLocaleString()} 个条目
+            {t('viewer_archive_entry_count', { count: treeRoot.totalFiles.toLocaleString() })}
           </span>
           <span className="text-muted-foreground/60 text-xs shrink-0">·</span>
           <span className="text-muted-foreground/80 tabular-nums font-mono text-[11px]">
-            解压后 {formatBytes(treeRoot.totalSize)}
+            {t('viewer_archive_uncompressed_size', { size: formatBytes(treeRoot.totalSize) })}
           </span>
         </div>
 
@@ -622,7 +626,7 @@ export function ArchiveViewer({
             type="button"
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
             className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-            title={sidebarCollapsed ? '展开目录树' : '收起目录树'}
+            title={sidebarCollapsed ? t('viewer_archive_expand_tree') : t('viewer_archive_collapse_tree')}
           >
             {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
           </button>
@@ -646,7 +650,7 @@ export function ArchiveViewer({
                     type="text"
                     value={searchKeyword}
                     onChange={(e) => setSearchKeyword(e.target.value)}
-                    placeholder="搜索包内文件..."
+                    placeholder={t('viewer_archive_search_placeholder')}
                     className="w-full h-7 pl-7 pr-6 text-xs bg-muted/40 border border-input/60 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/50"
                   />
                   {searchKeyword && (
@@ -664,7 +668,7 @@ export function ArchiveViewer({
                   type="button"
                   onClick={handleExpandAll}
                   className="p-1 text-muted-foreground hover:text-foreground rounded hover:bg-muted"
-                  title="展开全部"
+                  title={t('viewer_archive_expand_all')}
                 >
                   <Expand className="h-3.5 w-3.5" />
                 </button>
@@ -672,7 +676,7 @@ export function ArchiveViewer({
                   type="button"
                   onClick={handleCollapseAll}
                   className="p-1 text-muted-foreground hover:text-foreground rounded hover:bg-muted"
-                  title="收起全部"
+                  title={t('viewer_archive_collapse_all')}
                 >
                   <Shrink className="h-3.5 w-3.5" />
                 </button>
@@ -688,7 +692,7 @@ export function ArchiveViewer({
             <div
               onMouseDown={handleMouseDownResize}
               className="w-1 cursor-col-resize hover:bg-primary/50 active:bg-primary transition-colors shrink-0 z-10"
-              title="拖拽调节侧边栏宽度"
+              title={t('viewer_archive_resize_sidebar')}
             />
           </>
         )}
@@ -718,10 +722,10 @@ export function ArchiveViewer({
                           type="button"
                           onClick={handleToggleFormatJson}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                          title="格式化 JSON (缩进排版 / 紧凑排版)"
+                          title={t('viewer_format_json_tip')}
                         >
                           <Braces className="h-3 w-3 text-primary" />
-                          <span>格式化</span>
+                          <span>{t('viewer_format')}</span>
                         </button>
                       )}
 
@@ -732,10 +736,10 @@ export function ArchiveViewer({
                           'inline-flex items-center gap-1 px-2 py-1 rounded text-xs border transition-colors',
                           wrapText ? 'bg-primary/10 border-primary/30 text-primary' : 'hover:bg-muted border-border text-muted-foreground'
                         )}
-                        title="切换自动换行"
+                        title={t('viewer_toggle_wrap_tip')}
                       >
                         <WrapText className="h-3 w-3" />
-                        <span>换行</span>
+                        <span>{t('viewer_wrap')}</span>
                       </button>
 
                       <button
@@ -744,7 +748,7 @@ export function ArchiveViewer({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                       >
                         {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                        <span>{copied ? '已复制' : '复制'}</span>
+                        <span>{copied ? t('viewer_copied') : t('viewer_copy')}</span>
                       </button>
                     </>
                   )}
@@ -756,11 +760,11 @@ export function ArchiveViewer({
                 {subFileLoading ? (
                   <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-muted-foreground">
                     <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                    <span className="text-xs">正在解压读取文件内容...</span>
+                    <span className="text-xs">{t('viewer_archive_extracting_file')}</span>
                   </div>
                 ) : subFileError ? (
                   <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-destructive">
-                    <p className="text-sm font-medium">预览加载失败</p>
+                    <p className="text-sm font-medium">{t('viewer_preview_load_failed')}</p>
                     <p className="text-xs text-muted-foreground mt-1 max-w-md">{subFileError}</p>
                   </div>
                 ) : subFileContent !== null ? (
@@ -800,9 +804,9 @@ export function ArchiveViewer({
                   <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-muted-foreground gap-3">
                     <GenericFile className="h-12 w-12 text-muted-foreground/40" />
                     <div>
-                      <p className="text-sm font-medium text-foreground">二进制或专有格式文件</p>
+                      <p className="text-sm font-medium text-foreground">{t('viewer_archive_binary_file')}</p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        大小：{formatBytes(selectedNode.size)} · 后缀：.{getExt(selectedNode.name) || '无'}
+                        {t('viewer_archive_binary_meta', { size: formatBytes(selectedNode.size), ext: getExt(selectedNode.name) || t('viewer_none') })}
                       </p>
                     </div>
                   </div>
@@ -818,14 +822,14 @@ export function ArchiveViewer({
                   <h4 className="font-semibold text-base text-foreground font-mono">{selectedNode.name}</h4>
                   <p className="text-xs text-muted-foreground font-mono">{selectedNode.path}</p>
                   <div className="flex items-center gap-3 mt-2 text-xs tabular-nums text-foreground/80 bg-muted/40 px-3 py-1.5 rounded-md">
-                    <span>包含 {selectedNode.totalFiles} 个文件</span>
+                    <span>{t('viewer_archive_dir_files', { count: selectedNode.totalFiles })}</span>
                     <span>·</span>
-                    <span>{selectedNode.totalDirs} 个子目录</span>
+                    <span>{t('viewer_archive_dir_subdirs', { count: selectedNode.totalDirs })}</span>
                     <span>·</span>
-                    <span>共 {formatBytes(selectedNode.totalSize)}</span>
+                    <span>{t('viewer_archive_dir_total_size', { size: formatBytes(selectedNode.totalSize) })}</span>
                   </div>
                   <p className="text-xs text-muted-foreground/70 mt-3">
-                    请在左侧展开此目录并点击具体文件进行内容预览
+                    {t('viewer_archive_dir_hint')}
                   </p>
                 </div>
               ) : (
@@ -833,10 +837,10 @@ export function ArchiveViewer({
                   <FileArchive className="h-12 w-12 text-primary/60 mb-1" />
                   <h4 className="font-semibold text-base text-foreground">{fileName}</h4>
                   <p className="text-xs text-muted-foreground">
-                    压缩包内共有 {treeRoot.totalFiles.toLocaleString()} 个文件，未解压总大小 {formatBytes(treeRoot.totalSize)}
+                    {t('viewer_archive_summary', { count: treeRoot.totalFiles.toLocaleString(), size: formatBytes(treeRoot.totalSize) })}
                   </p>
                   <p className="text-xs text-muted-foreground/70 mt-3">
-                    👈 请在左侧树状目录中点击文件以在线联动预览
+                    {t('viewer_archive_empty_hint')}
                   </p>
                 </div>
               )}

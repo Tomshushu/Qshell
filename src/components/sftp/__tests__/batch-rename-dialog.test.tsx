@@ -1,11 +1,15 @@
 import '@testing-library/jest-dom/vitest'
+import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { I18nProvider } from '@/i18n/i18n-provider'
 import {
   BatchRenameDialog,
   type BatchRenameResult,
   type BatchRenameTarget,
 } from '../batch-rename-dialog'
+
+const render = (ui: React.ReactElement) => rtlRender(<I18nProvider>{ui}</I18nProvider>)
 
 const mockToastSuccess = vi.fn()
 const mockToastError = vi.fn()

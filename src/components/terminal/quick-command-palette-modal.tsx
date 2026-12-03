@@ -318,7 +318,7 @@ export function QuickCommandPaletteModal() {
         await sshService.setAllFavCmds(currentList);
       } catch {
         if (seq === saveSeqRef.current) {
-          toast.error("保存命令排序失败");
+          toast.error(t("term_w_qcp_save_order_failed"));
           void loadCommands();
         }
       }
@@ -587,7 +587,7 @@ export function QuickCommandPaletteModal() {
           formPinnedToBar,
           formColor,
         );
-        toast.success(t("common_success") || "保存成功");
+        toast.success(t("common_success"));
       } else {
         await sshService.addFavCmd(
           trimmedCmd,
@@ -596,7 +596,7 @@ export function QuickCommandPaletteModal() {
           formPinnedToBar,
           formColor,
         );
-        toast.success(t("common_success") || "添加成功");
+        toast.success(t("common_success"));
       }
       await loadCommands();
       setViewMode("list");
@@ -613,7 +613,7 @@ export function QuickCommandPaletteModal() {
     e.stopPropagation();
     try {
       await sshService.deleteFavCmd(cmdItem.id);
-      toast.success(t("common_success") || "已删除");
+      toast.success(t("common_success"));
       await loadCommands();
     } catch (err) {
       toast.error(String(err));
@@ -689,10 +689,10 @@ export function QuickCommandPaletteModal() {
         >
           <DialogPrimitive.Title className="sr-only">
             {viewMode === "list"
-              ? (t("quick_cmd_bar") || "快捷命令中心")
+              ? t("quick_cmd_bar")
               : editingCommand
-                ? (t("quick_cmd_edit") || "编辑快捷命令")
-                : (t("quick_cmd_add") || "新建快捷命令")}
+                ? t("quick_cmd_edit")
+                : t("quick_cmd_add")}
           </DialogPrimitive.Title>
 
           {/* ──────────────── 模式一：命令搜索与列表视图 (List Mode) ──────────────── */}
@@ -714,9 +714,7 @@ export function QuickCommandPaletteModal() {
                     setDisplayLimit(INITIAL_PAGE_SIZE);
                   }}
                   onKeyDown={handleListKeyDown}
-                  placeholder={
-                    t("quick_cmd_modal_search") || "搜索快捷命令... (↑↓ 选择，Enter 执行)"
-                  }
+                  placeholder={t("quick_cmd_modal_search")}
                   className="flex-1 bg-transparent text-sm placeholder:text-muted-foreground/50 text-foreground outline-none border-none ring-0 focus:outline-none"
                 />
 
@@ -726,17 +724,17 @@ export function QuickCommandPaletteModal() {
                     variant="outline"
                     onClick={handleOpenAdd}
                     className="h-7 px-2.5 text-xs gap-1.5 rounded-lg border-border/60 hover:bg-muted/60 hover:text-foreground transition-all cursor-pointer shadow-2xs font-normal"
-                    title="添加新命令 (Ctrl+N)"
+                    title={t("term_w_qcp_add_title")}
                   >
                     <Plus className="h-3.5 w-3.5 text-primary" />
-                    <span>{t("quick_cmd_add") || "新建命令"}</span>
+                    <span>{t("quick_cmd_add")}</span>
                   </Button>
 
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
                     className="p-1.5 rounded-lg text-muted-foreground/60 hover:text-foreground hover:bg-muted/50 transition-colors cursor-pointer"
-                    title={t("common_close") || "关闭 (Esc)"}
+                    title={t("common_close")}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -755,12 +753,12 @@ export function QuickCommandPaletteModal() {
                       <TerminalIcon className="h-5 w-5 opacity-40" />
                     </div>
                     <p className="text-sm font-medium text-foreground/75">
-                      {query ? "未找到匹配的快捷命令" : (t("quick_cmd_empty") || "暂无快捷命令")}
+                      {query ? t("term_w_qcp_no_match") : t("quick_cmd_empty")}
                     </p>
                     <p className="text-xs text-muted-foreground/70 mt-1 max-w-xs">
                       {query
-                        ? "可以尝试更换搜索关键词，或点击右上角新建此命令"
-                        : "添加常用的 Shell 命令，在任何终端中按 Alt+C 一键直达"}
+                        ? t("term_w_qcp_no_match_hint")
+                        : t("term_w_qcp_empty_hint")}
                     </p>
                     {!query && (
                       <Button
@@ -770,7 +768,7 @@ export function QuickCommandPaletteModal() {
                         className="mt-4 h-7.5 px-3 text-xs gap-1.5 rounded-lg border-primary/30 text-primary hover:bg-primary/10 cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" />
-                        <span>{t("quick_cmd_add") || "新建第一条命令"}</span>
+                        <span>{t("quick_cmd_add")}</span>
                       </Button>
                     )}
                   </div>
@@ -789,11 +787,11 @@ export function QuickCommandPaletteModal() {
                         const isTargetPinned = dragOverIndex !== null && filteredCommands[dragOverIndex]?.pinnedToBar;
                         const isMovedItemPinned = draggedCmdItem?.pinnedToBar;
 
-                        let slotText = "松开鼠标置于此处";
+                        let slotText = t("term_w_qcp_drop_here");
                         if (isMovedItemPinned && !isTargetPinned) {
-                          slotText = "松开取消置顶并放置于此处";
+                          slotText = t("term_w_qcp_drop_unpin");
                         } else if (!isMovedItemPinned && isTargetPinned) {
-                          slotText = "📌 松开置顶并放置于此处";
+                          slotText = t("term_w_qcp_drop_pin");
                         }
 
                         return (
@@ -860,7 +858,7 @@ export function QuickCommandPaletteModal() {
                             {canDrag && (
                               <div
                                 className="text-muted-foreground/35 hover:text-foreground cursor-grab active:cursor-grabbing p-1 -ml-1.5 shrink-0 transition-opacity opacity-40 hover:opacity-100 group-hover:opacity-100 select-none touch-none"
-                                title="按住鼠标拖动排序 (亦可按 Alt+↑/↓)"
+                                title={t("term_w_qcp_drag_title")}
                               >
                                 <GripVertical className="h-3.5 w-3.5" />
                               </div>
@@ -901,8 +899,8 @@ export function QuickCommandPaletteModal() {
                               )}
                               title={
                                 cmdItem.autoExecute !== false
-                                  ? "回车直接执行"
-                                  : "填入输入行，不自动执行"
+                                  ? t("term_w_qcp_exec_enter_title")
+                                  : t("term_w_qcp_paste_only_title")
                               }
                             >
                               <CornerDownLeft className="h-3 w-3" />
@@ -924,7 +922,7 @@ export function QuickCommandPaletteModal() {
                                 type="button"
                                 className="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15 cursor-pointer transition-colors"
                                 onClick={() => handleExecute(cmdItem)}
-                                title="立即执行 (Enter)"
+                                title={t("term_w_qcp_run_now")}
                               >
                                 <Play className="h-3.5 w-3.5 fill-current" />
                               </button>
@@ -937,7 +935,7 @@ export function QuickCommandPaletteModal() {
                                   : "text-muted-foreground hover:text-foreground hover:bg-muted"
                                 )}
                                 onClick={(e) => handleTogglePin(cmdItem, e)}
-                                title={cmdItem.pinnedToBar ? "取消置顶" : "置顶展示"}
+                                title={cmdItem.pinnedToBar ? t("term_w_quick_cmd_unpin") : t("term_w_qcp_pin")}
                               >
                                 {cmdItem.pinnedToBar ? (
                                   <PinOff className="h-3.5 w-3.5" />
@@ -949,7 +947,7 @@ export function QuickCommandPaletteModal() {
                                 type="button"
                                 className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors"
                                 onClick={(e) => handleEdit(cmdItem, e)}
-                                title="编辑命令"
+                                title={t("term_w_qcp_edit_cmd")}
                               >
                                 <Edit2 className="h-3.5 w-3.5" />
                               </button>
@@ -957,7 +955,7 @@ export function QuickCommandPaletteModal() {
                                 type="button"
                                 className="p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer transition-colors"
                                 onClick={(e) => handleDelete(cmdItem, e)}
-                                title="删除命令"
+                                title={t("term_w_qcp_delete_cmd")}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -971,7 +969,7 @@ export function QuickCommandPaletteModal() {
                     {hasMore && (
                       <div className="py-2.5 text-center text-xs text-muted-foreground/60 flex items-center justify-center gap-2">
                         <div className="h-3 w-3 rounded-full border-2 border-primary/40 border-t-primary animate-spin" />
-                        <span>向下滚动加载更多...</span>
+                        <span>{t("term_w_qcp_load_more")}</span>
                       </div>
                     )}
                   </>
@@ -985,43 +983,43 @@ export function QuickCommandPaletteModal() {
                     <kbd className="px-1 py-0.2 rounded bg-background/80 border border-border/50 text-[10px] font-mono shadow-2xs">
                       ↑↓
                     </kbd>
-                    <span>选择</span>
+                    <span>{t("term_w_qcp_key_select")}</span>
                   </span>
                   <span className="flex items-center gap-1">
                     <kbd className="px-1.5 py-0.2 rounded bg-background/80 border border-border/50 text-[10px] font-mono shadow-2xs">
                       Enter
                     </kbd>
-                    <span>执行</span>
+                    <span>{t("term_w_qcp_key_exec")}</span>
                   </span>
                   <span className="flex items-center gap-1">
                     <kbd className="px-1.5 py-0.2 rounded bg-background/80 border border-border/50 text-[10px] font-mono shadow-2xs">
                       Shift+Enter
                     </kbd>
-                    <span>填入</span>
+                    <span>{t("term_w_qcp_key_paste")}</span>
                   </span>
                   <span className="hidden sm:flex items-center gap-1">
                     <kbd className="px-1 py-0.2 rounded bg-background/80 border border-border/50 text-[10px] font-mono shadow-2xs">
                       Ctrl+N
                     </kbd>
-                    <span>新建</span>
+                    <span>{t("term_w_qcp_key_new")}</span>
                   </span>
                   <span className="hidden sm:flex items-center gap-1">
                     <kbd className="px-1 py-0.2 rounded bg-background/80 border border-border/50 text-[10px] font-mono shadow-2xs">
                       Alt+↑↓
                     </kbd>
-                    <span>/ 拖拽排序</span>
+                    <span>{t("term_w_qcp_key_reorder")}</span>
                   </span>
                   <span className="hidden sm:flex items-center gap-1">
                     <kbd className="px-1 py-0.2 rounded bg-background/80 border border-border/50 text-[10px] font-mono shadow-2xs">
                       Esc
                     </kbd>
-                    <span>关闭</span>
+                    <span>{t("term_w_qcp_key_close")}</span>
                   </span>
                 </div>
                 <div className="text-[10px] text-muted-foreground/60 tabular-nums">
                   {filteredCommands.length > visibleCommands.length
-                    ? `已显示 ${visibleCommands.length} / 共 ${filteredCommands.length} 条`
-                    : `共 ${filteredCommands.length} 条`}
+                    ? t("term_w_qcp_count_partial", { shown: visibleCommands.length, total: filteredCommands.length })
+                    : t("term_w_qcp_count_total", { total: filteredCommands.length })}
                 </div>
               </div>
             </>
@@ -1037,16 +1035,16 @@ export function QuickCommandPaletteModal() {
                     type="button"
                     onClick={() => setViewMode("list")}
                     className="flex items-center gap-1 px-1.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-                    title="返回列表 (Esc)"
+                    title={t("term_w_qcp_back_list")}
                   >
                     <ArrowLeft className="h-4 w-4" />
-                    <span>{t("common_back") || "返回"}</span>
+                    <span>{t("common_back")}</span>
                   </button>
                   <div className="h-3.5 w-px bg-border/60 mx-1" />
                   <span className="font-semibold text-sm tracking-tight text-foreground">
                     {editingCommand
-                      ? (t("quick_cmd_edit") || "编辑快捷命令")
-                      : (t("quick_cmd_add") || "新建快捷命令")}
+                      ? t("quick_cmd_edit")
+                      : t("quick_cmd_add")}
                   </span>
                 </div>
 
@@ -1054,7 +1052,7 @@ export function QuickCommandPaletteModal() {
                   type="button"
                   onClick={() => setOpen(false)}
                   className="p-1.5 rounded-lg text-muted-foreground/60 hover:text-foreground hover:bg-muted/50 transition-colors cursor-pointer"
-                  title={t("common_close") || "关闭"}
+                  title={t("common_close")}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1065,12 +1063,12 @@ export function QuickCommandPaletteModal() {
                 {/* 名称 / 标签 */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-foreground">
-                    {t("quick_cmd_name") || "名称 / 标签"}
+                    {t("quick_cmd_name")}
                   </label>
                   <Input
                     value={formDesc}
                     onChange={(e) => setFormDesc(e.target.value)}
-                    placeholder={t("quick_cmd_name_placeholder") || "例：查看内存状态 / Docker 容器"}
+                    placeholder={t("quick_cmd_name_placeholder")}
                     className="h-8.5 text-xs bg-muted/20 border-border/60 rounded-lg"
                   />
                 </div>
@@ -1079,14 +1077,14 @@ export function QuickCommandPaletteModal() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-medium text-foreground">
-                      {t("quick_cmd_command") || "命令内容"} <span className="text-destructive">*</span>
+                      {t("quick_cmd_command")} <span className="text-destructive">*</span>
                     </label>
                   </div>
                   <textarea
                     ref={formCmdInputRef}
                     value={formCmd}
                     onChange={(e) => setFormCmd(e.target.value)}
-                    placeholder={t("quick_cmd_command_placeholder") || "例：free -h 或 docker ps -a"}
+                    placeholder={t("quick_cmd_command_placeholder")}
                     rows={3}
                     className="w-full resize-none rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs font-mono placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary/60"
                   />
@@ -1095,7 +1093,7 @@ export function QuickCommandPaletteModal() {
                 {/* 颜色标签选择 */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-foreground">
-                    {t("quick_cmd_color") || "颜色标识"}
+                    {t("quick_cmd_color")}
                   </label>
                   <div className="flex items-center gap-2 pt-0.5">
                     <button
@@ -1108,7 +1106,7 @@ export function QuickCommandPaletteModal() {
                           : "border-border/60 text-muted-foreground hover:bg-muted/40"
                       )}
                     >
-                      默认
+                      {t("term_w_qcp_color_default")}
                     </button>
                     {QUICK_CMD_COLORS.map((c) => (
                       <button
@@ -1134,10 +1132,10 @@ export function QuickCommandPaletteModal() {
                 <div className="flex items-center justify-between rounded-xl border border-border/50 bg-muted/15 p-3">
                   <div className="space-y-0.5 pr-2">
                     <label className="text-xs font-medium text-foreground block cursor-pointer">
-                      {t("quick_cmd_auto_exec") || "点击直接执行 (Enter)"}
+                      {t("quick_cmd_auto_exec")}
                     </label>
                     <p className="text-[11px] text-muted-foreground leading-normal">
-                      {t("quick_cmd_auto_exec_desc") || "开启后选择此命令立即执行；关闭则仅将命令填入终端命令行"}
+                      {t("quick_cmd_auto_exec_desc")}
                     </p>
                   </div>
                   <Switch
@@ -1150,10 +1148,10 @@ export function QuickCommandPaletteModal() {
                 <div className="flex items-center justify-between rounded-xl border border-border/50 bg-muted/15 p-3">
                   <div className="space-y-0.5 pr-2">
                     <label className="text-xs font-medium text-foreground block cursor-pointer">
-                      {t("quick_cmd_pinned") || "置顶在列表前列"}
+                      {t("quick_cmd_pinned")}
                     </label>
                     <p className="text-[11px] text-muted-foreground leading-normal">
-                      {t("quick_cmd_pinned_desc") || "开启后排在快捷命令列表最前方，方便快捷定位与键盘直达"}
+                      {t("quick_cmd_pinned_desc")}
                     </p>
                   </div>
                   <Switch
@@ -1166,7 +1164,7 @@ export function QuickCommandPaletteModal() {
               {/* 内置表单底栏：保存与取消 */}
               <div className="flex items-center justify-between px-4 py-2.5 border-t border-border/30 bg-muted/20 shrink-0">
                 <span className="text-[11px] text-muted-foreground/60 hidden sm:inline">
-                  按 <kbd className="font-mono text-[10px] px-1 py-0.2 rounded bg-background border border-border/50">Ctrl+Enter</kbd> 快速保存，<kbd className="font-mono text-[10px] px-1 py-0.2 rounded bg-background border border-border/50">Esc</kbd> 返回
+                  {t("term_w_qcp_form_shortcut_prefix")} <kbd className="font-mono text-[10px] px-1 py-0.2 rounded bg-background border border-border/50">Ctrl+Enter</kbd> {t("term_w_qcp_form_shortcut_save")} <kbd className="font-mono text-[10px] px-1 py-0.2 rounded bg-background border border-border/50">Esc</kbd> {t("term_w_qcp_form_shortcut_back")}
                 </span>
 
                 <div className="flex items-center gap-2 ml-auto">
@@ -1178,7 +1176,7 @@ export function QuickCommandPaletteModal() {
                     disabled={isSaving}
                     className="h-7.5 px-3 text-xs rounded-lg"
                   >
-                    {t("common_cancel") || "取消"}
+                    {t("common_cancel")}
                   </Button>
                   <Button
                     type="button"
@@ -1187,7 +1185,7 @@ export function QuickCommandPaletteModal() {
                     disabled={!formCmd.trim() || isSaving}
                     className="h-7.5 px-3.5 text-xs rounded-lg"
                   >
-                    {isSaving ? "保存中..." : (t("common_save") || "保存")}
+                    {isSaving ? t("term_w_qcp_saving") : t("common_save")}
                   </Button>
                 </div>
               </div>

@@ -54,12 +54,6 @@ interface AutomationPopoverProps {
 
 type TabKey = "scripts" | "triggers" | "macros";
 
-const DEFAULT_SCRIPT_CODE = `// 自动化示例脚本 (运行于 Web Worker，仅用于避免阻塞界面)
-// 注意：脚本是可信代码，并非安全沙箱，请勿运行来源不明的脚本
-// 可用: screen.waitForString / send / sleep, dialog.toast / prompt, session.params
-await screen.send("echo Qshell Automation Ready");
-dialog.toast("自动化脚本执行完毕", "success");`;
-
 function createEmptyMacroStep(index: number): MacroStep {
   return {
     id: `step-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -82,13 +76,7 @@ export function AutomationPopover({
 }: AutomationPopoverProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const tr = useCallback(
-    (key: string, fallback: string) => {
-      const v = t(key);
-      return v === key ? fallback : v;
-    },
-    [t],
-  );
+  const getDefaultScriptCode = useCallback(() => t("tm_ext_auto_default_script_code"), [t]);
 
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>("scripts");
@@ -113,7 +101,7 @@ export function AutomationPopover({
   const [showScriptForm, setShowScriptForm] = useState(false);
   const [editingScriptId, setEditingScriptId] = useState<string | null>(null);
   const [scriptName, setScriptName] = useState("");
-  const [scriptCode, setScriptCode] = useState(DEFAULT_SCRIPT_CODE);
+  const [scriptCode, setScriptCode] = useState(() => getDefaultScriptCode());
   const [scriptParams, setScriptParams] = useState<ScriptParam[]>([]);
 
   // Trigger create/edit form
@@ -240,7 +228,7 @@ export function AutomationPopover({
   const resetScriptForm = () => {
     setEditingScriptId(null);
     setScriptName("");
-    setScriptCode(DEFAULT_SCRIPT_CODE);
+    setScriptCode(getDefaultScriptCode());
     setScriptParams([]);
     setShowScriptForm(false);
   };
@@ -248,7 +236,7 @@ export function AutomationPopover({
   const handleOpenNewScript = () => {
     setEditingScriptId(null);
     setScriptName("");
-    setScriptCode(DEFAULT_SCRIPT_CODE);
+    setScriptCode(getDefaultScriptCode());
     setScriptParams([]);
     setShowScriptForm(true);
   };
@@ -616,7 +604,7 @@ export function AutomationPopover({
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
                     {snapshot.circuitBreakerTripped
-                      ? `${tr("auto_circuit_tripped", "触发器保护已熔断")}: ${snapshot.lastError || ""}`
+                      ? `${t("tm_ext_auto_circuit_tripped")}: ${snapshot.lastError || ""}`
                       : snapshot.lastError}
                   </span>
                 </div>
@@ -629,7 +617,7 @@ export function AutomationPopover({
                     onClick={() => automationRegistry.refreshTriggers()}
                   >
                     <RotateCcw className="h-2.5 w-2.5" />
-                    {tr("auto_reset", "重置")}
+                    {t("tm_ext_auto_reset")}
                   </Button>
                 )}
               </div>
@@ -667,10 +655,7 @@ export function AutomationPopover({
               {activeTab === "scripts" && (
                 <>
                   <div className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-700 dark:text-amber-300">
-                    {tr(
-                      "脚本为可信代码，在 Web Worker 中运行仅避免阻塞界面，并非安全沙箱；请勿运行来源不明的脚本。",
-                      "Scripts are trusted code. Web Worker only prevents UI blocking — it is not a security sandbox. Do not run scripts from untrusted sources.",
-                    )}
+                    {t("tm_ext_auto_trusted_code_warning")}
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-muted-foreground">
@@ -706,7 +691,7 @@ export function AutomationPopover({
                       {/* Script Parameters */}
                       <div className="space-y-1">
                         <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                          <span>{tr("auto_script_params", "脚本参数 (%P{name} / session.params)")}</span>
+                          <span>{t("tm_ext_auto_script_params")}</span>
                           <button
                             type="button"
                             className="text-primary hover:underline flex items-center gap-0.5 cursor-pointer"
@@ -718,7 +703,7 @@ export function AutomationPopover({
                             }
                           >
                             <Plus className="h-2.5 w-2.5" />
-                            {tr("auto_add_param", "添加参数")}
+                            {t("tm_ext_auto_add_param")}
                           </button>
                         </div>
                         {scriptParams.map((param, idx) => (
@@ -742,7 +727,7 @@ export function AutomationPopover({
                                   ),
                                 )
                               }
-                              placeholder={tr("auto_param_default", "默认值")}
+                              placeholder={t("tm_ext_auto_param_default")}
                               className="h-6 text-[11px] flex-1"
                             />
                             <label className="flex items-center gap-0.5 text-[10px] shrink-0 cursor-pointer">
@@ -758,7 +743,7 @@ export function AutomationPopover({
                                 }
                                 className="accent-primary"
                               />
-                              {tr("auto_param_req", "必填")}
+                              {t("tm_ext_auto_param_req")}
                             </label>
                             <label className="flex items-center gap-0.5 text-[10px] shrink-0 cursor-pointer">
                               <input
@@ -773,7 +758,7 @@ export function AutomationPopover({
                                 }
                                 className="accent-primary"
                               />
-                              {tr("auto_param_secret", "密文")}
+                              {t("tm_ext_auto_param_secret")}
                             </label>
                             <Button
                               type="button"
@@ -936,7 +921,7 @@ export function AutomationPopover({
                         size="sm"
                         className="h-7 px-2 text-[11px]"
                         onClick={handleSaveTrigger}
-                        title={editingTriggerId ? t("common_save") : tr("auto_add", "添加")}
+                        title={editingTriggerId ? t("common_save") : t("tm_ext_auto_add")}
                       >
                         {editingTriggerId ? t("common_save") : <Plus className="h-3 w-3" />}
                       </Button>
@@ -948,7 +933,7 @@ export function AutomationPopover({
                         onClick={() => setShowTriggerAdvanced((v) => !v)}
                       >
                         {showTriggerAdvanced ? "▾ " : "▸ "}
-                        {tr("auto_trigger_advanced", "高级选项 (冷却 / 大小写 / 阻断)")}
+                        {t("tm_ext_auto_trigger_advanced")}
                       </button>
                       {editingTriggerId && (
                         <button
@@ -969,7 +954,7 @@ export function AutomationPopover({
                             onChange={(e) => setTriggerCaseSensitive(e.target.checked)}
                             className="accent-primary"
                           />
-                          {tr("auto_case_sensitive", "区分大小写")}
+                          {t("tm_ext_auto_case_sensitive")}
                         </label>
                         {triggerAction === "send_text" && (
                           <label className="flex items-center gap-1 cursor-pointer">
@@ -979,7 +964,7 @@ export function AutomationPopover({
                               onChange={(e) => setTriggerAppendEnter(e.target.checked)}
                               className="accent-primary"
                             />
-                            {tr("auto_append_enter", "自动回车")}
+                            {t("tm_ext_auto_append_enter")}
                           </label>
                         )}
                         <label className="flex items-center gap-1 cursor-pointer">
@@ -989,10 +974,10 @@ export function AutomationPopover({
                             onChange={(e) => setTriggerStopProcessing(e.target.checked)}
                             className="accent-primary"
                           />
-                          {tr("auto_stop_processing", "命中后停止匹配")}
+                          {t("tm_ext_auto_stop_processing")}
                         </label>
                         <label className="flex items-center gap-1">
-                          <span>{tr("auto_cooldown_ms", "冷却(ms)")}</span>
+                          <span>{t("tm_ext_auto_cooldown_ms")}</span>
                           <Input
                             type="number"
                             min={0}
@@ -1102,7 +1087,7 @@ export function AutomationPopover({
                   {/* Multi-step Macro Header */}
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-muted-foreground">
-                      {tr("auto_macro_multi_hint", "支持多步 ASCII / HEX+校验与循环")}
+                      {t("tm_ext_auto_macro_multi_hint")}
                     </span>
                     <Button
                       type="button"
@@ -1112,7 +1097,7 @@ export function AutomationPopover({
                       onClick={() => (showMacroEditor ? resetMacroForm() : handleOpenNewMacro())}
                     >
                       <Plus className="h-3 w-3" />
-                      {tr("auto_new_macro", "新建宏")}
+                      {t("tm_ext_auto_new_macro")}
                     </Button>
                   </div>
 
@@ -1127,7 +1112,7 @@ export function AutomationPopover({
                           className="h-7 text-xs flex-1"
                         />
                         <label className="flex items-center gap-1 text-[10px] shrink-0">
-                          <span>{tr("auto_loop", "循环")}</span>
+                          <span>{t("tm_ext_auto_loop")}</span>
                           <Input
                             type="number"
                             min={1}
@@ -1204,7 +1189,7 @@ export function AutomationPopover({
                                 className="h-5 w-5 shrink-0"
                                 disabled={idx === 0}
                                 onClick={() => handleMoveMacroStep(idx, -1)}
-                                title={tr("auto_move_up", "上移")}
+                                title={t("tm_ext_auto_move_up")}
                               >
                                 <ChevronUp className="h-3 w-3" />
                               </Button>
@@ -1215,7 +1200,7 @@ export function AutomationPopover({
                                 className="h-5 w-5 shrink-0"
                                 disabled={idx === macroSteps.length - 1}
                                 onClick={() => handleMoveMacroStep(idx, 1)}
-                                title={tr("auto_move_down", "下移")}
+                                title={t("tm_ext_auto_move_down")}
                               >
                                 <ChevronDown className="h-3 w-3" />
                               </Button>
@@ -1274,7 +1259,7 @@ export function AutomationPopover({
                                 </select>
                               )}
                               <label className="flex items-center gap-1 ml-auto text-muted-foreground">
-                                <span>{tr("auto_delay_ms", "延时(ms)")}</span>
+                                <span>{t("tm_ext_auto_delay_ms")}</span>
                                 <Input
                                   type="number"
                                   min={0}
@@ -1305,7 +1290,7 @@ export function AutomationPopover({
                           }
                         >
                           <Plus className="h-3 w-3" />
-                          {tr("auto_add_step", "添加步骤")}
+                          {t("tm_ext_auto_add_step")}
                         </Button>
                         <div className="flex items-center gap-1.5">
                           <Button

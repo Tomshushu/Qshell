@@ -13,6 +13,7 @@ import { computeDropdownVerticalPosition } from '@/lib/menu-position'
 import { useMetricsStore, useMetricsSubscription } from '@/store/metrics-store'
 import type { ProcessInfo, DiskInfo } from '@/types'
 import { useWindowLayer } from '@/hooks/use-window-layer'
+import { useTranslation } from '@/i18n'
 
 const POS_STORAGE_KEY_V2 = 'qshell_floating_hud_pos_v2'
 const POS_STORAGE_KEY_V3 = 'qshell_floating_hud_pos_v3'
@@ -41,18 +42,23 @@ const safeFixed = (v: number | undefined | null, n: number) =>
 const safeNum = (v?: number | null) => (Number.isFinite(v as number) ? (v as number) : 0)
 
 /** 格式化运行时间 (如 "347 天" 或 "12 天 4 小时") */
-function formatUptime(seconds?: number): string {
+function formatUptime(
+  seconds: number | undefined,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
   if (!seconds || seconds <= 0) return '-'
   const days = Math.floor(seconds / 86400)
   const hours = Math.floor((seconds % 86400) / 3600)
   const mins = Math.floor((seconds % 3600) / 60)
   if (days > 0) {
-    return hours > 0 ? `${days} 天 ${hours} 小时` : `${days} 天`
+    return hours > 0
+      ? t('hud_uptime_days_hours', { days, hours })
+      : t('hud_uptime_days', { days })
   }
   if (hours > 0) {
-    return `${hours} 小时 ${mins} 分`
+    return t('hud_uptime_hours_mins', { hours, mins })
   }
-  return `${mins} 分钟`
+  return t('hud_uptime_mins', { mins })
 }
 
 /** 格式化网络吞吐速率 (Kbps 转换为 B/s, KB/s, MB/s) */
@@ -147,6 +153,7 @@ function FloatingMetricsHudInner({
   onClose,
   onOpenFullOverview,
 }: FloatingMetricsHudProps) {
+  const { t } = useTranslation()
   // 窗口层级：打开即置顶，点击 HUD 任意位置可再次置顶
   const { zIndex: hudWindowZ, activate: activateHudWindow } = useWindowLayer(
     'metrics-hud',
@@ -488,7 +495,7 @@ function FloatingMetricsHudInner({
     }
 
     return {
-      uptimeStr: formatUptime(metrics.uptime),
+      uptimeStr: formatUptime(metrics.uptime, t),
       loadStr,
       cpuUsage,
       memUsed,
@@ -510,7 +517,7 @@ function FloatingMetricsHudInner({
       hasNetwork: (metrics.network || []).length > 0,
       processCpuAvailable: metrics.platform !== 'windows',
     }
-  }, [metrics, selectedIface, sortedNetwork])
+  }, [metrics, selectedIface, sortedNetwork, t])
 
   // 排序过滤出 Top 4 进程
   const displayProcesses = useMemo(() => {
@@ -592,7 +599,7 @@ function FloatingMetricsHudInner({
         <div
           className="pb-2.5 border-b border-black/5 dark:border-white/10 cursor-grab active:cursor-grabbing"
           onDoubleClick={handleResetPosition}
-          title="按住鼠标左键可任意拖拽位置，双击可恢复至右上角默认位置"
+          title={t('hud_drag_hint')}
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
@@ -600,7 +607,7 @@ function FloatingMetricsHudInner({
                 <span className={cn('absolute inline-flex h-full w-full rounded-full opacity-75', statusDotClass)} />
                 <span className={cn('relative inline-flex rounded-full h-2 w-2', statusDotClass.split(' ')[0])} />
               </span>
-              <span className="font-semibold text-xs tracking-tight">实时系统监控</span>
+              <span className="font-semibold text-xs tracking-tight">{t('hud_title')}</span>
             </div>
 
             <div className="flex items-center gap-0.5" data-no-drag>
@@ -609,7 +616,7 @@ function FloatingMetricsHudInner({
                 size="icon"
                 className="h-5 w-5 text-muted-foreground hover:text-destructive hover:bg-black/5 dark:hover:bg-white/10 rounded-full transition-colors"
                 onClick={onClose}
-                title="关闭悬浮监控"
+                title={t('hud_close_tip')}
               >
                 <X className="h-3.5 w-3.5" />
               </Button>
@@ -620,13 +627,13 @@ function FloatingMetricsHudInner({
           {(summary.hasUptime || summary.hasLoad) && (
             <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground tabular-nums gap-2">
               {summary.hasUptime && (
-                <span className="truncate" title={`运行时间: ${summary.uptimeStr}`}>
-                  运行 {summary.uptimeStr}
+                <span className="truncate" title={t('hud_uptime_title', { uptime: summary.uptimeStr })}>
+                  {t('hud_uptime_short', { uptime: summary.uptimeStr })}
                 </span>
               )}
               {summary.hasLoad && (
-                <span className="shrink-0" title={`系统负载: ${summary.loadStr}`}>
-                  负载 {summary.loadStr}
+                <span className="shrink-0" title={t('hud_load_title', { load: summary.loadStr })}>
+                  {t('hud_load_short', { load: summary.loadStr })}
                 </span>
               )}
             </div>
@@ -651,7 +658,7 @@ function FloatingMetricsHudInner({
 
           {/* 内存 进度条 */}
           <div className="flex items-center gap-2">
-            <span className="w-8 shrink-0 text-muted-foreground font-sans text-xs">内存</span>
+            <span className="w-8 shrink-0 text-muted-foreground font-sans text-xs">{t('hud_mem')}</span>
             <div className="relative flex-1 h-5 bg-black/[0.04] dark:bg-white/[0.06] rounded-md border border-black/5 dark:border-white/[0.08] overflow-hidden flex items-center justify-between px-1.5 backdrop-blur-xs">
               <div
                 className={cn('absolute left-0 top-0 bottom-0 opacity-40 transition-all duration-300', getProgressColor(summary.memPercent))}
@@ -668,7 +675,7 @@ function FloatingMetricsHudInner({
 
           {/* 交换 进度条：Windows 页面文件无真实值时不展示，不显示 0/0 */}
           <div className="flex items-center gap-2" style={{ display: summary.hasSwap ? undefined : 'none' }}>
-            <span className="w-8 shrink-0 text-muted-foreground font-sans text-xs">交换</span>
+            <span className="w-8 shrink-0 text-muted-foreground font-sans text-xs">{t('hud_swap')}</span>
             <div className="relative flex-1 h-5 bg-black/[0.04] dark:bg-white/[0.06] rounded-md border border-black/5 dark:border-white/[0.08] overflow-hidden flex items-center justify-between px-1.5 backdrop-blur-xs">
               <div
                 className={cn('absolute left-0 top-0 bottom-0 opacity-40 transition-all duration-300', getProgressColor(summary.swapPercent))}
@@ -699,7 +706,7 @@ function FloatingMetricsHudInner({
                 procSort === 'memory' ? 'bg-primary text-primary-foreground font-semibold' : 'text-muted-foreground',
               )}
             >
-              内存
+              {t('hud_mem')}
             </button>
             <button
               type="button"
@@ -712,7 +719,7 @@ function FloatingMetricsHudInner({
               CPU
             </button>
             <div className="py-1 text-left pl-2 text-muted-foreground border-l border-black/5 dark:border-white/10 font-sans">
-              命令
+              {t('hud_cmd')}
             </div>
           </div>
 
@@ -720,14 +727,14 @@ function FloatingMetricsHudInner({
           <div className="divide-y divide-black/5 dark:divide-white/[0.06] text-[11px] font-mono">
             {displayProcesses.length === 0 ? (
               <div className="py-3 text-center text-muted-foreground/60 text-[10px]">
-                加载进程列表中...
+                {t('hud_proc_loading')}
               </div>
             ) : (
               displayProcesses.map((p) => (
                 <div
                   key={p.pid}
                   className="grid grid-cols-[66px_50px_1fr] items-center hover:bg-muted/30 py-0.5 px-0.5 text-center"
-                  title={`PID ${p.pid} | CPU: ${safeFixed(p.cpu, 1)}% | MEM: ${formatProcMem(p)}\n命令: ${p.command}`}
+                  title={t('hud_proc_tip', { pid: p.pid, cpu: safeFixed(p.cpu, 1), mem: formatProcMem(p), cmd: p.command })}
                 >
                   <span className={cn('tabular-nums truncate', procSort === 'memory' && 'text-primary font-medium')}>
                     {formatProcMem(p)}
@@ -761,7 +768,7 @@ function FloatingMetricsHudInner({
               </span>
               {hoveredNet && (
                 <span className="text-[9px] text-muted-foreground/75 font-sans select-none animate-in fade-in-0">
-                  (采样点)
+                  {t('hud_sample_point')}
                 </span>
               )}
             </div>
@@ -773,10 +780,10 @@ function FloatingMetricsHudInner({
                 type="button"
                 onClick={() => setIfaceMenuOpen((v) => !v)}
                 className="flex items-center gap-0.5 text-[9.5px] font-mono bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-foreground border border-black/10 dark:border-white/15 rounded px-1.5 py-0.5 h-4.5 transition-colors cursor-pointer select-none"
-                title="点击切换网卡"
+                title={t('hud_switch_iface_tip')}
               >
                 <span className="truncate max-w-[65px]">
-                  {selectedIface === 'all' ? '全部' : selectedIface}
+                  {selectedIface === 'all' ? t('hud_iface_all_short') : selectedIface}
                 </span>
                 <ChevronDown className={cn("h-2.5 w-2.5 text-muted-foreground transition-transform duration-150", ifaceMenuOpen && "rotate-180")} />
               </button>
@@ -799,8 +806,8 @@ function FloatingMetricsHudInner({
                     )}
                   >
                     <div className="px-2 py-1 text-[10px] font-medium text-slate-500 dark:text-slate-400 border-b border-black/5 dark:border-white/10 mb-1 flex items-center justify-between sticky top-0 bg-white dark:bg-zinc-950 z-10">
-                      <span>选择监控网卡</span>
-                      <span className="text-[9px] opacity-70">共 {sortedNetwork.length} 个</span>
+                      <span>{t('hud_select_iface')}</span>
+                      <span className="text-[9px] opacity-70">{t('hud_iface_count', { count: sortedNetwork.length })}</span>
                     </div>
 
                     {/* 全部选项 */}
@@ -818,7 +825,7 @@ function FloatingMetricsHudInner({
                           : 'hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-slate-200',
                       )}
                     >
-                      <span>全部 (总流量)</span>
+                      <span>{t('hud_iface_all')}</span>
                       {selectedIface === 'all' && <Check className="h-3 w-3 shrink-0" />}
                     </button>
 
@@ -936,7 +943,7 @@ function FloatingMetricsHudInner({
             </div>
           ) : (
             <div className="h-9 rounded bg-muted/20 border border-border/30 flex items-center justify-center text-[10px] text-muted-foreground/60">
-              等待下一轮网络采样
+              {t('hud_waiting_net')}
             </div>
           )}
         </div>
@@ -947,14 +954,14 @@ function FloatingMetricsHudInner({
           style={{ display: summary.hasDisks ? undefined : 'none' }}
         >
           <div className="grid grid-cols-[1fr_96px] bg-black/[0.03] dark:bg-white/[0.05] text-[10px] font-medium text-center border-b border-black/5 dark:border-white/10 py-1 px-2 text-muted-foreground font-sans">
-            <span className="text-left">路径</span>
-            <span className="text-right">可用/大小</span>
+            <span className="text-left">{t('hud_disk_path')}</span>
+            <span className="text-right">{t('hud_disk_avail_size')}</span>
           </div>
 
           <div className="divide-y divide-black/5 dark:divide-white/[0.06] font-mono text-[11px] max-h-36 overflow-y-auto">
             {summary.disks.length === 0 ? (
               <div className="py-2 text-center text-muted-foreground/60 text-[10px]">
-                无磁盘挂载信息
+                {t('hud_disk_empty')}
               </div>
             ) : (
               summary.disks.map((d) => (
@@ -988,10 +995,10 @@ function FloatingMetricsHudInner({
             onClick={onOpenFullOverview}
             className="h-auto p-0 text-[11px] text-primary hover:underline flex items-center gap-1 font-medium"
           >
-            <span>更多监控指标 (图表/进程/IO)</span>
+            <span>{t('hud_more_metrics')}</span>
             <ExternalLink className="h-3 w-3" />
           </Button>
-          <span className="text-muted-foreground/60">实时刷新</span>
+          <span className="text-muted-foreground/60">{t('hud_realtime_refresh')}</span>
         </div>
       </div>
     </div>
@@ -1006,6 +1013,7 @@ export function StatusBarMetricsPill({
   serverId: string
   isConnected: boolean
 }) {
+  const { t } = useTranslation()
   const [isHudOpen, setIsHudOpen] = useState(false)
 
   // 监听工作台内悬浮监控卡片的可见性状态
@@ -1066,7 +1074,7 @@ export function StatusBarMetricsPill({
         'bg-muted/40 hover:bg-muted text-foreground',
         isHudOpen ? 'border-primary/50' : 'border-border/40 hover:border-border',
       )}
-      title={isHudOpen ? '点击收起实时系统监控卡片' : '点击打开实时系统监控卡片'}
+      title={isHudOpen ? t('hud_pill_close_tip') : t('hud_pill_open_tip')}
     >
       <span className="relative flex h-1.5 w-1.5">
         <span className={cn('absolute inline-flex h-full w-full rounded-full opacity-75', statusDotClass)} />

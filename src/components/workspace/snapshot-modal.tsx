@@ -182,10 +182,10 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
     try {
       await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2))
       setCopied(true)
-      toast.success(t('snap_copied') || '快照 JSON 已复制到剪贴板')
+      toast.success(t('snap_copied'))
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast.error('复制失败')
+      toast.error(t('tm_ext_copy_failed'))
     }
   }
 
@@ -198,7 +198,7 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
 
     try {
       const filePath = await saveDialog({
-        title: t('snap_save_file') || '保存快照文件',
+        title: t('snap_save_file'),
         defaultPath: await buildDefaultSavePath(defaultName),
         filters: [
           { name: 'JSON (*.json)', extensions: ['json'] },
@@ -207,7 +207,7 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
       })
       if (!filePath) return
       await writeAppTextFile(filePath, json)
-      toast.success(`快照已成功保存至: ${filePath}`)
+      toast.success(t('tm_ext_snap_saved', { path: filePath }))
     } catch {
       // 降级回退到浏览器 Blob 下载（并延迟销毁 URL 避免提前回收）
       try {
@@ -222,9 +222,9 @@ export function SnapshotModal({ open, onClose, serverName, serverId }: SnapshotM
           if (document.body.contains(a)) document.body.removeChild(a)
           URL.revokeObjectURL(url)
         }, 1000)
-        toast.success(`快照已成功导出: ${defaultName}`)
+        toast.success(t('tm_ext_snap_exported', { name: defaultName }))
       } catch (err) {
-        toast.error(`导出快照失败: ${err instanceof Error ? err.message : String(err)}`)
+        toast.error(t('tm_ext_snap_export_failed', { error: err instanceof Error ? err.message : String(err) }))
       }
     }
   }

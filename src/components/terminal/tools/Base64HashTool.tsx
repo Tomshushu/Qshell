@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Copy, Check, Hash, Binary, ArrowDownUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/i18n";
 import { calculateMd5, calculateWebCryptoHash } from "./tool-hash";
 
 interface Base64HashToolProps {
@@ -8,6 +9,7 @@ interface Base64HashToolProps {
 }
 
 export function Base64HashTool({ initialText = "Qshell DevOps Toolset" }: Base64HashToolProps) {
+  const { t } = useTranslation();
   const [text, setText] = useState(initialText);
   const [b64, setB64] = useState("");
   const [isUrlSafe, setIsUrlSafe] = useState(false);
@@ -31,7 +33,7 @@ export function Base64HashTool({ initialText = "Qshell DevOps Toolset" }: Base64
       }
       setB64(res);
     } catch {
-      setB64("编码失败");
+      setB64(t("dt_b64_encode_failed"));
     }
   };
 
@@ -84,7 +86,7 @@ export function Base64HashTool({ initialText = "Qshell DevOps Toolset" }: Base64
       <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-3 space-y-2.5">
         <div className="flex items-center justify-between border-b border-black/5 dark:border-white/10 pb-2">
           <span className="font-medium text-foreground flex items-center gap-1.5 text-xs">
-            <Binary className="h-3.5 w-3.5 text-primary/80" /> Base64 编解码互转
+            <Binary className="h-3.5 w-3.5 text-primary/80" /> {t("dt_b64_title")}
           </span>
           <label className="flex items-center gap-1.5 text-muted-foreground/80 text-[11px] cursor-pointer">
             <input
@@ -100,7 +102,7 @@ export function Base64HashTool({ initialText = "Qshell DevOps Toolset" }: Base64
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] text-muted-foreground/75 font-medium">原始文本 (UTF-8)</span>
+              <span className="text-[11px] text-muted-foreground/75 font-medium">{t("dt_b64_raw_text")}</span>
               <Button
                 variant="ghost"
                 size="sm"
@@ -108,20 +110,20 @@ export function Base64HashTool({ initialText = "Qshell DevOps Toolset" }: Base64
                 onClick={() => copyText(text, "raw")}
               >
                 {copiedKey === "raw" ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                复制
+                {t("dt_copy")}
               </Button>
             </div>
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="输入原始明文..."
+              placeholder={t("dt_b64_raw_placeholder")}
               className="h-24 w-full resize-none rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/40 outline-none focus:border-primary/40 leading-relaxed"
             />
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] text-muted-foreground/75 font-medium">Base64 字符串</span>
+              <span className="text-[11px] text-muted-foreground/75 font-medium">{t("dt_b64_encoded_label")}</span>
               <Button
                 variant="ghost"
                 size="sm"
@@ -129,7 +131,7 @@ export function Base64HashTool({ initialText = "Qshell DevOps Toolset" }: Base64
                 onClick={() => copyText(b64, "b64")}
               >
                 {copiedKey === "b64" ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                复制
+                {t("dt_copy")}
               </Button>
             </div>
             <textarea
@@ -138,7 +140,7 @@ export function Base64HashTool({ initialText = "Qshell DevOps Toolset" }: Base64
                 setB64(e.target.value);
                 decodeBase64(e.target.value);
               }}
-              placeholder="在此粘贴 Base64 自动反解为明文..."
+              placeholder={t("dt_b64_encoded_placeholder")}
               className="h-24 w-full resize-none rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/40 outline-none focus:border-primary/40 leading-relaxed"
             />
           </div>
@@ -149,7 +151,7 @@ export function Base64HashTool({ initialText = "Qshell DevOps Toolset" }: Base64
       <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-3 space-y-2.5">
         <div className="flex items-center justify-between border-b border-black/5 dark:border-white/10 pb-2">
           <span className="font-medium text-foreground flex items-center gap-1.5 text-xs">
-            <Hash className="h-3.5 w-3.5 text-primary/80" /> 文本哈希值摘要 (MD5 & SHA)
+            <Hash className="h-3.5 w-3.5 text-primary/80" /> {t("dt_hash_title")}
           </span>
           <Button
             variant="ghost"
@@ -158,16 +160,16 @@ export function Base64HashTool({ initialText = "Qshell DevOps Toolset" }: Base64
             onClick={() => setIsUppercase((u) => !u)}
           >
             <ArrowDownUp className="h-3 w-3" />
-            {isUppercase ? "切换小写" : "切换大写"}
+            {isUppercase ? t("dt_hash_to_lower") : t("dt_hash_to_upper")}
           </Button>
         </div>
 
         <div className="space-y-1.5 font-mono text-xs">
           {[
-            { name: "MD5 (32位)", val: md5, key: "md5" },
-            { name: "SHA-1 (40位)", val: sha1, key: "sha1" },
-            { name: "SHA-256 (64位)", val: sha256, key: "sha256" },
-            { name: "SHA-512 (128位)", val: sha512, key: "sha512" },
+            { name: t("dt_hash_md5_label"), val: md5, key: "md5" },
+            { name: t("dt_hash_sha1_label"), val: sha1, key: "sha1" },
+            { name: t("dt_hash_sha256_label"), val: sha256, key: "sha256" },
+            { name: t("dt_hash_sha512_label"), val: sha512, key: "sha512" },
           ].map((item) => (
             <div
               key={item.key}

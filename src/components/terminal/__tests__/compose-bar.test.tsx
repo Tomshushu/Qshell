@@ -16,44 +16,49 @@ vi.mock("@/services/ssh-service", () => ({
   },
 }));
 
-// Mock i18n
-vi.mock("@/i18n", () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, any>) => {
-      const map: Record<string, string> = {
-        compose_bar_title: "撰写",
-        compose_bar_placeholder_single: "在此输入要发送到终端的命令... (Enter 发送，Shift+Enter 换行，Esc 退出)",
-        compose_bar_placeholder_multi: "在此编写或粘贴多行 Shell 脚本... (按下方按钮或快捷键批量发送)",
-        compose_target_active: "仅发送到当前会话",
-        compose_target_split: "发送到当前可见窗口",
-        compose_target_color: "发送到标签颜色",
-        compose_target_all: "发送到全部已连接会话",
-        color_red: "红色",
-        compose_send_enter: "使用 Enter 发送",
-        compose_send_ctrl_enter: "使用 Ctrl+Enter 发送",
-        compose_line_by_line: "逐行延时发送 (20ms 节流)",
-        compose_convert_escapes: "转换反斜杠转义 (\\n, \\t)",
-        compose_bracketed_paste: "括号粘贴安全模式",
-        compose_btn_send: "发送",
-        compose_btn_expand: "展开为撰写窗口",
-        compose_btn_collapse: "收起为单行撰写栏",
-        compose_history_title: "历史撰写",
-        compose_history_empty: "暂无历史撰写记录",
-        compose_history_clear: "全部删除",
-        compose_history_delete_item: "删除此条",
-        compose_history_clear_confirm: "确定要全部删除所有历史撰写记录吗？此操作无法撤销。",
-        compose_history_apply: "填入输入区",
-        compose_history_copied: "已复制到剪贴板",
-        compose_history_search_placeholder: "搜索历史撰写记录...",
-        compose_save_as_fav: "保存为快捷命令",
-        compose_danger_title: "高危多机广播二次确认",
-        compose_danger_warning: `您即将向 ${params?.count || 1} 台服务器广播执行以下指令：`,
-        compose_danger_confirm_btn: "已知晓风险，确认广播执行",
-      };
-      return map[key] || key;
-    },
-  }),
-}));
+// Mock i18n (keep test overrides + fall back to full zh-CN catalog)
+vi.mock("@/i18n", async () => {
+  const zhCN = (await import("@/i18n/locales/zh-CN")).default;
+  const lookup = (key: string, params?: Record<string, any>) => {
+    const map: Record<string, string> = {
+      compose_bar_title: "撰写",
+      compose_bar_placeholder_single: "在此输入要发送到终端的命令... (Enter 发送，Shift+Enter 换行，Esc 退出)",
+      compose_bar_placeholder_multi: "在此编写或粘贴多行 Shell 脚本... (按下方按钮或快捷键批量发送)",
+      compose_target_active: "仅发送到当前会话",
+      compose_target_split: "发送到当前可见窗口",
+      compose_target_color: "发送到标签颜色",
+      compose_target_all: "发送到全部已连接会话",
+      color_red: "红色",
+      compose_send_enter: "使用 Enter 发送",
+      compose_send_ctrl_enter: "使用 Ctrl+Enter 发送",
+      compose_line_by_line: "逐行延时发送 (20ms 节流)",
+      compose_convert_escapes: "转换反斜杠转义 (\\n, \\t)",
+      compose_bracketed_paste: "括号粘贴安全模式",
+      compose_btn_send: "发送",
+      compose_btn_expand: "展开为撰写窗口",
+      compose_btn_collapse: "收起为单行撰写栏",
+      compose_history_title: "历史撰写",
+      compose_history_empty: "暂无历史撰写记录",
+      compose_history_clear: "全部删除",
+      compose_history_delete_item: "删除此条",
+      compose_history_clear_confirm: "确定要全部删除所有历史撰写记录吗？此操作无法撤销。",
+      compose_history_apply: "填入输入区",
+      compose_history_copied: "已复制到剪贴板",
+      compose_history_search_placeholder: "搜索历史撰写记录...",
+      compose_save_as_fav: "保存为快捷命令",
+      compose_danger_title: "高危多机广播二次确认",
+      compose_danger_warning: `您即将向 ${params?.count || 1} 台服务器广播执行以下指令：`,
+      compose_danger_confirm_btn: "已知晓风险，确认广播执行",
+    };
+    const tpl = map[key] ?? (zhCN as Record<string, string>)[key] ?? key;
+    if (!params) return tpl;
+    return tpl.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? `{${k}}`));
+  };
+  return {
+    translate: lookup,
+    useTranslation: () => ({ t: lookup }),
+  };
+});
 
 // Mock sound
 vi.mock("@/lib/sound", () => ({

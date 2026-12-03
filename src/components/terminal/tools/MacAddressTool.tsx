@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useTranslation } from "@/i18n";
 import { parseMacAddress, type MacParseResult } from "./tool-mac";
 
 interface MacAddressToolProps {
@@ -18,14 +19,15 @@ interface MacAddressToolProps {
 }
 
 const SAMPLE_MACS = [
-  { label: "标准物理网卡", mac: "00:1E:67:8A:9B:CD" },
-  { label: "无冒号紧凑", mac: "acde48001122" },
-  { label: "Docker 虚拟网卡", mac: "02:42:ac:11:00:02" },
-  { label: "VMware 虚拟机", mac: "00:50:56:c0:00:08" },
-  { label: "Cisco 点分格式", mac: "001a.a012.3456" },
+  { labelKey: "dt_mac_sample_nic", mac: "00:1E:67:8A:9B:CD" },
+  { labelKey: "dt_mac_sample_compact", mac: "acde48001122" },
+  { labelKey: "dt_mac_sample_docker", mac: "02:42:ac:11:00:02" },
+  { labelKey: "dt_mac_sample_vmware", mac: "00:50:56:c0:00:08" },
+  { labelKey: "dt_mac_sample_cisco", mac: "001a.a012.3456" },
 ];
 
 export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressToolProps) {
+  const { t, language } = useTranslation();
   const [input, setInput] = useState(initialMac);
   const [isUppercase, setIsUppercase] = useState(true);
   const [selectedEndian, setSelectedEndian] = useState<"big" | "little">("big");
@@ -33,7 +35,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
 
   const result: MacParseResult = useMemo(() => {
     return parseMacAddress(input, isUppercase);
-  }, [input, isUppercase]);
+  }, [input, isUppercase, language]);
 
   const copyText = async (text: string, key: string) => {
     if (!text) return;
@@ -54,16 +56,16 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-medium text-muted-foreground mr-1">
-            示例:
+            {t("dt_samples_label")}
           </span>
           {SAMPLE_MACS.map((item) => (
             <button
-              key={item.label}
+              key={item.labelKey}
               type="button"
               onClick={() => setInput(item.mac)}
               className="rounded-full border border-border/60 bg-muted/30 px-2.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
             >
-              {item.label}
+              {t(item.labelKey)}
             </button>
           ))}
         </div>
@@ -75,10 +77,10 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
             size="sm"
             className="h-7 text-xs gap-1 border-border/60"
             onClick={() => setIsUppercase((u) => !u)}
-            title="一键切换大写 (AA:BB) 或小写 (aa:bb)"
+            title={t("dt_mac_case_title")}
           >
             <ArrowDownUp className="h-3 w-3 text-sky-400" />
-            {isUppercase ? "全大写 (UPPER)" : "全小写 (lower)"}
+            {isUppercase ? t("dt_mac_upper") : t("dt_mac_lower")}
           </Button>
 
           <Button
@@ -87,7 +89,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
             className="h-7 text-xs text-muted-foreground"
             onClick={() => setInput("")}
           >
-            清空
+            {t("dt_clear")}
           </Button>
         </div>
       </div>
@@ -95,12 +97,12 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
       {/* 核心输入框 */}
       <div className="rounded-xl border border-border/60 bg-card/60 p-4 space-y-2.5">
         <label className="font-semibold text-foreground flex items-center gap-1.5">
-          <Cpu className="h-4 w-4 text-sky-400" /> MAC 地址输入 (自动容错冒号、连字符、点号或无符号)
+          <Cpu className="h-4 w-4 text-sky-400" /> {t("dt_mac_input_label")}
         </label>
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="例如 00:1A:2B:3C:4D:5E 或 001A2B3C4D5E"
+          placeholder={t("dt_mac_placeholder")}
           className="font-mono text-sm tracking-widest font-bold text-foreground"
         />
       </div>
@@ -111,15 +113,15 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             <span className="flex items-center gap-1 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 px-2.5 py-0.5 font-medium">
               <ShieldCheck className="h-3 w-3" />
-              {result.properties.isMulticast ? "多播/组播 (Multicast)" : "单播 (Unicast)"}
+              {result.properties.isMulticast ? t("dt_mac_multicast") : t("dt_mac_unicast")}
             </span>
             <span className="flex items-center gap-1 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2.5 py-0.5 font-medium">
               <Globe className="h-3 w-3" />
-              {result.properties.isLocalAdmin ? "本地管理地址 (LAA)" : "全球唯一地址 (UAA)"}
+              {result.properties.isLocalAdmin ? t("dt_mac_laa") : t("dt_mac_uaa")}
             </span>
             {result.properties.vendorName && (
               <span className="rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2.5 py-0.5 font-medium">
-                厂商 OUI: {result.properties.vendorName} ({result.properties.vendorPrefix})
+                {t("dt_mac_vendor_oui", { vendor: result.properties.vendorName, prefix: result.properties.vendorPrefix })}
               </span>
             )}
           </div>
@@ -128,7 +130,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
           <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-3 space-y-2.5">
             <div className="flex items-center justify-between border-b border-black/5 dark:border-white/10 pb-2">
               <span className="font-medium text-foreground flex items-center gap-1.5 text-xs">
-                <ArrowLeftRight className="h-3.5 w-3.5 text-primary/80" /> 大小端序切换 (Endianness)
+                <ArrowLeftRight className="h-3.5 w-3.5 text-primary/80" /> {t("dt_mac_endian_title")}
               </span>
 
               <div className="flex items-center rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.05] p-0.5">
@@ -141,7 +143,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  大端序 (Big-Endian)
+                  {t("dt_mac_big_endian")}
                 </button>
                 <button
                   type="button"
@@ -152,7 +154,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  小端序 (Little-Endian)
+                  {t("dt_mac_little_endian")}
                 </button>
               </div>
             </div>
@@ -160,14 +162,14 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
             {/* 字节级翻转可视化对比 */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 font-mono text-xs">
               <div className="rounded-lg border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-2 space-y-0.5">
-                <span className="text-[10px] text-muted-foreground/80 font-sans">大端序 (高位在前)</span>
+                <span className="text-[10px] text-muted-foreground/80 font-sans">{t("dt_mac_be_msb")}</span>
                 <div className="text-sm font-semibold text-foreground tracking-wider select-all tabular-nums">
                   {result.bigEndian.colon}
                 </div>
               </div>
 
               <div className="rounded-lg border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-2 space-y-0.5">
-                <span className="text-[10px] text-muted-foreground/80 font-sans">小端序 (低位在前)</span>
+                <span className="text-[10px] text-muted-foreground/80 font-sans">{t("dt_mac_le_lsb")}</span>
                 <div className="text-sm font-semibold text-primary tracking-wider select-all tabular-nums">
                   {result.littleEndian.colon}
                 </div>
@@ -179,9 +181,9 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
           <div className="rounded-xl border border-border/60 bg-card/60 p-4 space-y-2.5">
             <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
               <span className="font-semibold text-foreground text-xs">
-                常见格式一键转换 ({selectedEndian === "big" ? "大端" : "小端"}模式)
+                {t("dt_mac_formats_title", { mode: selectedEndian === "big" ? t("dt_mac_mode_be") : t("dt_mac_mode_le") })}
               </span>
-              <span className="text-[11px] text-muted-foreground">点击右侧按钮直接复制</span>
+              <span className="text-[11px] text-muted-foreground">{t("dt_mac_click_copy")}</span>
             </div>
 
             <div className="space-y-1.5 font-mono text-xs">
@@ -189,7 +191,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
               <div className="flex items-center justify-between rounded-lg border border-border/40 bg-muted/20 px-3 py-2 hover:bg-muted/40 transition-colors">
                 <div className="flex items-center gap-3 truncate mr-2">
                   <span className="w-32 shrink-0 text-muted-foreground font-sans text-[11px] font-medium">
-                    去除冒号 (纯16进制):
+                    {t("dt_mac_fmt_none")}
                   </span>
                   <span className="truncate text-foreground select-all font-bold tracking-wider text-sky-400">
                     {currentEndianData.none}
@@ -200,7 +202,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
                   size="sm"
                   className="h-6 w-6 p-0 shrink-0"
                   onClick={() => copyText(currentEndianData.none, "none")}
-                  title="复制无冒号格式"
+                  title={t("dt_mac_copy_none_title")}
                 >
                   {copiedKey === "none" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                 </Button>
@@ -210,7 +212,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
               <div className="flex items-center justify-between rounded-lg border border-border/40 bg-muted/20 px-3 py-2 hover:bg-muted/40 transition-colors">
                 <div className="flex items-center gap-3 truncate mr-2">
                   <span className="w-32 shrink-0 text-muted-foreground font-sans text-[11px] font-medium">
-                    标准冒号分隔 (:):
+                    {t("dt_mac_fmt_colon")}
                   </span>
                   <span className="truncate text-foreground select-all font-semibold">
                     {currentEndianData.colon}
@@ -230,7 +232,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
               <div className="flex items-center justify-between rounded-lg border border-border/40 bg-muted/20 px-3 py-2 hover:bg-muted/40 transition-colors">
                 <div className="flex items-center gap-3 truncate mr-2">
                   <span className="w-32 shrink-0 text-muted-foreground font-sans text-[11px] font-medium">
-                    连字符分隔 (-):
+                    {t("dt_mac_fmt_hyphen")}
                   </span>
                   <span className="truncate text-foreground select-all font-semibold">
                     {currentEndianData.hyphen}
@@ -250,7 +252,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
               <div className="flex items-center justify-between rounded-lg border border-border/40 bg-muted/20 px-3 py-2 hover:bg-muted/40 transition-colors">
                 <div className="flex items-center gap-3 truncate mr-2">
                   <span className="w-32 shrink-0 text-muted-foreground font-sans text-[11px] font-medium">
-                    Cisco 点分格式 (.):
+                    {t("dt_mac_fmt_dot")}
                   </span>
                   <span className="truncate text-foreground select-all font-semibold">
                     {currentEndianData.dot}
@@ -270,7 +272,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
               <div className="flex items-center justify-between rounded-lg border border-border/40 bg-muted/20 px-3 py-2 hover:bg-muted/40 transition-colors">
                 <div className="flex items-center gap-3 truncate mr-2">
                   <span className="w-32 shrink-0 text-muted-foreground font-sans text-[11px] font-medium">
-                    C/C++ 字节数组:
+                    {t("dt_mac_fmt_c_array")}
                   </span>
                   <span className="truncate text-purple-400 select-all font-semibold">
                     {currentEndianData.cArray}
@@ -290,7 +292,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
               <div className="flex items-center justify-between rounded-lg border border-border/40 bg-muted/20 px-3 py-2 hover:bg-muted/40 transition-colors">
                 <div className="flex items-center gap-3 truncate mr-2">
                   <span className="w-32 shrink-0 text-muted-foreground font-sans text-[11px] font-medium">
-                    48位十进制整数:
+                    {t("dt_mac_fmt_integer")}
                   </span>
                   <span className="truncate text-muted-foreground select-all">
                     {currentEndianData.integer}
@@ -311,7 +313,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
                 <div className="flex items-center justify-between rounded-lg border border-border/40 bg-muted/20 px-3 py-2 hover:bg-muted/40 transition-colors">
                   <div className="flex items-center gap-3 truncate mr-2">
                     <span className="w-32 shrink-0 text-muted-foreground font-sans text-[11px] font-medium">
-                      IPv6 EUI-64 链路本地:
+                      {t("dt_mac_fmt_eui64")}
                     </span>
                     <span className="truncate text-emerald-400 select-all font-semibold">
                       {result.bigEndian.eui64}
@@ -333,7 +335,7 @@ export function MacAddressTool({ initialMac = "00:1A:2B:3C:4D:5E" }: MacAddressT
       ) : (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-destructive space-y-1">
           <div className="flex items-center gap-1.5 font-semibold">
-            <AlertCircle className="h-4 w-4" /> MAC 地址格式校验未通过
+            <AlertCircle className="h-4 w-4" /> {t("dt_mac_invalid_title")}
           </div>
           <p className="text-[11px] text-muted-foreground">{result.error}</p>
         </div>

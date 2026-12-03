@@ -27,6 +27,7 @@ import { recordConnection } from "@/lib/recent-connections";
 import { clearRemotePathCache } from "@/lib/command-intelligence/remote-path-completion";
 import { clearDynamicCache } from "@/lib/command-intelligence/dynamic-completion";
 import { clearUserAliases } from "@/lib/command-intelligence/alias-map";
+import { translate } from "@/i18n";
 import {
   getSerialPortName,
   loadWorkspaceSession,
@@ -226,8 +227,8 @@ export const createWorkspaceSlice: StateCreator<
     const title = cfg.portName
       ? `${cfg.portName} · ${cfg.baudRate}`
       : existingSerialCount > 0
-        ? `串口调试 #${existingSerialCount + 1}`
-        : "串口调试";
+        ? translate("shell_ui_serial_debug_indexed", { index: existingSerialCount + 1 })
+        : translate("shell_ui_serial_debug");
     const tabId = `${serverId}-terminal-${crypto.randomUUID()}`;
     playSound(SoundType.Click);
     set((state) => {

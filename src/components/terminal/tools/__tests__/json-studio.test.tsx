@@ -6,8 +6,11 @@
 
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, cleanup, act, waitFor } from "@testing-library/react";
+import { render as rtlRender, screen, fireEvent, cleanup, act, waitFor } from "@testing-library/react";
+import { I18nProvider } from "@/i18n/i18n-provider";
 import { JsonStudioTool, tryParseJson } from "../JsonStudioTool";
+
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: I18nProvider });
 import { useTextFormatterStore } from "@/store/text-formatter-store";
 import { SideBySideDiffViewer } from "../diff/SideBySideDiffViewer";
 

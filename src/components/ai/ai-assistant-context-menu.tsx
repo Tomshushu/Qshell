@@ -122,10 +122,10 @@ export function AIAssistantContextMenu({
   const previewText = rawText.length > 26 ? `${rawText.slice(0, 26)}...` : rawText
 
   const copyLabel = ctxMenu.isFullMessage
-    ? t('ai_ctx_copy_message') || '复制消息内容'
+    ? t('ai_ctx_copy_message')
     : ctxMenu.isCode
-      ? t('ai_ctx_copy_code') || '复制代码'
-      : t('ai_ctx_copy') || '复制'
+      ? t('ai_ctx_copy_code')
+      : t('ai_ctx_copy')
 
   return (
     <div
@@ -188,7 +188,7 @@ export function AIAssistantContextMenu({
           type="button"
           data-testid="ai-ctx-run-btn"
           disabled={!isInTerminal}
-          title={!isInTerminal ? (t('ai_ctx_not_in_terminal') || '当前未处于终端窗口') : undefined}
+          title={!isInTerminal ? t('ai_ctx_not_in_terminal') : undefined}
           className={cn(
             'group flex items-center gap-2 px-2.5 py-1.5 rounded-lg mx-0.5 transition-all active:scale-[0.98] text-xs font-mono w-full text-left',
             !isInTerminal
@@ -205,7 +205,7 @@ export function AIAssistantContextMenu({
         >
           <Play className="h-3.5 w-3.5 text-emerald-400 fill-current shrink-0" />
           <span className="truncate tracking-tight font-sans text-[11.5px]">
-            {t('ai_ctx_run_in_terminal') || '在当前终端执行'}
+            {t('ai_ctx_run_in_terminal')}
           </span>
           <span
             className={cn(
@@ -224,7 +224,7 @@ export function AIAssistantContextMenu({
           type="button"
           data-testid="ai-ctx-insert-btn"
           disabled={!isInTerminal}
-          title={!isInTerminal ? (t('ai_ctx_not_in_terminal') || '当前未处于终端窗口') : undefined}
+          title={!isInTerminal ? t('ai_ctx_not_in_terminal') : undefined}
           className={cn(
             'group flex items-center gap-2 px-2.5 py-1.5 rounded-lg mx-0.5 transition-all active:scale-[0.98] text-xs font-mono w-full text-left',
             !isInTerminal
@@ -241,7 +241,7 @@ export function AIAssistantContextMenu({
         >
           <Terminal className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
           <span className="truncate tracking-tight font-sans text-[11.5px]">
-            {t('ai_ctx_insert_to_terminal') || '填入当前终端'}
+            {t('ai_ctx_insert_to_terminal')}
           </span>
         </button>
       )}

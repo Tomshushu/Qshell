@@ -9,36 +9,41 @@ vi.mock("@/lib/sound", () => ({
   SoundType: { Click: "click", Toggle: "toggle" },
 }));
 
-vi.mock("@/i18n", () => ({
-  useTranslation: () => ({
-    t: (key: string) => {
-      const map: Record<string, string> = {
-        quick_cmd_bar: "快捷命令",
-        quick_cmd_add: "新建命令",
-        quick_cmd_edit: "编辑快捷命令",
-        quick_cmd_name: "名称/标签",
-        quick_cmd_name_placeholder: "例：查看内存状态",
-        quick_cmd_command: "命令内容",
-        quick_cmd_command_placeholder: "例：free -h 或 docker ps",
-        quick_cmd_auto_exec: "点击直接执行 (Enter)",
-        quick_cmd_auto_exec_desc: "开启后点击按钮立即执行；关闭则仅将命令填入终端命令行",
-        quick_cmd_pinned: "固定在快捷栏",
-        quick_cmd_pinned_desc: "固定后在底栏直观展示，方便一键点击",
-        quick_cmd_color: "颜色标签",
-        quick_cmd_empty: "暂无快捷命令",
-        quick_cmd_modal_search: "搜索快捷命令... (↑↓ 选择，Enter 执行，Shift+Enter 填入)",
-        quick_cmd_execute: "执行",
-        quick_cmd_insert: "填入命令行",
-        quick_cmd_delete: "删除",
-        common_save: "保存",
-        common_cancel: "取消",
-        common_close: "关闭",
-        common_back: "返回",
-      };
-      return map[key] || key;
-    },
-  }),
-}));
+vi.mock("@/i18n", async () => {
+  const zhCN = (await import("@/i18n/locales/zh-CN")).default;
+  return {
+    useTranslation: () => ({
+      t: (key: string, params?: Record<string, any>) => {
+        const map: Record<string, string> = {
+          quick_cmd_bar: "快捷命令",
+          quick_cmd_add: "新建命令",
+          quick_cmd_edit: "编辑快捷命令",
+          quick_cmd_name: "名称/标签",
+          quick_cmd_name_placeholder: "例：查看内存状态",
+          quick_cmd_command: "命令内容",
+          quick_cmd_command_placeholder: "例：free -h 或 docker ps",
+          quick_cmd_auto_exec: "点击直接执行 (Enter)",
+          quick_cmd_auto_exec_desc: "开启后点击按钮立即执行；关闭则仅将命令填入终端命令行",
+          quick_cmd_pinned: "固定在快捷栏",
+          quick_cmd_pinned_desc: "固定后在底栏直观展示，方便一键点击",
+          quick_cmd_color: "颜色标签",
+          quick_cmd_empty: "暂无快捷命令",
+          quick_cmd_modal_search: "搜索快捷命令... (↑↓ 选择，Enter 执行，Shift+Enter 填入)",
+          quick_cmd_execute: "执行",
+          quick_cmd_insert: "填入命令行",
+          quick_cmd_delete: "删除",
+          common_save: "保存",
+          common_cancel: "取消",
+          common_close: "关闭",
+          common_back: "返回",
+        };
+        const tpl = map[key] ?? (zhCN as Record<string, string>)[key] ?? key;
+        if (!params) return tpl;
+        return tpl.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? `{${k}}`));
+      },
+    }),
+  };
+});
 
 const mockCommands: FavoriteCommand[] = [
   {

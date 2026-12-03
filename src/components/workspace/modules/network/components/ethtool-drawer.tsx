@@ -44,28 +44,28 @@ export function EthtoolDrawer({ info, open, onClose }: EthtoolDrawerProps) {
           <div className="p-3 rounded-lg border bg-muted/30 flex flex-col gap-1">
             <span className="text-muted-foreground flex items-center gap-1.5 font-medium">
               <Layers className="h-3.5 w-3.5 text-primary" />
-              链路状态
+              {t('net_ext_link_status')}
             </span>
             <div className="mt-1">
               {info.linkDetected != null ? (
                 <Badge className={info.linkDetected ? "bg-green-500/15 text-green-700 dark:text-green-400 border-green-500/30" : "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30"}>
-                  {info.linkDetected ? "已连接" : "未连接"}
+                  {info.linkDetected ? t('net_ext_link_connected') : t('net_ext_link_disconnected')}
                 </Badge>
               ) : (
-                <span className="text-muted-foreground">未知</span>
+                <span className="text-muted-foreground">{t('net_ext_unknown')}</span>
               )}
             </div>
           </div>
 
           <div className="p-3 rounded-lg border bg-muted/30 flex flex-col gap-1">
-            <span className="text-muted-foreground font-medium">自协商</span>
+            <span className="text-muted-foreground font-medium">{t('net_ext_auto_neg')}</span>
             <span className="font-mono text-xs mt-1 text-foreground">
               {info.autoNegotiation || 'N/A'}
             </span>
           </div>
 
           <div className="p-3 rounded-lg border bg-muted/30 flex flex-col gap-1">
-            <span className="text-muted-foreground font-medium">端口类型</span>
+            <span className="text-muted-foreground font-medium">{t('net_ext_port_type')}</span>
             <span className="font-mono text-xs mt-1 text-foreground">
               {info.port || 'N/A'}
             </span>
@@ -75,7 +75,7 @@ export function EthtoolDrawer({ info, open, onClose }: EthtoolDrawerProps) {
             <div className="col-span-2 p-3 rounded-lg border bg-muted/30 flex items-center justify-between">
               <span className="text-muted-foreground flex items-center gap-1.5 font-medium">
                 <Cpu className="h-3.5 w-3.5 text-primary" />
-                网卡驱动
+                {t('net_ext_nic_driver')}
               </span>
               <span className="font-mono font-semibold text-foreground">
                 {info.driver}

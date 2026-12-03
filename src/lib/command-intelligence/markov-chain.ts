@@ -12,6 +12,7 @@
  */
 
 import type { HintItem, Platform } from './types'
+import { translate } from '@/i18n'
 import { getCachedDirEntryNames } from './remote-path-completion'
 
 export interface MarkovPrediction {
@@ -266,8 +267,10 @@ export function boostHintsWithRecentEntities(
     if (recentTargets.has(item.label) || recentTargets.has(item.insertText)) {
       boosted.push({
         ...item,
-        badge: item.badge ?? '最近操作',
-        desc: item.desc ? `最近操作 · ${item.desc}` : '最近操作',
+        badge: item.badge ?? translate('ci_ext_mk_badge_recent'),
+        desc: item.desc
+          ? translate('ci_ext_mk_desc_recent_with_detail', { desc: item.desc })
+          : translate('ci_ext_mk_badge_recent'),
       })
     } else {
       rest.push(item)
@@ -284,7 +287,7 @@ interface PriorRule {
   transitions: Array<{
     template: (slots: ReturnType<typeof extractSlotsFromCommand>, rawCmd: string) => string | string[]
     confidence: number
-    reason: string
+    reasonKey: string
   }>
 }
 
@@ -293,34 +296,34 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
   {
     pattern: /^git\s+status/i,
     transitions: [
-      { template: () => 'git add .', confidence: 0.92, reason: '连招推荐 · 代码暂存' },
-      { template: () => 'git diff', confidence: 0.78, reason: '连招推荐 · 查看变更' },
-      { template: () => 'git pull', confidence: 0.72, reason: '连招推荐 · 拉取远端更新' },
+      { template: () => 'git add .', confidence: 0.92, reasonKey: 'ci_ext_mk_git_stage' },
+      { template: () => 'git diff', confidence: 0.78, reasonKey: 'ci_ext_mk_git_diff' },
+      { template: () => 'git pull', confidence: 0.72, reasonKey: 'ci_ext_mk_git_pull' },
     ],
   },
   {
     pattern: /^git\s+add(\s+.*)?$/i,
     transitions: [
-      { template: () => 'git commit -m ""', confidence: 0.96, reason: '连招推荐 · 提交暂存' },
-      { template: () => 'git status', confidence: 0.85, reason: '连招推荐 · 确认暂存状态' },
-      { template: () => 'git diff --cached', confidence: 0.75, reason: '连招推荐 · 检查暂存差异' },
+      { template: () => 'git commit -m ""', confidence: 0.96, reasonKey: 'ci_ext_mk_git_commit' },
+      { template: () => 'git status', confidence: 0.85, reasonKey: 'ci_ext_mk_git_status_staged' },
+      { template: () => 'git diff --cached', confidence: 0.75, reasonKey: 'ci_ext_mk_git_diff_cached' },
     ],
   },
   {
     pattern: /^git\s+commit/i,
     transitions: [
-      { template: () => 'git push', confidence: 0.94, reason: '连招推荐 · 推送到远端' },
-      { template: () => 'git log -n 5', confidence: 0.76, reason: '连招推荐 · 检查提交历史' },
-      { template: () => 'git status', confidence: 0.7, reason: '连招推荐 · 检查工作区' },
+      { template: () => 'git push', confidence: 0.94, reasonKey: 'ci_ext_mk_git_push' },
+      { template: () => 'git log -n 5', confidence: 0.76, reasonKey: 'ci_ext_mk_git_log' },
+      { template: () => 'git status', confidence: 0.7, reasonKey: 'ci_ext_mk_git_status_workspace' },
     ],
   },
   {
     pattern: /^git\s+pull/i,
     transitions: [
-      { template: () => 'npm install', confidence: 0.82, reason: '连招推荐 · 更新依赖' },
-      { template: () => 'pnpm install', confidence: 0.8, reason: '连招推荐 · 更新依赖' },
-      { template: () => 'git status', confidence: 0.78, reason: '连招推荐 · 检查合并状态' },
-      { template: () => 'git log -n 3', confidence: 0.68, reason: '连招推荐 · 查看最新拉取' },
+      { template: () => 'npm install', confidence: 0.82, reasonKey: 'ci_ext_mk_update_deps' },
+      { template: () => 'pnpm install', confidence: 0.8, reasonKey: 'ci_ext_mk_update_deps' },
+      { template: () => 'git status', confidence: 0.78, reasonKey: 'ci_ext_mk_git_status_merge' },
+      { template: () => 'git log -n 3', confidence: 0.68, reasonKey: 'ci_ext_mk_git_log_pull' },
     ],
   },
   {
@@ -329,16 +332,16 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
       {
         template: (slots) => (slots.targetBranch ? `git push -u origin ${slots.targetBranch}` : 'git push -u origin'),
         confidence: 0.88,
-        reason: '连招推荐 · 推送新分支到远端',
+        reasonKey: 'ci_ext_mk_git_push_branch',
       },
-      { template: () => 'git status', confidence: 0.82, reason: '连招推荐 · 检查新分支状态' },
+      { template: () => 'git status', confidence: 0.82, reasonKey: 'ci_ext_mk_git_status_branch' },
     ],
   },
   {
     pattern: /^git\s+stash(\s+save|\s+push|\s*$)/i,
     transitions: [
-      { template: () => 'git pull', confidence: 0.86, reason: '连招推荐 · 暂存后拉取' },
-      { template: () => 'git stash pop', confidence: 0.84, reason: '连招推荐 · 恢复暂存改动' },
+      { template: () => 'git pull', confidence: 0.86, reasonKey: 'ci_ext_mk_git_pull_stashed' },
+      { template: () => 'git stash pop', confidence: 0.84, reasonKey: 'ci_ext_mk_git_stash_pop' },
     ],
   },
 
@@ -348,7 +351,7 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
       {
         template: (slots) => (slots.extractedDir ? `cd ${slots.extractedDir}` : 'ls -la'),
         confidence: 0.94,
-        reason: '连招推荐 · 进入克隆的仓库目录',
+        reasonKey: 'ci_ext_mk_cd_cloned',
       },
     ],
   },
@@ -360,7 +363,7 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
       {
         template: (slots) => (slots.targetPath ? `cd ${slots.targetPath}` : 'cd'),
         confidence: 0.95,
-        reason: '连招推荐 · 进入刚创建的目录',
+        reasonKey: 'ci_ext_mk_cd_mkdir',
       },
     ],
   },
@@ -370,7 +373,7 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
       {
         template: (slots) => (slots.extractedDir ? `cd ${slots.extractedDir}` : 'ls -lh'),
         confidence: 0.9,
-        reason: '连招推荐 · 进入解压后的目录',
+        reasonKey: 'ci_ext_mk_cd_extracted',
       },
     ],
   },
@@ -380,15 +383,15 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
       {
         template: (slots) => (slots.extractedDir ? `cd ${slots.extractedDir}` : 'ls -lh'),
         confidence: 0.88,
-        reason: '连招推荐 · 进入解压后的目录',
+        reasonKey: 'ci_ext_mk_cd_extracted',
       },
     ],
   },
   {
     pattern: /^cd(\s+.*)?$/i,
     transitions: [
-      { template: () => 'ls -la', confidence: 0.88, reason: '连招推荐 · 列出新目录内容' },
-      { template: () => 'ls -lh', confidence: 0.85, reason: '连招推荐 · 浏览文件详情' },
+      { template: () => 'ls -la', confidence: 0.88, reasonKey: 'ci_ext_mk_ls_dir' },
+      { template: () => 'ls -lh', confidence: 0.85, reasonKey: 'ci_ext_mk_ls_details' },
     ],
   },
 
@@ -396,30 +399,30 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
   {
     pattern: /^docker\s+ps(\s+.*)?$/i,
     transitions: [
-      { template: () => 'docker logs -f ', confidence: 0.86, reason: '连招推荐 · 跟踪容器实时日志' },
-      { template: () => 'docker exec -it  bash', confidence: 0.82, reason: '连招推荐 · 进入容器交互' },
-      { template: () => 'docker-compose ps', confidence: 0.74, reason: '连招推荐 · 编排状态' },
+      { template: () => 'docker logs -f ', confidence: 0.86, reasonKey: 'ci_ext_mk_docker_logs' },
+      { template: () => 'docker exec -it  bash', confidence: 0.82, reasonKey: 'ci_ext_mk_docker_exec' },
+      { template: () => 'docker-compose ps', confidence: 0.74, reasonKey: 'ci_ext_mk_compose_ps' },
     ],
   },
   {
     pattern: /^docker(?:-compose|\s+compose)\s+down/i,
     transitions: [
-      { template: () => 'docker-compose up -d', confidence: 0.94, reason: '连招推荐 · 重建并启动编排' },
-      { template: () => 'docker-compose build', confidence: 0.76, reason: '连招推荐 · 重新构建镜像' },
+      { template: () => 'docker-compose up -d', confidence: 0.94, reasonKey: 'ci_ext_mk_compose_up' },
+      { template: () => 'docker-compose build', confidence: 0.76, reasonKey: 'ci_ext_mk_compose_build' },
     ],
   },
   {
     pattern: /^docker(?:-compose|\s+compose)\s+up(\s+-d)?/i,
     transitions: [
-      { template: () => 'docker-compose logs -f', confidence: 0.92, reason: '连招推荐 · 观察服务日志' },
-      { template: () => 'docker-compose ps', confidence: 0.85, reason: '连招推荐 · 验证服务状态' },
+      { template: () => 'docker-compose logs -f', confidence: 0.92, reasonKey: 'ci_ext_mk_compose_logs' },
+      { template: () => 'docker-compose ps', confidence: 0.85, reasonKey: 'ci_ext_mk_compose_verify' },
     ],
   },
   {
     pattern: /^docker\s+build\s+/i,
     transitions: [
-      { template: () => 'docker images', confidence: 0.85, reason: '连招推荐 · 查看已构建镜像' },
-      { template: () => 'docker run -d', confidence: 0.8, reason: '连招推荐 · 运行新镜像' },
+      { template: () => 'docker images', confidence: 0.85, reasonKey: 'ci_ext_mk_docker_images' },
+      { template: () => 'docker run -d', confidence: 0.8, reasonKey: 'ci_ext_mk_docker_run' },
     ],
   },
 
@@ -430,12 +433,12 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
       {
         template: (slots) => (slots.targetService ? `systemctl status ${slots.targetService}` : 'systemctl status'),
         confidence: 0.96,
-        reason: '连招推荐 · 验证重启后状态',
+        reasonKey: 'ci_ext_mk_systemd_verify_restart',
       },
       {
         template: (slots) => (slots.targetService ? `journalctl -u ${slots.targetService} -f` : 'journalctl -f'),
         confidence: 0.84,
-        reason: '连招推荐 · 跟踪服务最新日志',
+        reasonKey: 'ci_ext_mk_systemd_journal',
       },
     ],
   },
@@ -445,12 +448,12 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
       {
         template: (slots) => (slots.targetService ? `systemctl status ${slots.targetService}` : 'systemctl status'),
         confidence: 0.92,
-        reason: '连招推荐 · 确认停止状态',
+        reasonKey: 'ci_ext_mk_systemd_verify_stop',
       },
       {
         template: (slots) => (slots.targetService ? `systemctl start ${slots.targetService}` : 'systemctl start'),
         confidence: 0.8,
-        reason: '连招推荐 · 重新启动服务',
+        reasonKey: 'ci_ext_mk_systemd_start',
       },
     ],
   },
@@ -460,7 +463,7 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
       {
         template: (slots) => (slots.targetService ? `systemctl status ${slots.targetService}` : 'systemctl status'),
         confidence: 0.94,
-        reason: '连招推荐 · 检查运行状态',
+        reasonKey: 'ci_ext_mk_systemd_status',
       },
     ],
   },
@@ -469,16 +472,16 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
   {
     pattern: /^(?:npm|pnpm|yarn)\s+install/i,
     transitions: [
-      { template: () => 'npm run dev', confidence: 0.88, reason: '连招推荐 · 启动开发服务' },
-      { template: () => 'pnpm dev', confidence: 0.85, reason: '连招推荐 · 启动开发服务' },
-      { template: () => 'npm test', confidence: 0.72, reason: '连招推荐 · 运行本地测试' },
+      { template: () => 'npm run dev', confidence: 0.88, reasonKey: 'ci_ext_mk_pkg_dev' },
+      { template: () => 'pnpm dev', confidence: 0.85, reasonKey: 'ci_ext_mk_pkg_dev' },
+      { template: () => 'npm test', confidence: 0.72, reasonKey: 'ci_ext_mk_pkg_test' },
     ],
   },
   {
     pattern: /^(?:npm|pnpm|yarn)\s+run\s+build/i,
     transitions: [
-      { template: () => 'npm run preview', confidence: 0.84, reason: '连招推荐 · 预览生产构建' },
-      { template: () => 'npm start', confidence: 0.8, reason: '连招推荐 · 启动生产实例' },
+      { template: () => 'npm run preview', confidence: 0.84, reasonKey: 'ci_ext_mk_pkg_preview' },
+      { template: () => 'npm start', confidence: 0.8, reasonKey: 'ci_ext_mk_pkg_start' },
     ],
   },
 
@@ -486,21 +489,21 @@ const BUILTIN_WORKFLOW_PRIORS: PriorRule[] = [
   {
     pattern: /^df\s+-h/i,
     transitions: [
-      { template: () => 'du -sh * | sort -hr | head -n 10', confidence: 0.88, reason: '连招推荐 · 定位大文件目录' },
-      { template: () => 'lsblk', confidence: 0.75, reason: '连招推荐 · 查看挂载块设备' },
+      { template: () => 'du -sh * | sort -hr | head -n 10', confidence: 0.88, reasonKey: 'ci_ext_mk_disk_du' },
+      { template: () => 'lsblk', confidence: 0.75, reasonKey: 'ci_ext_mk_disk_lsblk' },
     ],
   },
   {
     pattern: /^(?:netstat|ss)\s+/i,
     transitions: [
-      { template: () => 'lsof -i', confidence: 0.82, reason: '连招推荐 · 查明占用进程详情' },
+      { template: () => 'lsof -i', confidence: 0.82, reasonKey: 'ci_ext_mk_net_lsof' },
     ],
   },
   {
     pattern: /^nginx\s+-t/i,
     transitions: [
-      { template: () => 'systemctl reload nginx', confidence: 0.95, reason: '连招推荐 · 配置校验通过后平滑重载' },
-      { template: () => 'nginx -s reload', confidence: 0.88, reason: '连招推荐 · 平滑重载 Nginx' },
+      { template: () => 'systemctl reload nginx', confidence: 0.95, reasonKey: 'ci_ext_mk_nginx_reload_systemd' },
+      { template: () => 'nginx -s reload', confidence: 0.88, reasonKey: 'ci_ext_mk_nginx_reload' },
     ],
   },
 ]
@@ -545,20 +548,20 @@ export function analyzeOutputForSmartFixes(
     pushFix(
       `git push --set-upstream ${upstreamMatch[1]} ${upstreamMatch[2]}`,
       0.99,
-      '报错修复 · 自动关联远端上游分支并推送',
+      translate('ci_ext_mk_fix_git_upstream'),
     )
   } else if (/has no upstream branch/i.test(out) && /^git\s+push/i.test(cmd)) {
-    pushFix('git push -u origin HEAD', 0.97, '报错修复 · 关联当前分支到远端并推送')
+    pushFix('git push -u origin HEAD', 0.97, translate('ci_ext_mk_fix_git_upstream_head'))
   }
 
   // 2. Git 远端领先拒绝推送 (non-fast-forward / fetch first)
   if (/non-fast-forward|fetch first|failed to push some refs/i.test(out) && /^git\s+push/i.test(cmd)) {
-    pushFix('git pull --rebase', 0.96, '报错修复 · 拉取远端更新并变基合并')
+    pushFix('git pull --rebase', 0.96, translate('ci_ext_mk_fix_git_pull_rebase'))
   }
 
   // 3. Git 本地修改冲突 (would be overwritten by merge/checkout)
   if (/local changes.*would be overwritten|please commit your changes or stash them/i.test(out)) {
-    pushFix('git stash', 0.95, '报错修复 · 暂存工作区未提交改动')
+    pushFix('git stash', 0.95, translate('ci_ext_mk_fix_git_stash'))
   }
 
   // 4. 权限不足 (Permission denied / EACCES / Operation not permitted)
@@ -571,10 +574,10 @@ export function analyzeOutputForSmartFixes(
       pushFix(
         `chmod +x ${scriptMatch[1]} && ${cmd}`,
         0.98,
-        '报错修复 · 赋予脚本可执行权限并重试',
+        translate('ci_ext_mk_fix_chmod_x'),
       )
     }
-    pushFix(`sudo ${cmd}`, 0.97, '报错修复 · 权限不足，使用 sudo 提权执行')
+    pushFix(`sudo ${cmd}`, 0.97, translate('ci_ext_mk_fix_sudo'))
   }
 
   // 5. 端口被占用 (Address already in use / EADDRINUSE)
@@ -584,16 +587,16 @@ export function analyzeOutputForSmartFixes(
       cmd.match(/(?:-p\s*|--port[=\s]+|:)(\d{2,5})\b/i)
     const port = portMatch?.[1]
     if (port) {
-      pushFix(`lsof -i :${port}`, 0.97, `报错修复 · 查找占用端口 :${port} 的进程`)
-      pushFix(`ss -tulpn | grep :${port}`, 0.92, `报错修复 · 检查端口 :${port} 监听详情`)
+      pushFix(`lsof -i :${port}`, 0.97, translate('ci_ext_mk_fix_port_lsof', { port }))
+      pushFix(`ss -tulpn | grep :${port}`, 0.92, translate('ci_ext_mk_fix_port_ss', { port }))
     } else {
-      pushFix('ss -tulpn', 0.9, '报错修复 · 查看当前所有监听端口与进程')
+      pushFix('ss -tulpn', 0.9, translate('ci_ext_mk_fix_ports_all'))
     }
   }
 
   // 6. dpkg 中断修复
   if (/dpkg was interrupted/i.test(out)) {
-    pushFix('sudo dpkg --configure -a', 0.99, '报错修复 · 修复中断的 dpkg 软件包配置')
+    pushFix('sudo dpkg --configure -a', 0.99, translate('ci_ext_mk_fix_dpkg'))
   }
 
   // 7. 命令未找到 (command not found) -> 结合发行版提示安装
@@ -603,13 +606,13 @@ export function analyzeOutputForSmartFixes(
   const missingCmd = notFoundMatch?.[1]
   if (missingCmd && /^[a-zA-Z0-9_.-]{2,32}$/.test(missingCmd)) {
     if (platform === 'debian') {
-      pushFix(`sudo apt install -y ${missingCmd}`, 0.89, `报错修复 · 使用 apt 安装 ${missingCmd}`)
+      pushFix(`sudo apt install -y ${missingCmd}`, 0.89, translate('ci_ext_mk_fix_install_pkg', { pm: 'apt', cmd: missingCmd }))
     } else if (platform === 'redhat') {
-      pushFix(`sudo yum install -y ${missingCmd}`, 0.89, `报错修复 · 使用 yum 安装 ${missingCmd}`)
+      pushFix(`sudo yum install -y ${missingCmd}`, 0.89, translate('ci_ext_mk_fix_install_pkg', { pm: 'yum', cmd: missingCmd }))
     } else if (platform === 'alpine') {
-      pushFix(`apk add ${missingCmd}`, 0.89, `报错修复 · 使用 apk 安装 ${missingCmd}`)
+      pushFix(`apk add ${missingCmd}`, 0.89, translate('ci_ext_mk_fix_install_pkg', { pm: 'apk', cmd: missingCmd }))
     } else if (platform === 'arch') {
-      pushFix(`sudo pacman -S ${missingCmd}`, 0.89, `报错修复 · 使用 pacman 安装 ${missingCmd}`)
+      pushFix(`sudo pacman -S ${missingCmd}`, 0.89, translate('ci_ext_mk_fix_install_pkg', { pm: 'pacman', cmd: missingCmd }))
     }
   }
 
@@ -771,7 +774,9 @@ function collectMarkovCandidates(
     candidates.push({
       command: cmd,
       confidence,
-      reason: `习惯连招 · 已执行 ${countLabel} 次`,
+      get reason() {
+        return translate('ci_ext_mk_learned_reason', { count: countLabel })
+      },
       source: 'learned',
     })
   }
@@ -799,7 +804,9 @@ function collectMarkovCandidates(
         candidates.push({
           command: cmd,
           confidence,
-          reason: t.reason,
+          get reason() {
+            return translate(t.reasonKey)
+          },
           source: 'builtin',
         })
       }
@@ -812,7 +819,9 @@ function collectMarkovCandidates(
     candidates.push({
       command: 'docker compose ps',
       confidence: 0.9,
-      reason: '连招推荐 · 检测到 Compose 项目，查看容器状态',
+      get reason() {
+        return translate('ci_ext_mk_compose_detected')
+      },
       source: 'builtin',
     })
   }
@@ -914,7 +923,11 @@ export function getMarkovHintItems(
       label: p.command,
       desc: p.reason,
       insertText: p.command,
-      badge: isDiag ? '报错修复' : p.source === 'learned' ? '习惯连招' : '连招',
+      badge: isDiag
+        ? translate('ci_ext_mk_badge_diag')
+        : p.source === 'learned'
+          ? translate('ci_ext_mk_badge_learned')
+          : translate('ci_ext_mk_badge_workflow'),
       cursorBack: computeCommandCursorBack(p.command),
       // 评分赋予超高权重（2000+），保证在命令名输入阶段稳居候选首位
       score: (isDiag ? 2300 : 2000) + Math.round(p.confidence * 200),

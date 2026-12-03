@@ -1,3 +1,5 @@
+import { translate } from "@/i18n";
+
 /**
  * cURL 命令结构化解析与拆解引擎
  */
@@ -82,7 +84,7 @@ export function parseCurlCommand(rawCmd: string): ParsedCurl {
   if (!trimmed) {
     return {
       valid: false,
-      error: "请输入 cURL 命令",
+      error: translate("dt_curl_err_empty"),
       method: "GET",
       url: "",
       urlBase: "",
@@ -100,7 +102,7 @@ export function parseCurlCommand(rawCmd: string): ParsedCurl {
   if (tokens.length === 0 || !tokens[0].toLowerCase().endsWith("curl")) {
     return {
       valid: false,
-      error: "输入的文本不是有效的 curl 命令（缺少 curl 引导）",
+      error: translate("dt_curl_err_missing_curl"),
       method: "GET",
       url: "",
       urlBase: "",
@@ -174,7 +176,7 @@ export function parseCurlCommand(rawCmd: string): ParsedCurl {
   if (!rawUrl) {
     return {
       valid: false,
-      error: "未在命令中检测到目标 URL",
+      error: translate("dt_curl_err_missing_url"),
       method,
       url: "",
       urlBase: "",

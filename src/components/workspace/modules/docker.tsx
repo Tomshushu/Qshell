@@ -1154,7 +1154,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
     // 此处不再弹原生文件选择器，避免与弹框交互割裂。
     const localPath = saveLoadDialog.localFile?.path
     if (!localPath) {
-      toast.error('请先选择本地 tar 文件')
+      toast.error(t('dk_ext_select_tar_first'))
       return
     }
     setSaveLoadDialog((m) => m ? { ...m, loading: true, progress: { transferred: 0, total: 0 }, result: '' } : m)
@@ -2278,12 +2278,12 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
   const handleDiagnoseContainer = useCallback(async (container: DockerContainerType) => {
     const aiStore = useAIStore.getState()
     if (!aiStore.enableAiGlobal) {
-      toast.error(t('ai_disabled_notice') || '请先在设置中启用 AI 助手')
+      toast.error(t('ai_disabled_notice'))
       return
     }
 
     setDiagnosingContainerId(container.id)
-    toast.info(t('dk_ai_diagnosing') || '正在提取容器状态与日志并唤醒 AI 诊断...')
+    toast.info(t('dk_ai_diagnosing'))
 
     let logs = ''
     let oomKilled = false
@@ -2347,7 +2347,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
       ...(isAbnormal
         ? [{
             icon: <Sparkles className="h-3.5 w-3.5 text-rose-500 animate-pulse" />,
-            label: t('dk_ai_diagnose_menu') || 'AI 异常退出归因诊断',
+            label: t('dk_ai_diagnose_menu'),
             onClick: () => { void handleDiagnoseContainer(container) },
           }]
         : []),
@@ -3096,10 +3096,10 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
                           }}
                           disabled={diagnosingContainerId === c.id}
                           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 dark:text-rose-400 border border-rose-500/25 transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 disabled:opacity-50 select-none"
-                          title={t('dk_ai_diagnose_tooltip') || 'AI 异常退出归因诊断'}
+                          title={t('dk_ai_diagnose_tooltip')}
                         >
                           <Sparkles className="h-3 w-3 animate-pulse text-rose-500" />
-                          <span>{diagnosingContainerId === c.id ? '分析中...' : (t('dk_ai_diagnose') || '诊断')}</span>
+                          <span>{diagnosingContainerId === c.id ? t('dk_ext_analyzing') : t('dk_ai_diagnose')}</span>
                         </button>
                       )}
                     </div>
@@ -3214,10 +3214,10 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
                             }}
                             disabled={diagnosingContainerId === c.id}
                             className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 dark:text-rose-400 border border-rose-500/25 transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 disabled:opacity-50 select-none"
-                            title={t('dk_ai_diagnose_tooltip') || 'AI 异常退出归因诊断'}
+                            title={t('dk_ai_diagnose_tooltip')}
                           >
                             <Sparkles className="h-3 w-3 animate-pulse text-rose-500" />
-                            <span>{diagnosingContainerId === c.id ? '分析中...' : (t('dk_ai_diagnose') || '诊断')}</span>
+                            <span>{diagnosingContainerId === c.id ? t('dk_ext_analyzing') : t('dk_ai_diagnose')}</span>
                           </button>
                         )}
                       </div>
@@ -3817,8 +3817,8 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
           !pendingConfigEdit
             ? ''
             : pendingConfigEdit.state === 'running'
-              ? `容器「${pendingConfigEdit.name}」正在运行。修改配置将删除并同名重建，期间服务会中断。是否继续？`
-              : `修改配置将删除并重建容器「${pendingConfigEdit.name}」。是否继续？`
+              ? t('dk_ext_edit_config_running_confirm', { name: pendingConfigEdit.name })
+              : t('dk_ext_edit_config_confirm', { name: pendingConfigEdit.name })
         }
         confirmLabel={t('common_confirm')}
         cancelLabel={t('common_cancel')}
@@ -3923,7 +3923,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
           !pendingDeleteNetwork
             ? ''
             : pendingDeleteNetworkUsedBy > 0
-              ? `网络「${pendingDeleteNetwork.name}」当前被 ${pendingDeleteNetworkUsedBy} 个容器使用，删除将导致这些容器断网。\n\n` + t('docker_network_delete_confirm').replace('{name}', pendingDeleteNetwork.name)
+              ? t('dk_ext_network_in_use_warn', { name: pendingDeleteNetwork.name, count: pendingDeleteNetworkUsedBy }) + '\n\n' + t('docker_network_delete_confirm').replace('{name}', pendingDeleteNetwork.name)
               : t('docker_network_delete_confirm').replace('{name}', pendingDeleteNetwork.name)
         }
         confirmLabel={t('common_confirm')}
@@ -4193,7 +4193,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
                       <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                         <span>{t('docker_image_transferring')}</span>
                         <span className="font-mono tabular-nums">
-                          {pct != null ? `${pct}% · ${formatSize(p.transferred)} / ${formatSize(p.total)}` : `${formatSize(p.transferred)} 已传输`}
+                          {pct != null ? `${pct}% · ${formatSize(p.transferred)} / ${formatSize(p.total)}` : t('dk_ext_transferred_size', { size: formatSize(p.transferred) })}
                         </span>
                       </div>
                     </div>
@@ -4217,13 +4217,13 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
                       <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground"
                         disabled={saveLoadDialog.loading}
                         onClick={pickLocalFile}
-                      >更换</Button>
+                      >{t('dk_ext_change_file')}</Button>
                     </div>
                   ) : (
                     <Button type="button" variant="outline" size="sm" className="h-7 w-full gap-1.5 text-xs"
                       onClick={pickLocalFile}
                       disabled={saveLoadDialog.loading}
-                    ><Upload className="h-3.5 w-3.5" />选择本地 tar 文件</Button>
+                    ><Upload className="h-3.5 w-3.5" />{t('dk_ext_pick_tar_file')}</Button>
                   )}
                 </div>
                 <div className="text-[10px] text-muted-foreground">{t('docker_image_load_pick_hint')}</div>
@@ -4240,7 +4240,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
                       <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                         <span>{t('docker_image_transferring')}</span>
                         <span className="font-mono tabular-nums">
-                          {pct != null ? `${pct}% · ${formatSize(p.transferred)} / ${formatSize(p.total)}` : `${formatSize(p.transferred)} 已传输`}
+                          {pct != null ? `${pct}% · ${formatSize(p.transferred)} / ${formatSize(p.total)}` : t('dk_ext_transferred_size', { size: formatSize(p.transferred) })}
                         </span>
                       </div>
                     </div>

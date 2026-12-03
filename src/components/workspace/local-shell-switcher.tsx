@@ -30,7 +30,7 @@ export function LocalShellSwitcher({
   compact = false,
   isDarkTheme = true,
 }: LocalShellSwitcherProps) {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const [profiles, setProfiles] = useState<LocalShellProfile[]>([]);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ export function LocalShellSwitcher({
     );
   };
 
-  const titleText = language.startsWith("zh") ? "切换本地终端类型" : "Switch local shell";
+  const titleText = t("tm_ext_switch_local_shell");
 
   return (
     <DropdownMenu

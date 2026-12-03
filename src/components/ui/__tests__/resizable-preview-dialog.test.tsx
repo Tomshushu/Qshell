@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import React from 'react'
+import { render as rtlRender, screen, fireEvent, cleanup } from '@testing-library/react'
+import { I18nProvider } from '@/i18n/i18n-provider'
 import { ResizablePreviewDialog } from '../resizable-preview-dialog'
+
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: I18nProvider })
 
 describe('ResizablePreviewDialog', () => {
   afterEach(() => {

@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/i18n";
 
 const DEFAULT_PAGE_SIZE = 64 * 1024;
 const DEFAULT_MAX_CACHED_PAGES = 32;
@@ -183,6 +184,7 @@ export function HexViewer({
   pageSize = DEFAULT_PAGE_SIZE,
   maxCachedPages = DEFAULT_MAX_CACHED_PAGES,
 }: HexViewerProps) {
+  const { t } = useTranslation();
   const [bytesPerRow, setBytesPerRow] = useState<8 | 16>(initialBytesPerRow);
   const [selectedOffset, setSelectedOffset] = useState<number | null>(null);
   const [jumpInput, setJumpInput] = useState<string>("");
@@ -311,7 +313,7 @@ export function HexViewer({
             inFlightPagesRef.current.delete(pageIndex);
             failedPagesRef.current.add(pageIndex);
             const msg = err instanceof Error ? err.message : String(err);
-            setChunkError(msg || "分块加载失败");
+            setChunkError(msg || t("viewer_hex_chunk_load_failed"));
           }
           throw err;
         });
@@ -325,6 +327,7 @@ export function HexViewer({
       safePageSize,
       effectiveTotalSize,
       touchCachePage,
+      t,
     ],
   );
 
@@ -454,12 +457,12 @@ export function HexViewer({
     if (effectiveTotalSize <= 0) return;
     const parsed = parseOffsetInput(jumpInput);
     if (parsed === null) {
-      setJumpError("无效偏移（请输入 0x... 或十进制数字）");
+      setJumpError(t("viewer_hex_invalid_offset"));
       return;
     }
     setJumpError(null);
     scrollToOffset(parsed);
-  }, [effectiveTotalSize, jumpInput, scrollToOffset]);
+  }, [effectiveTotalSize, jumpInput, scrollToOffset, t]);
 
   const handleFind = useCallback(async () => {
     if (effectiveTotalSize <= 0) return;
@@ -474,7 +477,7 @@ export function HexViewer({
     if (searchMode === "hex") {
       needle = parseHexPattern(raw);
       if (!needle) {
-        setSearchStatus("HEX 格式无效（例如 4D 5A）");
+        setSearchStatus(t("viewer_hex_invalid_pattern"));
         return;
       }
     } else {
@@ -499,7 +502,7 @@ export function HexViewer({
         scrollToOffset(found);
       } else {
         setSearchMatch(null);
-        setSearchStatus("未找到匹配");
+        setSearchStatus(t("viewer_hex_no_match"));
       }
       return;
     }
@@ -507,7 +510,7 @@ export function HexViewer({
     if (isChunkedMode && onLoadRange) {
       const token = ++searchTokenRef.current;
       setIsSearching(true);
-      setSearchStatus("扫描中...");
+      setSearchStatus(t("viewer_hex_scanning"));
       try {
         const totalPages = Math.ceil(effectiveTotalSize / safePageSize);
         const startPage = Math.floor(startFrom / safePageSize);
@@ -576,13 +579,13 @@ export function HexViewer({
         }
         if (searchTokenRef.current === token) {
           setSearchMatch(null);
-          setSearchStatus("未找到匹配");
+          setSearchStatus(t("viewer_hex_no_match"));
         }
       } catch (err) {
         if (searchTokenRef.current === token) {
           const msg = err instanceof Error ? err.message : String(err);
-          setChunkError(msg || "分块加载失败");
-          setSearchStatus("查找失败");
+          setChunkError(msg || t("viewer_hex_chunk_load_failed"));
+          setSearchStatus(t("viewer_hex_find_failed"));
         }
       } finally {
         if (searchTokenRef.current === token) {
@@ -600,6 +603,7 @@ export function HexViewer({
     onLoadRange,
     safePageSize,
     scrollToOffset,
+    t,
   ]);
 
   const handleCopy = useCallback(
@@ -702,7 +706,7 @@ export function HexViewer({
             {fileName || "Hex View"}
           </span>
           <Badge variant="soft" className="px-1.5 py-0 text-[10px]">
-            只读
+            {t("viewer_read_only")}
           </Badge>
           <span className="text-muted-foreground tabular-nums">
             {formatByteSize(effectiveTotalSize)}
@@ -743,8 +747,8 @@ export function HexViewer({
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleJump();
               }}
-              placeholder="跳转 0x... / 十进制"
-              aria-label="跳转偏移"
+              placeholder={t("viewer_hex_jump_placeholder")}
+              aria-label={t("viewer_hex_jump_aria")}
               className="h-7 w-32 px-2 font-mono text-[11px]"
             />
             <Button
@@ -754,7 +758,7 @@ export function HexViewer({
               className="h-7 px-2 text-[11px]"
               onClick={handleJump}
               disabled={effectiveTotalSize === 0}
-              aria-label="执行跳转"
+              aria-label={t("viewer_hex_jump_exec_aria")}
             >
               <ArrowRight className="h-3 w-3" />
             </Button>
@@ -768,7 +772,7 @@ export function HexViewer({
                 setSearchMode((m) => (m === "ascii" ? "hex" : "ascii"))
               }
               className="h-7 rounded-md border border-border/60 bg-background px-2 font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground"
-              title="切换搜索模式 (ASCII / HEX)"
+              title={t("viewer_hex_toggle_search_mode")}
             >
               {searchMode.toUpperCase()}
             </button>
@@ -779,9 +783,11 @@ export function HexViewer({
                 if (e.key === "Enter") void handleFind();
               }}
               placeholder={
-                searchMode === "hex" ? "查找 HEX (如 4D 5A)" : "查找 ASCII..."
+                searchMode === "hex"
+                  ? t("viewer_hex_find_hex_placeholder")
+                  : t("viewer_hex_find_ascii_placeholder")
               }
-              aria-label="查找十六进制或ASCII"
+              aria-label={t("viewer_hex_find_input_aria")}
               className="h-7 w-36 px-2 font-mono text-[11px]"
             />
             <Button
@@ -791,7 +797,7 @@ export function HexViewer({
               className="h-7 px-2 text-[11px]"
               onClick={() => void handleFind()}
               disabled={effectiveTotalSize === 0 || isSearching}
-              aria-label="查找下一个"
+              aria-label={t("viewer_hex_find_next_aria")}
             >
               {isSearching ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -809,14 +815,14 @@ export function HexViewer({
             className="h-7 px-2 text-[11px]"
             onClick={() => void handleCopy("offset")}
             disabled={effectiveTotalSize === 0}
-            title="复制选中偏移"
+            title={t("viewer_hex_copy_offset_title")}
           >
             {copiedKind === "offset" ? (
               <Check className="mr-1 h-3 w-3 text-emerald-500" />
             ) : (
               <Copy className="mr-1 h-3 w-3" />
             )}
-            偏移
+            {t("viewer_hex_offset")}
           </Button>
           <Button
             type="button"
@@ -825,7 +831,7 @@ export function HexViewer({
             className="h-7 px-2 text-[11px]"
             onClick={() => void handleCopy("hex")}
             disabled={effectiveTotalSize === 0}
-            title="复制当前行 HEX"
+            title={t("viewer_hex_copy_row_title")}
           >
             {copiedKind === "hex" ? (
               <Check className="mr-1 h-3 w-3 text-emerald-500" />
@@ -845,7 +851,7 @@ export function HexViewer({
         >
           <span className="flex items-center gap-1.5 min-w-0 truncate">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">分块加载失败: {chunkError}</span>
+            <span className="truncate">{t("viewer_hex_chunk_load_failed_detail", { error: chunkError })}</span>
           </span>
           <Button
             type="button"
@@ -855,7 +861,7 @@ export function HexViewer({
             onClick={handleRetryChunks}
           >
             <RotateCcw className="h-3 w-3" />
-            重试
+            {t("viewer_retry")}
           </Button>
         </div>
       )}
@@ -864,7 +870,7 @@ export function HexViewer({
       {isWindowed && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 bg-muted/20 px-3 py-1 text-[11px]">
           <span className="font-mono text-muted-foreground tabular-nums">
-            分段 {safeWindow + 1}/{totalWindows} (0x
+            {t("viewer_hex_segment", { current: safeWindow + 1, total: totalWindows })} (0x
             {(windowStartRow * bytesPerRow).toString(16).toUpperCase()} - 0x
             {Math.min(effectiveTotalSize, windowEndRow * bytesPerRow)
               .toString(16)
@@ -881,7 +887,7 @@ export function HexViewer({
               disabled={safeWindow <= 0}
             >
               <ChevronLeft className="h-3 w-3" />
-              上一分段
+              {t("viewer_hex_prev_segment")}
             </Button>
             <Button
               type="button"
@@ -891,7 +897,7 @@ export function HexViewer({
               onClick={() => handleSwitchWindow(safeWindow + 1)}
               disabled={safeWindow >= totalWindows - 1}
             >
-              下一分段
+              {t("viewer_hex_next_segment")}
               <ChevronRight className="h-3 w-3" />
             </Button>
           </div>
@@ -904,7 +910,7 @@ export function HexViewer({
           {jumpError && <span className="text-destructive">{jumpError}</span>}
           {searchStatus && (
             <span className="font-mono text-muted-foreground">
-              查找结果: {searchStatus}
+              {t("viewer_hex_search_result", { status: searchStatus })}
             </span>
           )}
         </div>
@@ -913,7 +919,7 @@ export function HexViewer({
       {/* 虚拟化十六进制主视口 */}
       {effectiveTotalSize === 0 ? (
         <div className="flex flex-1 items-center justify-center p-8 text-xs text-muted-foreground">
-          文件内容为空（0 字节）
+          {t("viewer_hex_empty_file")}
         </div>
       ) : (
         <div

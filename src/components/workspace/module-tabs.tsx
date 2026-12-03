@@ -345,7 +345,7 @@ export function ModuleTabs({
                           </div>
                           {count > 0 && (
                             <span className="text-[10px] text-muted-foreground font-mono">
-                              {count}台
+                              {t("tm_ext_broadcast_count", { count })}
                             </span>
                           )}
                         </DropdownMenuItem>
@@ -471,7 +471,7 @@ export function ModuleTabs({
                 : "text-muted-foreground/70 hover:text-muted-foreground hover:bg-accent/40"
             )}
             onClick={onToggleFloatingMonitor}
-            title={floatingMonitorVisible ? "隐藏实时监控悬浮窗" : "显示实时监控悬浮窗"}
+            title={floatingMonitorVisible ? t("tm_ext_hide_floating_monitor") : t("tm_ext_show_floating_monitor")}
           >
             <Activity className="h-3 w-3" />
           </Button>

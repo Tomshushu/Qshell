@@ -241,8 +241,8 @@ export function CaptureTab({ serverId, interfaces }: CaptureTabProps) {
             </div>
 
             <div className="p-2.5 rounded bg-muted/40 font-mono tabular-nums text-[11px] text-muted-foreground space-y-1">
-              <div>远端临时文件路径: <span className="text-foreground">{captureResult.remotePath}</span></div>
-              <div>包大小: <span className="text-foreground">{captureResult.fileSizeBytes} 字节</span></div>
+              <div>{t('net_ext_cap_remote_path')} <span className="text-foreground">{captureResult.remotePath}</span></div>
+              <div>{t('net_ext_cap_size_label')} <span className="text-foreground">{t('net_ext_cap_bytes', { bytes: captureResult.fileSizeBytes })}</span></div>
             </div>
           </CardContent>
         </Card>

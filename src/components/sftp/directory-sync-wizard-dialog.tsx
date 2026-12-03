@@ -93,7 +93,7 @@ export interface DirectorySyncWizardDialogProps {
   targetDisconnected?: boolean;
   // Callback when sync is finished
   onSyncComplete?: () => void;
-  t: (key: string) => string;
+  t: (key: string, params?: Record<string, string | number>) => string;
 }
 
 interface ScanProgressPayload {
@@ -288,9 +288,9 @@ export function DirectorySyncWizardDialog({
     (isFtpProtocol(sourceProtocol) || isFtpProtocol(targetProtocol));
   const hasDisconnectedSide = Boolean(sourceDisconnected || targetDisconnected);
   const syncBlockedReason = hasUnsupportedFtp
-    ? "Remote ↔ Remote 目录同步仅支持 SSH/SFTP 协议，不支持 FTP/FTPS 服务器间直接同步。"
+    ? t("sync_wiz_ftp_unsupported")
     : hasDisconnectedSide
-      ? "源端或目标端连接已断开，请先重新连接后再扫描或同步。"
+      ? t("sync_wiz_side_disconnected")
       : null;
 
   // 确立逻辑源端与目标端
@@ -300,7 +300,7 @@ export function DirectorySyncWizardDialog({
   const sourceServerName = isTargetLeft
     ? rightServerName || "Remote Server"
     : leftSideType === "local"
-      ? "本机 (Local)"
+      ? t("sync_wiz_local_machine")
       : leftServerName || "Remote Left";
   const sourcePath = isTargetLeft ? rightPath : leftPath;
 
@@ -308,7 +308,7 @@ export function DirectorySyncWizardDialog({
   const targetServerId = isTargetLeft ? leftServerId : rightServerId;
   const targetServerName = isTargetLeft
     ? leftSideType === "local"
-      ? "本机 (Local)"
+      ? t("sync_wiz_local_machine")
       : leftServerName || "Remote Left"
     : rightServerName || "Remote Server";
   const targetPath = isTargetLeft ? leftPath : rightPath;
@@ -377,7 +377,7 @@ export function DirectorySyncWizardDialog({
       return;
     }
     if (!backend?.files?.scanDirectoryTree) {
-      setScanError("后端目录扫描接口未就绪");
+      setScanError(t("sync_wiz_scan_api_unavailable"));
       return;
     }
     if (!leftPath || !rightPath) {
@@ -417,7 +417,7 @@ export function DirectorySyncWizardDialog({
       }
       const msg = err instanceof Error ? err.message : String(err);
       setScanError(msg);
-      toast.error(`扫描目录失败: ${msg}`);
+      toast.error(t("sync_wiz_scan_failed", { error: msg }));
     } finally {
       if (scanReqIdRef.current === reqId) {
         setIsScanning(false);
@@ -778,13 +778,13 @@ export function DirectorySyncWizardDialog({
     // 差异列表必须来自「当前目录 + 当前方向」的这一次完整扫描。
     // 目录被切换、扫描失败或后端因超限中止时，绝不能拿旧列表执行删除 / 覆盖。
     if (scanContextRef.current !== scanKey) {
-      toast.error("目录或同步方向已变化，差异列表已失效，请重新扫描后再同步");
+      toast.error(t("sync_wiz_context_stale"));
       void handleScan();
       return;
     }
     if (scanError || isScanning) {
       toast.error(
-        scanError ? `扫描未完成，已禁止同步：${scanError}` : "正在扫描中，请等待扫描完成"
+        scanError ? t("sync_wiz_scan_incomplete", { error: scanError }) : t("sync_wiz_scanning_wait")
       );
       return;
     }
@@ -792,7 +792,7 @@ export function DirectorySyncWizardDialog({
       (it) => it.selected && it.action !== "none" && it.action !== "conflict"
     );
     if (selectedItems.length === 0) {
-      toast.warning("没有选中的待同步项");
+      toast.warning(t("sync_wiz_no_selected_items"));
       return;
     }
 
@@ -860,7 +860,7 @@ export function DirectorySyncWizardDialog({
     try {
       for (let i = 0; i < itemsToProcess.length; i++) {
         if (cancelSyncRef.current || !openRef.current) {
-          errors.push("用户取消了同步操作");
+          errors.push(t("sync_wiz_user_canceled"));
           break;
         }
 
@@ -1063,11 +1063,11 @@ export function DirectorySyncWizardDialog({
 
     if (errors.length === 0) {
       toast.success(
-        `目录同步成功完成！共处理 ${itemsToProcess.length} 项。`
+        t("sync_wiz_complete_success", { count: itemsToProcess.length })
       );
     } else {
       toast.warning(
-        `目录同步完成，但有 ${errors.length} 项处理失败，请查看下方错误明细。`
+        t("sync_wiz_complete_with_errors", { count: errors.length })
       );
     }
 
@@ -1101,28 +1101,28 @@ export function DirectorySyncWizardDialog({
         return (
           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
             <Upload className="w-3 h-3 shrink-0" />
-            {t("sftp_sync_action_copy") || "复制到目标"}
+            {t("sftp_sync_action_copy")}
           </span>
         );
       case "update_target":
         return (
           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">
             <RefreshCw className="w-3 h-3 shrink-0" />
-            {t("sftp_sync_action_update") || "覆盖更新"}
+            {t("sftp_sync_action_update")}
           </span>
         );
       case "copy_to_source":
         return (
           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 whitespace-nowrap">
             <Download className="w-3 h-3 shrink-0" />
-            拉取到源端
+            {t("sync_wiz_action_pull_to_source")}
           </span>
         );
       case "update_source":
         return (
           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 whitespace-nowrap">
             <RefreshCw className="w-3 h-3 shrink-0" />
-            更新到源端
+            {t("sync_wiz_action_update_source")}
           </span>
         );
       case "delete_from_target":
@@ -1130,17 +1130,17 @@ export function DirectorySyncWizardDialog({
         return (
           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap">
             <Trash2 className="w-3 h-3 shrink-0" />
-            {t("sftp_sync_action_delete") || "镜像删除"}
+            {t("sftp_sync_action_delete")}
           </span>
         );
       case "conflict":
         return (
           <span
             className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/25 whitespace-nowrap"
-            title="双向模式下缺少修改时间，已跳过以防误覆盖"
+            title={t("sync_wiz_conflict_tip")}
           >
             <AlertTriangle className="w-3 h-3 shrink-0" />
-            冲突跳过
+            {t("sync_wiz_action_conflict_skip")}
           </span>
         );
       case "none":
@@ -1148,7 +1148,7 @@ export function DirectorySyncWizardDialog({
         return (
           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-muted-foreground/60 whitespace-nowrap">
             <Check className="w-3 h-3 shrink-0 text-emerald-500/60" />
-            {t("sftp_sync_action_identical") || "一致"}
+            {t("sftp_sync_action_identical")}
           </span>
         );
     }
@@ -1167,11 +1167,10 @@ export function DirectorySyncWizardDialog({
                 </div>
                 <div>
                   <DialogTitle className="text-base font-semibold">
-                    {t("sftp_directory_sync_wizard") || "目录同步向导"}
+                    {t("sftp_directory_sync_wizard")}
                   </DialogTitle>
                   <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                    {t("sftp_sync_wizard_desc") ||
-                      "递归对比两侧目录树，精准识别新增、修改与删除差异并一键执行增量同步"}
+                    {t("sftp_sync_wizard_desc")}
                   </DialogDescription>
                 </div>
               </div>
@@ -1187,7 +1186,7 @@ export function DirectorySyncWizardDialog({
                   <RefreshCw
                     className={cn("w-3.5 h-3.5", isScanning && "animate-spin")}
                   />
-                  {t("sftp_sync_start_scan") || "重新扫描"}
+                  {t("sftp_sync_start_scan")}
                 </Button>
               </div>
             </div>
@@ -1208,7 +1207,7 @@ export function DirectorySyncWizardDialog({
             <div className="shrink-0 flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-300">
               <Filter className="w-3.5 h-3.5 shrink-0" />
               <span>
-                已启用全局 SFTP 传输排除与过滤规则，扫描及上传/下载将按过滤设置自动忽略匹配文件。
+                {t("sync_wiz_exclusion_active_banner")}
               </span>
             </div>
           )}
@@ -1226,7 +1225,7 @@ export function DirectorySyncWizardDialog({
                     ) : (
                       <Server className="w-3.5 h-3.5 text-emerald-500" />
                     )}
-                    <span className="text-foreground font-semibold">源端 (Source)</span>: {sourceServerName}
+                    <span className="text-foreground font-semibold">{t("sync_wiz_source_label")}</span>: {sourceServerName}
                   </span>
                 </div>
                 <div
@@ -1248,10 +1247,10 @@ export function DirectorySyncWizardDialog({
                         ? "bg-primary text-primary-foreground shadow"
                         : "text-muted-foreground hover:text-foreground"
                     )}
-                    title={t("sftp_sync_dir_source_to_target") || "左侧 ➔ 右侧单向同步"}
+                    title={t("sftp_sync_dir_source_to_target")}
                   >
                     <ArrowRight className="w-3 h-3" />
-                    <span>单向推送</span>
+                    <span>{t("sync_wiz_dir_push_short")}</span>
                   </button>
                   <button
                     onClick={() => setDirection("target_to_source")}
@@ -1261,10 +1260,10 @@ export function DirectorySyncWizardDialog({
                         ? "bg-primary text-primary-foreground shadow"
                         : "text-muted-foreground hover:text-foreground"
                     )}
-                    title={t("sftp_sync_dir_target_to_source") || "右侧 ➔ 左侧反向拉取"}
+                    title={t("sftp_sync_dir_target_to_source")}
                   >
                     <ArrowLeft className="w-3 h-3" />
-                    <span>反向拉取</span>
+                    <span>{t("sync_wiz_dir_pull_short")}</span>
                   </button>
                   <button
                     onClick={() => setDirection("bidirectional")}
@@ -1274,10 +1273,10 @@ export function DirectorySyncWizardDialog({
                         ? "bg-primary text-primary-foreground shadow"
                         : "text-muted-foreground hover:text-foreground"
                     )}
-                    title={t("sftp_sync_dir_bidirectional") || "双向智能同步"}
+                    title={t("sftp_sync_dir_bidirectional")}
                   >
                     <ArrowLeftRight className="w-3 h-3" />
-                    <span>双向同步</span>
+                    <span>{t("sync_wiz_dir_bi_short")}</span>
                   </button>
                 </div>
               </div>
@@ -1291,7 +1290,7 @@ export function DirectorySyncWizardDialog({
                     ) : (
                       <Server className="w-3.5 h-3.5 text-emerald-500" />
                     )}
-                    <span className="text-foreground font-semibold">目标端 (Target)</span>: {targetServerName}
+                    <span className="text-foreground font-semibold">{t("sync_wiz_target_label")}</span>: {targetServerName}
                   </span>
                 </div>
                 <div
@@ -1306,7 +1305,7 @@ export function DirectorySyncWizardDialog({
             {/* 比对策略与镜像删除选项行 */}
             <div className="flex items-center justify-between px-1 pt-1 border-t border-border/40 text-xs text-muted-foreground">
               <div className="flex items-center gap-3">
-                <span className="text-muted-foreground/80 font-medium">比对策略:</span>
+                <span className="text-muted-foreground/80 font-medium">{t("sync_wiz_compare_strategy")}</span>
                 <label className="flex items-center gap-1.5 cursor-pointer hover:text-foreground select-none">
                   <input
                     type="radio"
@@ -1315,7 +1314,7 @@ export function DirectorySyncWizardDialog({
                     onChange={() => setCompareMode("size_and_mtime")}
                     className="accent-primary"
                   />
-                  <span>大小 + 修改时间 (推荐)</span>
+                  <span>{t("sync_wiz_compare_size_mtime")}</span>
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer hover:text-foreground select-none">
                   <input
@@ -1325,17 +1324,14 @@ export function DirectorySyncWizardDialog({
                     onChange={() => setCompareMode("size_only")}
                     className="accent-primary"
                   />
-                  <span>仅比对大小</span>
+                  <span>{t("sync_wiz_compare_size_only")}</span>
                 </label>
               </div>
 
               {direction !== "bidirectional" && (
                 <label
                   className="flex items-center gap-1.5 cursor-pointer text-rose-500 hover:text-rose-600 font-medium select-none"
-                  title={
-                    t("sftp_sync_mirror_delete_warn") ||
-                    "启用后，目标端存在但源端不存在的文件将被删除"
-                  }
+                  title={t("sftp_sync_mirror_delete_warn")}
                 >
                   <input
                     type="checkbox"
@@ -1343,7 +1339,7 @@ export function DirectorySyncWizardDialog({
                     onChange={(e) => setMirrorDelete(e.target.checked)}
                     className="accent-rose-500 rounded"
                   />
-                  <span>镜像删除 (目标端删除多余文件)</span>
+                  <span>{t("sync_wiz_mirror_delete_label")}</span>
                 </label>
               )}
             </div>
@@ -1359,7 +1355,7 @@ export function DirectorySyncWizardDialog({
                 className="h-7 text-xs px-2.5 cursor-pointer"
                 onClick={() => setFilterTab("pending")}
               >
-                待同步 ({stats.pendingCount})
+                {t("sync_wiz_tab_pending", { count: stats.pendingCount })}
               </Button>
               <Button
                 variant={filterTab === "all" ? "default" : "ghost"}
@@ -1367,7 +1363,7 @@ export function DirectorySyncWizardDialog({
                 className="h-7 text-xs px-2.5 cursor-pointer"
                 onClick={() => setFilterTab("all")}
               >
-                全部 ({stats.totalItems})
+                {t("sync_wiz_tab_all", { count: stats.totalItems })}
               </Button>
               <Button
                 variant={filterTab === "add" ? "secondary" : "ghost"}
@@ -1375,7 +1371,7 @@ export function DirectorySyncWizardDialog({
                 className="h-7 text-xs px-2.5 text-emerald-600 dark:text-emerald-400 cursor-pointer"
                 onClick={() => setFilterTab("add")}
               >
-                新增 ({stats.addCount})
+                {t("sync_wiz_tab_add", { count: stats.addCount })}
               </Button>
               <Button
                 variant={filterTab === "update" ? "secondary" : "ghost"}
@@ -1383,7 +1379,7 @@ export function DirectorySyncWizardDialog({
                 className="h-7 text-xs px-2.5 text-amber-600 dark:text-amber-400 cursor-pointer"
                 onClick={() => setFilterTab("update")}
               >
-                修改 ({stats.updateCount})
+                {t("sync_wiz_tab_update", { count: stats.updateCount })}
               </Button>
               {stats.deleteCount > 0 && (
                 <Button
@@ -1392,7 +1388,7 @@ export function DirectorySyncWizardDialog({
                   className="h-7 text-xs px-2.5 text-rose-600 dark:text-rose-400 cursor-pointer"
                   onClick={() => setFilterTab("delete")}
                 >
-                  待删除 ({stats.deleteCount})
+                  {t("sync_wiz_tab_delete", { count: stats.deleteCount })}
                 </Button>
               )}
               <Button
@@ -1401,7 +1397,7 @@ export function DirectorySyncWizardDialog({
                 className="h-7 text-xs px-2.5 text-muted-foreground cursor-pointer"
                 onClick={() => setFilterTab("identical")}
               >
-                一致 ({stats.identicalCount})
+                {t("sync_wiz_tab_identical", { count: stats.identicalCount })}
               </Button>
             </div>
 
@@ -1412,7 +1408,7 @@ export function DirectorySyncWizardDialog({
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="搜索相对路径..."
+                  placeholder={t("sync_wiz_search_placeholder")}
                   className="h-7 text-xs pl-8 pr-2"
                 />
               </div>
@@ -1423,28 +1419,28 @@ export function DirectorySyncWizardDialog({
                   size="sm"
                   className="h-7 text-xs px-2 cursor-pointer"
                   onClick={() => handleSelectAll(true)}
-                  title="全选当前过滤项"
+                  title={t("sync_wiz_select_all_tip")}
                 >
                   <CheckCheck className="w-3.5 h-3.5 mr-1" />
-                  全选
+                  {t("sync_wiz_select_all")}
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   className="h-7 text-xs px-2 cursor-pointer"
                   onClick={() => handleSelectAll(false)}
-                  title="取消全选"
+                  title={t("sync_wiz_deselect_all_tip")}
                 >
-                  取消
+                  {t("sync_wiz_deselect_all")}
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   className="h-7 text-xs px-2 cursor-pointer"
                   onClick={handleSelectPendingOnly}
-                  title="仅勾选需要变更的项"
+                  title={t("sync_wiz_select_diff_only_tip")}
                 >
-                  仅差异
+                  {t("sync_wiz_select_diff_only")}
                 </Button>
               </div>
             </div>
@@ -1470,10 +1466,10 @@ export function DirectorySyncWizardDialog({
                   className="accent-primary rounded cursor-pointer"
                 />
               </div>
-              <div>相对路径 (Relative Path)</div>
-              <div className="text-right pr-2">源端属性</div>
-              <div className="text-center">同步建议</div>
-              <div className="text-right pr-2">目标端属性</div>
+              <div>{t("sync_wiz_col_rel_path")}</div>
+              <div className="text-right pr-2">{t("sync_wiz_col_source_attr")}</div>
+              <div className="text-center">{t("sync_wiz_col_action")}</div>
+              <div className="text-right pr-2">{t("sync_wiz_col_target_attr")}</div>
             </div>
 
             {/* 表体内容区（虚拟滚动） */}
@@ -1490,21 +1486,21 @@ export function DirectorySyncWizardDialog({
                     </div>
                   </div>
                   <div className="text-sm font-semibold text-foreground">
-                    {scanProgressInfo?.isRemote ? "正在深度递归扫描远程目录树..." : "正在深度递归扫描本地目录树..."}
+                    {scanProgressInfo?.isRemote ? t("sync_wiz_scanning_remote") : t("sync_wiz_scanning_local")}
                   </div>
                   <div className="flex items-center gap-2 max-w-xl w-full bg-muted/60 px-3 py-2 rounded-lg border border-border/50 text-xs font-mono text-muted-foreground truncate shadow-sm">
                     <Folder className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                    <span className="truncate">{scanProgressInfo?.currentPath || "正在分析目录结构..."}</span>
+                    <span className="truncate">{scanProgressInfo?.currentPath || t("sync_wiz_analyzing_dir")}</span>
                   </div>
                   <div className="text-xs text-primary font-medium flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                    <span>已发现并分析 {scanProgressInfo?.count ?? (sourceFiles.length + targetFiles.length)} 个文件与子目录</span>
+                    <span>{t("sync_wiz_discovered_count", { count: scanProgressInfo?.count ?? (sourceFiles.length + targetFiles.length) })}</span>
                   </div>
                 </div>
               ) : scanError ? (
                 <div className="h-full flex flex-col items-center justify-center gap-2 p-8 text-rose-500">
                   <AlertTriangle className="w-8 h-8" />
-                  <div className="text-sm font-medium">目录扫描出现错误</div>
+                  <div className="text-sm font-medium">{t("sync_wiz_scan_error_title")}</div>
                   <div className="text-xs text-muted-foreground max-w-lg text-center">
                     {scanError}
                   </div>
@@ -1512,11 +1508,11 @@ export function DirectorySyncWizardDialog({
               ) : filteredItems.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center gap-2 p-8 text-muted-foreground">
                   <Check className="w-8 h-8 text-emerald-500/70" />
-                  <div className="text-sm font-medium">当前筛选条件下没有条目</div>
+                  <div className="text-sm font-medium">{t("sync_wiz_empty_title")}</div>
                   <div className="text-xs text-muted-foreground/70">
                     {diffItems.length === 0
-                      ? "两侧目录均为空或完全对称"
-                      : "可尝试切换标签或清除搜索词"}
+                      ? t("sync_wiz_empty_symmetric")
+                      : t("sync_wiz_empty_filter_hint")}
                   </div>
                 </div>
               ) : (
@@ -1600,7 +1596,7 @@ export function DirectorySyncWizardDialog({
                               )}
                             </div>
                           ) : (
-                            <span className="text-muted-foreground/40 italic">- 不存在 -</span>
+                            <span className="text-muted-foreground/40 italic">{t("sync_wiz_not_exists")}</span>
                           )}
                         </div>
 
@@ -1625,7 +1621,7 @@ export function DirectorySyncWizardDialog({
                               )}
                             </div>
                           ) : (
-                            <span className="text-muted-foreground/40 italic">- 不存在 -</span>
+                            <span className="text-muted-foreground/40 italic">{t("sync_wiz_not_exists")}</span>
                           )}
                         </div>
                       </div>
@@ -1642,7 +1638,7 @@ export function DirectorySyncWizardDialog({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-primary flex items-center gap-1.5">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  正在执行同步... ({syncProgress.current} / {syncProgress.total})
+                  {t("sync_wiz_syncing_progress", { current: syncProgress.current, total: syncProgress.total })}
                 </span>
                 <span className="font-mono text-muted-foreground truncate max-w-md">
                   {syncProgress.currentItem}
@@ -1664,14 +1660,14 @@ export function DirectorySyncWizardDialog({
               <div className="flex items-center justify-between text-xs font-medium text-destructive">
                 <span className="flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
-                  同步失败明细 ({syncProgress.errors.length})
+                  {t("sync_wiz_error_report_title", { count: syncProgress.errors.length })}
                 </span>
                 {!isSyncing && (
                   <button
                     type="button"
                     onClick={() => setSyncProgress(null)}
                     className="p-0.5 rounded hover:bg-destructive/15 text-destructive/80 hover:text-destructive cursor-pointer"
-                    aria-label="关闭错误报告"
+                    aria-label={t("sync_wiz_close_error_report")}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1690,11 +1686,11 @@ export function DirectorySyncWizardDialog({
           {/* 底部操作区 */}
           <DialogFooter className="shrink-0 flex items-center justify-between gap-3 pt-1">
             <div className="text-xs text-muted-foreground">
-              已选中{" "}
+              {t("sync_wiz_selected_prefix")}
               <span className="font-semibold text-foreground">
                 {stats.selectedCount}
-              </span>{" "}
-              项待同步，总传输数据量约{" "}
+              </span>
+              {t("sync_wiz_selected_mid")}
               <span className="font-semibold text-foreground">
                 {formatFileSize(stats.selectedBytes)}
               </span>
@@ -1708,10 +1704,10 @@ export function DirectorySyncWizardDialog({
                   onClick={() => {
                     cancelSyncRef.current = true;
                     cancelActiveInFlightTransfers();
-                    toast.warning("已请求取消同步");
+                    toast.warning(t("sync_wiz_cancel_requested"));
                   }}
                 >
-                  终止同步
+                  {t("sync_wiz_btn_abort")}
                 </Button>
               ) : (
                 <>
@@ -1721,7 +1717,7 @@ export function DirectorySyncWizardDialog({
                     className="cursor-pointer"
                     onClick={() => handleDialogOpenChange(false)}
                   >
-                    关闭
+                    {t("sync_wiz_btn_close")}
                   </Button>
                   <Button
                     variant="default"
@@ -1732,8 +1728,7 @@ export function DirectorySyncWizardDialog({
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>
-                      {t("sftp_sync_btn_execute") || "开始同步"} (
-                      {stats.selectedCount})
+                      {t("sftp_sync_btn_execute")} ({stats.selectedCount})
                     </span>
                   </Button>
                 </>
@@ -1753,13 +1748,10 @@ export function DirectorySyncWizardDialog({
               </div>
               <div>
                 <DialogTitle className="text-base font-semibold text-rose-600 dark:text-rose-400">
-                  {t("sftp_sync_confirm_delete_title") || "危险操作：确认镜像删除？"}
+                  {t("sftp_sync_confirm_delete_title")}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-1">
-                  {(
-                    t("sftp_sync_confirm_delete_desc") ||
-                    "将永久删除目标端选中的 {count} 个文件或文件夹，此操作不可恢复！是否继续？"
-                  ).replace("{count}", String(stats.selectedDeleteCount))}
+                  {t("sftp_sync_confirm_delete_desc", { count: stats.selectedDeleteCount })}
                 </DialogDescription>
               </div>
             </div>
@@ -1771,7 +1763,7 @@ export function DirectorySyncWizardDialog({
               size="sm"
               onClick={() => setShowDeleteConfirm(false)}
             >
-              取消
+              {t("sync_wiz_btn_cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -1781,7 +1773,7 @@ export function DirectorySyncWizardDialog({
                 void executeSync();
               }}
             >
-              确认并执行同步
+              {t("sync_wiz_btn_confirm_sync")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -15,7 +15,7 @@ import { getTerminalTheme } from '@/utils/terminal-themes'
 import { useWindowLayer } from '@/hooks/use-window-layer'
 import { Z_LAYER } from '@/lib/z-layer'
 import { AIMascotAvatar } from './ai-mascot-avatar'
-import { useTranslation } from '@/i18n'
+import { useTranslation, translate } from '@/i18n'
 import { playSound, SoundType } from '@/lib/sound'
 import { renderMarkdown } from '@/lib/markdown'
 import {
@@ -149,15 +149,18 @@ function saveMascotOffset(offset: MascotOffset) {
   }
 }
 
-function formatSessionTime(timestamp: number): string {
+function formatSessionTime(
+  timestamp: number,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
   if (!timestamp) return ''
   const now = Date.now()
   const diffSec = Math.floor((now - timestamp) / 1000)
-  if (diffSec < 60) return '刚刚'
+  if (diffSec < 60) return t('ai_ui_time_just_now')
   const diffMin = Math.floor(diffSec / 60)
-  if (diffMin < 60) return `${diffMin}分钟前`
+  if (diffMin < 60) return t('ai_ui_time_mins_ago', { count: diffMin })
   const diffHour = Math.floor(diffMin / 60)
-  if (diffHour < 24) return `${diffHour}小时前`
+  if (diffHour < 24) return t('ai_ui_time_hours_ago', { count: diffHour })
   const d = new Date(timestamp)
   const month = (d.getMonth() + 1).toString().padStart(2, '0')
   const date = d.getDate().toString().padStart(2, '0')
@@ -242,7 +245,7 @@ export function parseThinkingAndContent(raw: string): {
     if (desc || stepNum) {
       agentDecisions.push({
         step: stepNum,
-        description: desc || '正在进行智能决策与工具调用...',
+        description: desc || translate('ai_ui_agent_decision_fallback'),
         raw: trailingMatch[0].trim(),
       })
     }
@@ -354,8 +357,8 @@ function ThinkingAccordion({
           <Brain className={cn('h-3.5 w-3.5 shrink-0 text-primary/80', isStreaming && 'animate-pulse')} />
           <span className="shrink-0">
             {isStreaming
-              ? t('ai_thinking_in_progress') || '正在深度思考...'
-              : t('ai_thinking_process') || '深度思考过程'}
+              ? t('ai_thinking_in_progress')
+              : t('ai_thinking_process')}
           </span>
           {isStreaming && (
             <span className="inline-flex items-center gap-0.5 ml-1 py-0.5 shrink-0">
@@ -368,8 +371,8 @@ function ThinkingAccordion({
         <div className="flex items-center gap-1 text-[10.5px] shrink-0 opacity-70">
           <span>
             {isExpanded
-              ? t('ai_thinking_collapse') || '收起思考'
-              : t('ai_thinking_expand') || '展开思考'}
+              ? t('ai_thinking_collapse')
+              : t('ai_thinking_expand')}
           </span>
           {isExpanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         </div>
@@ -393,7 +396,7 @@ function ThinkingAccordion({
             {isStreaming && (
               <div className="mt-2.5 pt-2 border-t border-border/30 flex items-center gap-1.5 text-[10.5px] text-primary/80 select-none">
                 <Sparkles className="w-3 h-3 animate-spin shrink-0" />
-                <span>AI 正在深层次推导研判中，持续生成思维链...</span>
+                <span>{t('ai_ui_thinking_chain_streaming')}</span>
               </div>
             )}
           </div>
@@ -404,7 +407,7 @@ function ThinkingAccordion({
               className="absolute bottom-2 right-3 z-10 flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] bg-background/90 text-foreground border border-border/50 shadow-sm hover:bg-muted cursor-pointer backdrop-blur-xs transition-all animate-in fade-in"
             >
               <ArrowDown className="w-2.5 h-2.5 text-primary animate-bounce" />
-              <span>追踪思考最新行</span>
+              <span>{t('ai_ui_thinking_scroll_bottom')}</span>
             </button>
           )}
         </div>
@@ -448,18 +451,19 @@ function AgentDecisionsAccordion({
         <div className="flex items-center gap-1.5 min-w-0">
           <Bot className={cn('h-3.5 w-3.5 shrink-0 text-primary/80', isStreaming && 'animate-pulse')} />
           <span className="shrink-0">
-            {t('ai_agent_decisions_title') || 'Agent 智能决策调用'}
+            {t('ai_agent_decisions_title')}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/15 bg-primary/10 px-1.5 py-0.5 text-[9.5px] text-primary shrink-0">
             {isStreaming && <QshellLoader size="xs" />}
-            共 {decisions.length} 步调用{isStreaming ? ' · 远程探针执行中' : ''}
+            {t('ai_ui_decisions_count', { count: decisions.length })}
+            {isStreaming ? t('ai_ui_decisions_probing_suffix') : ''}
           </span>
         </div>
         <div className="flex items-center gap-1 text-[10.5px] shrink-0 opacity-70">
           <span>
             {isExpanded
-              ? t('ai_decisions_collapse') || '收起调用'
-              : t('ai_decisions_expand') || '展开调用'}
+              ? t('ai_decisions_collapse')
+              : t('ai_decisions_expand')}
           </span>
           {isExpanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         </div>
@@ -479,7 +483,7 @@ function AgentDecisionsAccordion({
               className="flex items-start gap-2 rounded-md px-2 py-1.5 text-foreground/85"
             >
               <span className="shrink-0 rounded border border-primary/15 bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary">
-                第 {item.step ?? idx + 1} 步
+                {t('ai_ui_decision_step_badge', { step: item.step ?? idx + 1 })}
               </span>
               <span className="leading-snug break-words">
                 {item.description}
@@ -508,6 +512,7 @@ function AssistantMessageRenderer({
   isStreaming?: boolean
   themeStyles?: any
 }) {
+  const { t } = useTranslation()
   const { thinking, agentDecisions, mainContent, isStreamingThinking } = useMemo(
     () => parseThinkingAndContent(content),
     [content],
@@ -565,8 +570,8 @@ function AssistantMessageRenderer({
           <Sparkles className="w-3.5 h-3.5 text-sky-400 animate-spin shrink-0" />
           <span>
             {isStreamingThinking
-              ? 'Agent 正在深入分析系统状态与拓扑...'
-              : 'Agent 正在远程下发安全只读探针并汇总诊断...'}
+              ? t('ai_ui_streaming_analyzing_state')
+              : t('ai_ui_streaming_running_probe')}
           </span>
         </div>
       )}
@@ -607,17 +612,17 @@ function AssistantMessageRenderer({
                   type="button"
                   onClick={() => onCopy(part.text)}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-sans text-zinc-300 hover:text-white hover:bg-zinc-700/60 transition-all cursor-pointer"
-                  title="复制代码"
+                  title={t('ai_ctx_copy_code')}
                 >
                   {isCopied ? (
                     <>
                       <Check className="h-3 w-3 text-emerald-400" />
-                      <span className="text-emerald-400 font-medium">已复制</span>
+                      <span className="text-emerald-400 font-medium">{t('ai_ui_copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="h-3 w-3 text-zinc-400" />
-                      <span>复制</span>
+                      <span>{t('ai_ctx_copy')}</span>
                     </>
                   )}
                 </button>
@@ -686,7 +691,7 @@ function CommandExecutionCard({
         <div className="flex items-center gap-2 min-w-0">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
           <span className="font-semibold text-[11px] text-emerald-600 dark:text-emerald-400 shrink-0">
-            {t('ai_card_status_executed') || '已安全执行'}
+            {t('ai_card_status_executed')}
           </span>
           <span className="text-[10px] text-muted-foreground/80 truncate font-mono bg-black/20 dark:bg-black/40 px-2 py-0.5 rounded border border-border/40 max-w-[280px]">
             {card.command}
@@ -695,10 +700,10 @@ function CommandExecutionCard({
 
         <div className="flex items-center gap-1.5 shrink-0 text-[10.5px]">
           <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-medium border border-emerald-500/20">
-            {t('ai_card_safe_readonly_badge') || '只读白名单'}
+            {t('ai_card_safe_readonly_badge')}
           </span>
           <span className="flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 font-medium group-hover:underline">
-            <span>{t('ai_card_expand_details') || '查看执行结果'}</span>
+            <span>{t('ai_card_expand_details')}</span>
             <ChevronRight className="h-3 w-3" />
           </span>
         </div>
@@ -743,16 +748,16 @@ function CommandExecutionCard({
 
           <span className="font-semibold text-[11px] truncate">
             {isInteractive
-              ? t('ai_card_status_interactive') || '交互式终端指令'
+              ? t('ai_card_status_interactive')
               : isBlocked
-                ? t('ai_card_status_blocked') || '安全拦截阻断'
+                ? t('ai_card_status_blocked')
                 : isExecuting
-                  ? t('ai_card_status_executing') || '正在安全执行...'
+                  ? t('ai_card_status_executing')
                   : isExecuted
-                    ? t('ai_card_status_executed') || '已安全执行'
+                    ? t('ai_card_status_executed')
                     : isRejected
-                      ? t('ai_card_status_rejected') || '已拒绝执行'
-                      : t('ai_card_status_pending') || '等待执行授权'}
+                      ? t('ai_card_status_rejected')
+                      : t('ai_card_status_pending')}
           </span>
         </div>
 
@@ -760,17 +765,17 @@ function CommandExecutionCard({
         <div className="flex items-center gap-1 shrink-0">
           {isInteractive && (
             <span className="px-1.5 py-0.2 rounded-full text-[9.5px] bg-sky-500/15 text-sky-600 dark:text-sky-400 font-medium border border-sky-500/20">
-              {t('ai_card_interactive_badge') || '需在终端交互运行'}
+              {t('ai_card_interactive_badge')}
             </span>
           )}
           {card.decision.isReadOnly && (
             <span className="px-1.5 py-0.2 rounded-full text-[9.5px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-medium border border-emerald-500/20">
-              {t('ai_card_safe_readonly_badge') || '只读白名单'}
+              {t('ai_card_safe_readonly_badge')}
             </span>
           )}
           {card.decision.reason.includes('深度') && (
             <span className="px-1.5 py-0.2 rounded-full text-[9.5px] bg-blue-500/15 text-blue-600 dark:text-blue-400 font-medium border border-blue-500/20">
-              {t('ai_card_anti_hang_badge') || '防卡死限制'}
+              {t('ai_card_anti_hang_badge')}
             </span>
           )}
           {isExecuted && (
@@ -779,7 +784,7 @@ function CommandExecutionCard({
               onClick={() => setIsExpanded(false)}
               className="flex items-center gap-0.5 text-[10px] text-muted-foreground hover:text-foreground ml-1.5 cursor-pointer transition-colors"
             >
-              <span>{t('ai_card_collapse_details') || '收起'}</span>
+              <span>{t('ai_card_collapse_details')}</span>
               <ChevronDown className="h-3 w-3" />
             </button>
           )}
@@ -797,10 +802,10 @@ function CommandExecutionCard({
                 useAIStore.getState().openExplainShell(card.command)
               }}
               className="inline-flex items-center gap-0.5 text-[10px] text-sky-400 hover:text-sky-300 transition-colors cursor-pointer"
-              title="乐高可视化拆解此命令"
+              title={t('ai_ui_explain_cmd_title')}
             >
               <Layers className="h-2.5 w-2.5" />
-              <span>拆解</span>
+              <span>{t('ai_ui_explain_cmd_btn')}</span>
             </button>
             <button
               type="button"
@@ -810,12 +815,12 @@ function CommandExecutionCard({
               {isCopied ? (
                 <>
                   <Check className="h-2.5 w-2.5 text-emerald-400" />
-                  <span className="text-emerald-400">已复制</span>
+                  <span className="text-emerald-400">{t('ai_ui_copied')}</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-2.5 w-2.5" />
-                  <span>复制</span>
+                  <span>{t('ai_ctx_copy')}</span>
                 </>
               )}
             </button>
@@ -837,7 +842,7 @@ function CommandExecutionCard({
       {isBlocked && (
         <div className="p-2 rounded-md bg-destructive/15 border border-destructive/25 text-[11px] text-destructive flex items-start gap-1.5 leading-snug">
           <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-          <span>{card.error || card.decision.reason || '该指令包含修改/删除/高危操作或无界递归，已由安全决策网关拦截阻断。'}</span>
+          <span>{card.error || card.decision.reason || t('ai_ui_card_blocked_default_reason')}</span>
         </div>
       )}
 
@@ -850,7 +855,7 @@ function CommandExecutionCard({
           </div>
           {card.dangerAudited && (
             <div className="pl-5 opacity-80">
-              {t('ai_danger_mode_audit') || '已写入全量审计（policyLevel=danger）'}
+              {t('ai_danger_mode_audit')}
             </div>
           )}
         </div>
@@ -861,8 +866,8 @@ function CommandExecutionCard({
         <div className="flex items-center justify-between pt-1 gap-2">
           <span className="text-[10px] text-muted-foreground truncate">
             {card.decision.adaptiveRetry
-              ? (t('ai_card_adaptive_retry_hint', { seconds: Math.round(card.decision.adaptiveRetry.timeoutMs / 1000) }) || `${Math.round(card.decision.adaptiveRetry.timeoutMs / 1000)}s 未返回将自动改用浅深度查找`)
-              : '🔒 严格防深度遍历卡死与修改保护'}
+              ? t('ai_card_adaptive_retry_hint', { seconds: Math.round(card.decision.adaptiveRetry.timeoutMs / 1000) })
+              : t('ai_ui_card_strict_guard_hint')}
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
             <Button
@@ -874,7 +879,7 @@ function CommandExecutionCard({
               className="h-6 px-2 text-[10.5px] text-muted-foreground hover:text-foreground cursor-pointer"
             >
               <X className="h-3 w-3 mr-1" />
-              <span>{t('ai_card_reject_btn') || '拒绝'}</span>
+              <span>{t('ai_card_reject_btn')}</span>
             </Button>
             <Button
               type="button"
@@ -884,7 +889,7 @@ function CommandExecutionCard({
               className="h-6 px-2.5 text-[10.5px] bg-primary text-primary-foreground hover:bg-primary/90 font-medium cursor-pointer shadow-2xs"
             >
               <Play className="h-3 w-3 mr-1 fill-current" />
-              <span>{t('ai_card_execute_btn') || '允许执行并由 AI 分析'}</span>
+              <span>{t('ai_card_execute_btn')}</span>
             </Button>
           </div>
         </div>
@@ -894,7 +899,7 @@ function CommandExecutionCard({
       {isInteractive && (
         <div className="flex items-center justify-between pt-1 gap-2">
           <span className="text-[10px] text-muted-foreground truncate">
-            {card.decision.blockedReason || 'ℹ️ 该指令属于常驻监控程序，适合在左侧主终端窗口中持续观察'}
+            {card.decision.blockedReason || t('ai_ui_card_interactive_hint')}
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
             <Button
@@ -912,7 +917,7 @@ function CommandExecutionCard({
               className="h-6 px-2 text-[10.5px] text-muted-foreground hover:text-foreground cursor-pointer"
             >
               <Terminal className="h-3 w-3 mr-1" />
-              <span>{t('ai_insert_to_terminal_btn') || '填入终端'}</span>
+              <span>{t('ai_insert_to_terminal_btn')}</span>
             </Button>
             <Button
               type="button"
@@ -928,7 +933,7 @@ function CommandExecutionCard({
               className="h-6 px-2.5 text-[10.5px] bg-sky-600 hover:bg-sky-500 text-white font-medium cursor-pointer shadow-2xs"
             >
               <Play className="h-3 w-3 mr-1 fill-current" />
-              <span>{t('ai_run_in_terminal_btn') || '在终端运行'}</span>
+              <span>{t('ai_run_in_terminal_btn')}</span>
             </Button>
           </div>
         </div>
@@ -943,7 +948,7 @@ function CommandExecutionCard({
           <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-              {t('ai_card_summary_title') || '终端执行分析结论'}：
+              {t('ai_card_summary_title')}:
             </span>
             <p className="leading-relaxed font-sans">{card.summary}</p>
           </div>
@@ -964,7 +969,7 @@ function CommandExecutionCard({
               ) : (
                 <ChevronRight className="h-3 w-3" />
               )}
-              <span>{t('ai_card_output_title') || '终端输出结果'}</span>
+              <span>{t('ai_card_output_title')}</span>
             </button>
 
             <Button
@@ -974,13 +979,16 @@ function CommandExecutionCard({
               data-testid={`deep-analyze-cmd-${messageId}`}
               onClick={() => {
                 void useAIStore.getState().sendAssistantMessage(
-                  `指令「${card.command}」已在服务器执行完毕，实际采样输出如下：\n\`\`\`\n${card.output}\n\`\`\`\n请基于此输出做进一步深度诊断，指出根本原因、潜在隐患与优化建议。`,
+                  t('ai_ui_deep_analyze_prompt', {
+                    command: card.command,
+                    output: card.output || '',
+                  }),
                 )
               }}
               className="h-5 px-1.5 text-[10px] text-primary hover:bg-primary/10 font-medium cursor-pointer gap-1"
             >
               <Sparkles className="h-2.5 w-2.5 text-primary" />
-              <span>{t('ai_card_deep_analyze_btn') || '让 AI 深度诊断此输出'}</span>
+              <span>{t('ai_card_deep_analyze_btn')}</span>
             </Button>
           </div>
           {showOutput && (
@@ -1036,6 +1044,7 @@ function UnattachedServerPicker({
   onSelectBatch,
   onInspectAll,
 }: UnattachedServerPickerProps) {
+  const { t } = useTranslation()
   const servers = useAppStore((s) => s.servers) || []
   const validServers = useMemo(
     // 仅按 BMC 形态排除；刻意不用 caps.probe，否则会连带排除 network/serial/telnet
@@ -1070,9 +1079,9 @@ function UnattachedServerPicker({
       <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
           <Terminal className="h-3.5 w-3.5 text-primary" />
-          <span>快捷选择目标主机：</span>
+          <span>{t('ai_ui_picker_title')}</span>
           <span className="text-[11px] font-normal text-muted-foreground hidden sm:inline">
-            （点选主机一键发起实机排查）
+            {t('ai_ui_picker_subtitle')}
           </span>
         </div>
         <button
@@ -1082,7 +1091,7 @@ function UnattachedServerPicker({
           className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 transition-all cursor-pointer"
         >
           <Activity className="h-3 w-3" />
-          <span>一键巡检全部 ({validServers.length}台)</span>
+          <span>{t('ai_ui_picker_inspect_all', { count: validServers.length })}</span>
         </button>
       </div>
 
@@ -1121,7 +1130,7 @@ function UnattachedServerPicker({
                 onClick={() => onSelectSingle(s, userPrompt)}
                 className="shrink-0 inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded bg-secondary hover:bg-primary hover:text-primary-foreground text-secondary-foreground transition-all cursor-pointer font-medium"
               >
-                <span>单击排查</span>
+                <span>{t('ai_ui_picker_probe_single')}</span>
                 <ArrowRight className="h-3 w-3" />
               </button>
             </div>
@@ -1136,7 +1145,9 @@ function UnattachedServerPicker({
           onClick={handleSelectAllToggle}
           className="text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors cursor-pointer"
         >
-          {selectedIds.length === validServers.length ? '取消全选' : '全选所有'}
+          {selectedIds.length === validServers.length
+            ? t('ai_ui_picker_deselect_all')
+            : t('ai_ui_picker_select_all')}
         </button>
 
         {selectedIds.length > 0 && (
@@ -1147,7 +1158,7 @@ function UnattachedServerPicker({
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary text-primary-foreground font-medium shadow-2xs hover:opacity-90 transition-all cursor-pointer"
           >
             <Rocket className="h-3 w-3" />
-            <span>批量排查已选 ({selectedIds.length}台)</span>
+            <span>{t('ai_ui_picker_batch_probe', { count: selectedIds.length })}</span>
           </button>
         )}
       </div>
@@ -1691,7 +1702,7 @@ export function FloatingAIAssistant() {
     closeMascotMenu()
     useAIStore.getState().setEnableAiGlobal(false)
     playSound(SoundType.Click)
-    toast.info(t('ai_mascot_menu_disable_ai_tip') || '已关闭 AI 总开关，可在 设置 → AI 中重新开启')
+    toast.info(t('ai_mascot_menu_disable_ai_tip'))
   }
 
   // 隐藏态探头：点击或按住拖动都会让小人恢复到鼠标位置
@@ -2029,7 +2040,7 @@ export function FloatingAIAssistant() {
 
   const handleExecuteInTerminal = (cmd: string) => {
     if (!isInTerminal) {
-      toast.warning(t('ai_ctx_not_in_terminal') || '当前未处于终端窗口')
+      toast.warning(t('ai_ctx_not_in_terminal'))
       return
     }
     window.dispatchEvent(
@@ -2038,13 +2049,13 @@ export function FloatingAIAssistant() {
       }),
     )
     window.dispatchEvent(new CustomEvent('focus-active-terminal'))
-    toast.success(t('ai_ctx_executed_in_terminal') || '已发送至终端执行')
+    toast.success(t('ai_ctx_executed_in_terminal'))
     playSound(SoundType.Click)
   }
 
   const handleInsertToTerminal = (cmd: string) => {
     if (!isInTerminal) {
-      toast.warning(t('ai_ctx_not_in_terminal') || '当前未处于终端窗口')
+      toast.warning(t('ai_ctx_not_in_terminal'))
       return
     }
     window.dispatchEvent(
@@ -2053,7 +2064,7 @@ export function FloatingAIAssistant() {
       }),
     )
     window.dispatchEvent(new CustomEvent('focus-active-terminal'))
-    toast.info(t('ai_ctx_inserted_to_terminal') || '已填入当前终端')
+    toast.info(t('ai_ctx_inserted_to_terminal'))
     playSound(SoundType.Click)
   }
 
@@ -2061,7 +2072,7 @@ export function FloatingAIAssistant() {
     try {
       navigator.clipboard.writeText(textToCopy)
       setCopiedCode(textToCopy)
-      toast.success(t('ai_ctx_copied') || '已复制到剪贴板')
+      toast.success(t('ai_ctx_copied'))
       playSound(SoundType.Click)
     } catch {
       /* ignore */
@@ -2197,54 +2208,54 @@ export function FloatingAIAssistant() {
   const CAPABILITY_CARDS = [
     {
       id: 'cluster_inspect',
-      title: '巡检所有服务器',
-      desc: '全量纳管服务器健康体检与大盘指标',
-      prompt: '帮我全面巡检已纳管的所有服务器，排查是否有高负载、磁盘爆满或异常节点。',
+      title: t('ai_ui_cap_cluster_title'),
+      desc: t('ai_ui_cap_cluster_desc'),
+      prompt: t('ai_ui_cap_cluster_prompt'),
       icon: Activity,
       color: 'text-emerald-400',
       bgColor: 'bg-emerald-500/10 hover:bg-emerald-500/15 border-emerald-500/20',
     },
     {
       id: 'monitor',
-      title: '高占用排查',
-      desc: '谁在吃内存/CPU？现场定位真凶进程',
-      prompt: '请帮我排查当前服务器内存和 CPU 占用最高的是哪些进程？是否存在异常内存泄漏或僵尸进程？',
+      title: t('ai_ui_cap_monitor_title'),
+      desc: t('ai_ui_cap_monitor_desc'),
+      prompt: t('ai_ui_cap_monitor_prompt'),
       icon: Cpu,
       color: 'text-indigo-400',
       bgColor: 'bg-indigo-500/10 hover:bg-indigo-500/15 border-indigo-500/20',
     },
     {
       id: 'resource',
-      title: '大文件排查',
-      desc: '磁盘空间预警、深层大文件安全清理',
-      prompt: '系统磁盘空间告警，请帮我排查占用最大的前 5 大目录与大文件，并提供安全清理建议。',
+      title: t('ai_ui_cap_resource_title'),
+      desc: t('ai_ui_cap_resource_desc'),
+      prompt: t('ai_ui_cap_resource_prompt'),
       icon: HardDrive,
       color: 'text-sky-400',
       bgColor: 'bg-sky-500/10 hover:bg-sky-500/15 border-sky-500/20',
     },
     {
       id: 'ops',
-      title: '端口与网络',
-      desc: '端口监听冲突定位、进程优雅终止',
-      prompt: '请帮我排查当前服务器正在监听的网络端口与对应进程，如果端口冲突如何优雅结束进程？',
+      title: t('ai_ui_cap_ops_title'),
+      desc: t('ai_ui_cap_ops_desc'),
+      prompt: t('ai_ui_cap_ops_prompt'),
       icon: Layers,
       color: 'text-amber-400',
       bgColor: 'bg-amber-500/10 hover:bg-amber-500/15 border-amber-500/20',
     },
     {
       id: 'deploy',
-      title: '容器与服务',
-      desc: 'Docker 运行状态、崩溃重启与日志定位',
-      prompt: '请帮我检查当前运行的 Docker 容器和核心 Systemd 服务状态，排查是否有异常退出或崩溃报错。',
+      title: t('ai_ui_cap_deploy_title'),
+      desc: t('ai_ui_cap_deploy_desc'),
+      prompt: t('ai_ui_cap_deploy_prompt'),
       icon: Rocket,
       color: 'text-cyan-400',
       bgColor: 'bg-cyan-500/10 hover:bg-cyan-500/15 border-cyan-500/20',
     },
     {
       id: 'script',
-      title: '脚本与调优',
-      desc: 'Shell 自动化、日志轮转与性能基线',
-      prompt: '请帮我写一个高效安全的 Linux 运维自动化 Shell 脚本（带错误检查、超时保护与日志自动轮转清理）。',
+      title: t('ai_ui_cap_script_title'),
+      desc: t('ai_ui_cap_script_desc'),
+      prompt: t('ai_ui_cap_script_prompt'),
       icon: Terminal,
       color: 'text-violet-400',
       bgColor: 'bg-violet-500/10 hover:bg-violet-500/15 border-violet-500/20',
@@ -2252,12 +2263,12 @@ export function FloatingAIAssistant() {
   ]
 
   const RECOMMEND_PILLS = [
-    { text: '诊断当前终端报错/输出', prompt: '请帮我分析当前活动终端里的最新报错信息与异常日志，给出排查解决办法。' },
-    { text: '内存占用最高的是哪个应用？', prompt: '帮我排查当前服务器内存占用最高的是哪个应用，占用比例是多少？' },
-    { text: '8080 端口被谁占用了？', prompt: '帮我查查 8080 端口当前被哪个进程监听或占用了？给出进程 PID 与处理方法。' },
-    { text: '根分区快满了怎么安全清理？', prompt: '根分区磁盘空间利用率偏高，帮我查找大于 100MB 的日志或临时文件，并给出安全的清理命令。' },
-    { text: '排查系统崩溃与 OOM-killer 记录', prompt: '帮我检查 dmesg 和内核日志中最近是否有 OOM-killer 杀死进程或系统严重报警记录？' },
-    { text: 'Linux 生产环境安全基线加固', prompt: '请为这台 Linux 服务器提供一份基础安全加固方案（禁止 root 直连、SSH 密钥登录、开启防火墙）。' },
+    { text: t('ai_ui_pill_diagnose_text'), prompt: t('ai_ui_pill_diagnose_prompt') },
+    { text: t('ai_ui_pill_mem_text'), prompt: t('ai_ui_pill_mem_prompt') },
+    { text: t('ai_ui_pill_port_text'), prompt: t('ai_ui_pill_port_prompt') },
+    { text: t('ai_ui_pill_disk_text'), prompt: t('ai_ui_pill_disk_prompt') },
+    { text: t('ai_ui_pill_oom_text'), prompt: t('ai_ui_pill_oom_prompt') },
+    { text: t('ai_ui_pill_sec_text'), prompt: t('ai_ui_pill_sec_prompt') },
   ]
 
   // 隐藏态：小人只露一个头、斜着趴在窗口右边框上，点一下即可恢复
@@ -2266,7 +2277,7 @@ export function FloatingAIAssistant() {
       <button
         type="button"
         data-testid="ai-mascot-peek"
-        title={t('ai_mascot_peek_tip') || '点我恢复小助手'}
+        title={t('ai_mascot_peek_tip')}
         onPointerDown={(e) => {
           if (e.button === 0) restoreFromPeek(e.clientX, e.clientY)
         }}
@@ -2303,7 +2314,7 @@ export function FloatingAIAssistant() {
       {showFloatingMascot && (
         <div
           data-testid="ai-mascot-trigger"
-          title={`${t('ai_assistant_title') || '运维小助手'} (Ctrl+Alt+A)`}
+          title={`${t('ai_assistant_title')} (Ctrl+Alt+A)`}
           style={{
             position: 'fixed',
             right: `${mascotOffset.right}px`,
@@ -2378,8 +2389,8 @@ export function FloatingAIAssistant() {
             )}
             <span>
               {isFloatingAssistantOpen
-                ? t('ai_mascot_menu_close') || '关闭小助手'
-                : t('ai_mascot_menu_open') || '打开小助手'}
+                ? t('ai_mascot_menu_close')
+                : t('ai_mascot_menu_open')}
             </span>
           </button>
           <button
@@ -2389,7 +2400,7 @@ export function FloatingAIAssistant() {
             className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-muted cursor-pointer"
           >
             <Settings2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-            <span>{t('ai_mascot_menu_config') || '配置'}</span>
+            <span>{t('ai_mascot_menu_config')}</span>
           </button>
           <button
             type="button"
@@ -2398,18 +2409,18 @@ export function FloatingAIAssistant() {
             className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-muted cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-            <span>{t('ai_mascot_menu_reset') || '重置位置'}</span>
+            <span>{t('ai_mascot_menu_reset')}</span>
           </button>
           <div className="my-1 h-px bg-border/50" />
           <button
             type="button"
             data-testid="ai-mascot-menu-disable-ai"
-            title={t('ai_mascot_menu_disable_ai_tip') || '关闭后悬浮小人与所有 AI 入口将隐藏，可在 设置 → AI 中重新开启'}
+            title={t('ai_mascot_menu_disable_ai_tip')}
             onClick={handleMascotMenuDisableAi}
             className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-destructive hover:bg-destructive/10 cursor-pointer"
           >
             <PowerOff className="h-3.5 w-3.5 shrink-0" />
-            <span>{t('ai_mascot_menu_disable_ai') || '关闭 AI 总开关'}</span>
+            <span>{t('ai_mascot_menu_disable_ai')}</span>
           </button>
         </div>
       )}
@@ -2444,7 +2455,7 @@ export function FloatingAIAssistant() {
                 try {
                   navigator.clipboard.writeText(sel)
                   playSound(SoundType.Click)
-                  toast.success(t('ai_ctx_copied') || '已复制到剪贴板')
+                  toast.success(t('ai_ctx_copied'))
 
                   // 若快捷弹框尚未展示，直接根据选区位置唤起弹框兜底
                   if (!contextMenu) {
@@ -2487,7 +2498,7 @@ export function FloatingAIAssistant() {
             <div className="flex items-center gap-2">
               <AIMascotAvatar size={22} mood={assistantMascotMood} isLight={isMascotLight} terminalAccentColor={terminalMascotAccent} showGlowRing={false} interactive={false} />
               <span className="text-[13px] font-semibold tracking-tight text-inherit">
-                {t('ai_assistant_title') || '运维小助手'}
+                {t('ai_assistant_title')}
               </span>
               <span className={cn('hidden sm:inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px]', themeStyles.copilotBadge)}>
                 <span className="h-1.5 w-1.5 rounded-full bg-primary/70" />
@@ -2522,7 +2533,7 @@ export function FloatingAIAssistant() {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs">
-                  {t('ai_new_chat') || '新建对话'}
+                  {t('ai_new_chat')}
                 </TooltipContent>
               </Tooltip>
 
@@ -2547,7 +2558,7 @@ export function FloatingAIAssistant() {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs">
-                  {t('ai_history_title') || '会话记录'}
+                  {t('ai_history_title')}
                 </TooltipContent>
               </Tooltip>
 
@@ -2565,7 +2576,7 @@ export function FloatingAIAssistant() {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs flex items-center gap-1.5">
-                  <span>关闭</span>
+                  <span>{t('ai_ui_close_btn')}</span>
                   <Kbd size="xs">Esc</Kbd>
                 </TooltipContent>
               </Tooltip>
@@ -2586,11 +2597,11 @@ export function FloatingAIAssistant() {
                 <div className="flex items-center gap-2">
                   <History className="h-3.5 w-3.5 text-primary" />
                   <span className={cn('text-xs font-semibold', themeStyles.welcomeTitle)}>
-                    {t('ai_history_title') || '会话记录'}
+                    {t('ai_history_title')}
                   </span>
                   <span
                     className="text-[10px] px-1.5 py-0.2 rounded-full bg-muted text-muted-foreground font-mono"
-                    title={`最多保留 ${settings.maxAssistantSessions || 30} 场会话，超出自动滚动淘汰旧会话`}
+                    title={t('ai_ui_history_limit_tip', { max: settings.maxAssistantSessions || 30 })}
                   >
                     {assistantSessions.length} / {settings.maxAssistantSessions || 30}
                   </span>
@@ -2602,11 +2613,7 @@ export function FloatingAIAssistant() {
                       variant="ghost"
                       data-testid="ai-clear-all-sessions-btn"
                       onClick={() => {
-                        if (
-                          window.confirm(
-                            t('ai_clear_history_confirm') || '确定要清空全部 AI 会话历史记录吗？',
-                          )
-                        ) {
+                        if (window.confirm(t('ai_clear_history_confirm'))) {
                           clearAllAssistantSessions()
                           setShowHistoryPanel(false)
                           playSound(SoundType.Click)
@@ -2615,7 +2622,7 @@ export function FloatingAIAssistant() {
                       className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1 rounded-md cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
-                      <span>{t('ai_clear_history') || '清空'}</span>
+                      <span>{t('ai_clear_history')}</span>
                     </Button>
                   )}
                   <Button
@@ -2637,10 +2644,10 @@ export function FloatingAIAssistant() {
                       <Clock className="h-5 w-5" />
                     </div>
                     <p className={cn('text-xs font-medium mb-1', themeStyles.welcomeTitle)}>
-                      {t('ai_no_history') || '暂无历史会话'}
+                      {t('ai_no_history')}
                     </p>
                     <p className={cn('text-[11px] max-w-[220px] leading-relaxed', themeStyles.welcomeSub)}>
-                      {t('ai_no_history_desc') || '开启一段对话后，将自动在此记录提问历史'}
+                      {t('ai_no_history_desc')}
                     </p>
                   </div>
                 ) : (
@@ -2676,18 +2683,18 @@ export function FloatingAIAssistant() {
                                   : cn('font-medium', themeStyles.welcomeTitle),
                               )}
                             >
-                              {session.title || '新会话'}
+                              {session.title || t('ai_ui_new_session_title')}
                             </span>
                           </div>
                           <div className={cn('flex items-center gap-2 text-[10.5px]', themeStyles.welcomeSub)}>
                             <span className="font-mono opacity-80">
-                              {formatSessionTime(session.updatedAt || session.createdAt)}
+                              {formatSessionTime(session.updatedAt || session.createdAt, t)}
                             </span>
                             <span>·</span>
-                            <span>{session.messages.length} 条对话</span>
+                            <span>{t('ai_ui_session_msg_count', { count: session.messages.length })}</span>
                             {session.mode === 'chat' ? (
                               <span className="text-[9.5px] px-1 py-0.2 rounded bg-muted text-muted-foreground">
-                                问答
+                                {t('ai_ui_mode_chat_badge')}
                               </span>
                             ) : (
                               <span className="text-[9.5px] px-1 py-0.2 rounded bg-primary/10 text-primary">
@@ -2711,7 +2718,7 @@ export function FloatingAIAssistant() {
                             playSound(SoundType.Click)
                           }}
                           className="h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive shrink-0 transition-opacity cursor-pointer"
-                          title={t('ai_delete_session') || '删除会话'}
+                          title={t('ai_delete_session')}
                         >
                           <Trash2 className="h-3 w-3" />
                         </Button>
@@ -2733,7 +2740,7 @@ export function FloatingAIAssistant() {
                   className="w-full h-8 text-xs font-medium gap-1.5 rounded-lg cursor-pointer shadow-xs"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>{t('ai_new_chat') || '新建对话'}</span>
+                  <span>{t('ai_new_chat')}</span>
                 </Button>
               </div>
             </div>
@@ -2778,13 +2785,13 @@ export function FloatingAIAssistant() {
                   <AIMascotAvatar size={40} mood={assistantMascotMood} isLight={isMascotLight} terminalAccentColor={terminalMascotAccent} showGlowRing={false} />
                   <div className="space-y-1">
                     <p className={cn('text-[11px]', themeStyles.welcomeSub)}>
-                      您好，欢迎使用
+                      {t('ai_ui_welcome_greeting')}
                     </p>
                     <h1 className={cn('text-[17px] font-semibold tracking-tight', themeStyles.welcomeTitle)}>
-                      {t('ai_assistant_title') || '运维小助手'}
+                      {t('ai_assistant_title')}
                     </h1>
                     <p className={cn('text-[11px] leading-relaxed', themeStyles.welcomeSub)}>
-                      直接提问即可，我会用已保存的凭据连接主机实地排查
+                      {t('ai_ui_welcome_subtitle')}
                     </p>
                   </div>
                 </div>
@@ -2792,9 +2799,9 @@ export function FloatingAIAssistant() {
                 <div>
                   <div className="mb-2 flex items-center justify-between px-0.5">
                     <span className={cn('text-[11px] font-semibold', themeStyles.welcomeSub)}>
-                      我可以帮您
+                      {t('ai_ui_welcome_can_help')}
                     </span>
-                    <span className="text-[10px] text-muted-foreground/55">点击卡片直接发起</span>
+                    <span className="text-[10px] text-muted-foreground/55">{t('ai_ui_welcome_click_card_hint')}</span>
                   </div>
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">
                     {CAPABILITY_CARDS.map((card) => {
@@ -2826,7 +2833,7 @@ export function FloatingAIAssistant() {
 
                 <div>
                   <div className={cn('mb-2 px-0.5 text-[11px] font-semibold', themeStyles.welcomeSub)}>
-                    试试这样问
+                    {t('ai_ui_welcome_try_asking')}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {RECOMMEND_PILLS.map((pill, idx) => (
@@ -2883,7 +2890,7 @@ export function FloatingAIAssistant() {
                         </div>
                       ) : (
                         <div className={cn('h-7 w-7 rounded-full flex items-center justify-center text-[11px] shrink-0 mt-0.5', themeStyles.userAvatar)}>
-                          我
+                          {t('ai_ui_user_avatar_label')}
                         </div>
                       )}
 
@@ -2909,18 +2916,18 @@ export function FloatingAIAssistant() {
                                 hasAgentAction ? (
                                   <>
                                     <Sparkles className="h-3 w-3 text-primary" />
-                                    <span>{t('ai_badge_agent_execution') || 'Agent 运维执行'}</span>
+                                    <span>{t('ai_badge_agent_execution')}</span>
                                   </>
                                 ) : (
                                   <>
                                     <Bot className="h-3 w-3 text-primary" />
-                                    <span>{t('ai_badge_agent_qa') || 'AIOps 智能解答'}</span>
+                                    <span>{t('ai_badge_agent_qa')}</span>
                                   </>
                                 )
                               ) : (
                                 <>
                                   <MessageSquare className="h-3 w-3 text-primary" />
-                                  <span>{t('ai_badge_chat_qa') || 'Chat 咨询解答'}</span>
+                                  <span>{t('ai_badge_chat_qa')}</span>
                                 </>
                               )}
                             </div>
@@ -2976,26 +2983,42 @@ export function FloatingAIAssistant() {
                                   }
                                   onSelectSingle={(server, originalPrompt) => {
                                     playSound(SoundType.Click)
+                                    const serverLabel = server.name || server.host
                                     const query = originalPrompt
-                                      ? `针对【${server.name || server.host}】(${server.host}) 服务器：${originalPrompt}`
-                                      : `请帮我全面体检【${server.name || server.host}】服务器 (${server.host})`
+                                      ? t('ai_ui_picker_query_single_with_prompt', {
+                                          name: serverLabel,
+                                          host: server.host,
+                                          prompt: originalPrompt,
+                                        })
+                                      : t('ai_ui_picker_query_single', {
+                                          name: serverLabel,
+                                          host: server.host,
+                                        })
                                     void sendAssistantMessage(query)
                                   }}
                                   onSelectBatch={(servers, originalPrompt) => {
                                     playSound(SoundType.Click)
                                     const listStr = servers
-                                      .map((s) => `【${s.name || s.host}】(${s.host})`)
-                                      .join('、')
+                                      .map((s) =>
+                                        t('ai_ui_picker_server_item', {
+                                          name: s.name || s.host,
+                                          host: s.host,
+                                        }),
+                                      )
+                                      .join(t('ai_ui_picker_list_sep'))
                                     const query = originalPrompt
-                                      ? `针对以下服务器批量执行排查（${listStr}）：${originalPrompt}`
-                                      : `请帮我巡检以下服务器：${listStr}`
+                                      ? t('ai_ui_picker_query_batch_with_prompt', {
+                                          list: listStr,
+                                          prompt: originalPrompt,
+                                        })
+                                      : t('ai_ui_picker_query_batch', { list: listStr })
                                     void sendAssistantMessage(query)
                                   }}
                                   onInspectAll={(originalPrompt) => {
                                     playSound(SoundType.Click)
                                     const query = originalPrompt
-                                      ? `帮我全面巡检已纳管的所有服务器，重点排查：${originalPrompt}`
-                                      : '帮我全面巡检已纳管的所有服务器，排查是否有高负载、磁盘爆满或异常节点。'
+                                      ? t('ai_ui_picker_query_all_with_prompt', { prompt: originalPrompt })
+                                      : t('ai_ui_picker_query_all')
                                     void sendAssistantMessage(query)
                                   }}
                                 />
@@ -3016,17 +3039,17 @@ export function FloatingAIAssistant() {
                             data-testid={isUser ? `copy-user-msg-${msg.id}` : `copy-ai-msg-${msg.id}`}
                             onClick={() => handleCopyMessage(msg.id, msg.content)}
                             className={cn('inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] transition-all cursor-pointer', themeStyles.copyActionBtn)}
-                            title={isUser ? '复制提问' : '复制全文'}
+                            title={isUser ? t('ai_ui_copy_question') : t('ai_ui_copy_full_answer')}
                           >
                             {copiedMessageId === msg.id ? (
                               <>
                                 <Check className="h-3 w-3 text-emerald-500" />
-                                <span className="text-emerald-500 font-medium">已复制</span>
+                                <span className="text-emerald-500 font-medium">{t('ai_ui_copied')}</span>
                               </>
                             ) : (
                               <>
                                 <Copy className="h-3 w-3" />
-                                <span>复制</span>
+                                <span>{t('ai_ctx_copy')}</span>
                               </>
                             )}
                           </button>
@@ -3052,7 +3075,7 @@ export function FloatingAIAssistant() {
                             <div className="w-1.5 h-1.5 rounded-full bg-primary/60 animate-bounce delay-100" />
                             <div className="w-1.5 h-1.5 rounded-full bg-primary/60 animate-bounce delay-200" />
                           </div>
-                          <span>AI 助手正在深度推导中...</span>
+                          <span>{t('ai_ui_thinking_wait')}</span>
                         </div>
                         <Button
                           type="button"
@@ -3064,10 +3087,10 @@ export function FloatingAIAssistant() {
                             playSound(SoundType.Click)
                           }}
                           className="h-5 px-1.5 text-[10.5px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded gap-1 cursor-pointer transition-colors"
-                          title={t('ai_stop_generating') || '停止生成'}
+                          title={t('ai_stop_generating')}
                         >
                           <CircleStop className="h-3 w-3" />
-                          <span>{t('ai_stop_generating') || '停止'}</span>
+                          <span>{t('ai_stop_generating')}</span>
                         </Button>
                       </div>
                     </div>
@@ -3090,7 +3113,7 @@ export function FloatingAIAssistant() {
                 className="h-7 px-2.5 text-[11px] font-medium bg-background/95 text-foreground border border-border/60 shadow-sm hover:bg-muted backdrop-blur-xs gap-1.5 rounded-full cursor-pointer transition-all"
               >
                 <ArrowDown className="w-3 h-3 text-primary animate-bounce" />
-                <span>{isAssistantResponding ? '追踪最新输出' : '回到底部'}</span>
+                <span>{isAssistantResponding ? t('ai_ui_follow_output') : t('ai_ui_scroll_bottom')}</span>
               </Button>
             </div>
           )}
@@ -3100,14 +3123,14 @@ export function FloatingAIAssistant() {
             <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-t border-destructive/30 bg-destructive/10 text-[11px] text-destructive">
               <span className="flex items-center gap-1.5 min-w-0 truncate">
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                {t('ai_danger_mode_banner') || '危险模式已开启 · 写命令将自动执行'}
+                {t('ai_danger_mode_banner')}
               </span>
               <button
                 type="button"
                 onClick={deactivateDangerMode}
                 className="shrink-0 font-medium underline underline-offset-2 cursor-pointer"
               >
-                {t('ai_danger_mode_disable') || '立即关闭'}
+                {t('ai_danger_mode_disable')}
               </button>
             </div>
           )}
@@ -3123,7 +3146,7 @@ export function FloatingAIAssistant() {
                 >
                   <Layers className="h-3 w-3 shrink-0 animate-pulse" />
                   <span className="truncate font-medium">
-                    🧩 检测到复合指令/管道，回车将自动触发乐高积木式拆解
+                    {t('ai_ui_explain_intent_pill')}
                   </span>
                 </div>
               )}
@@ -3133,7 +3156,7 @@ export function FloatingAIAssistant() {
                 value={assistantInput}
                 onChange={(e) => setAssistantInput(e.target.value)}
                 onKeyDown={handleKeyDownInInput}
-                placeholder="你可以输入任何运维排障、命令生成或脚本问题..."
+                placeholder={t('ai_ui_input_placeholder')}
                 rows={1}
                 className="w-full bg-transparent resize-none outline-none text-[12.5px] text-inherit placeholder:opacity-60 leading-relaxed min-h-[32px] max-h-[100px] px-1 pt-0.5"
               />
@@ -3188,13 +3211,13 @@ export function FloatingAIAssistant() {
                           playSound(SoundType.Click)
                         }}
                         className="h-7 w-7 rounded-lg border border-border/60 hover:border-destructive/60 bg-background hover:bg-destructive/10 text-muted-foreground hover:text-destructive flex items-center justify-center cursor-pointer transition-all"
-                        title={t('ai_stop_generating') || '停止生成'}
+                        title={t('ai_stop_generating')}
                       >
                         <CircleStop className="h-3.5 w-3.5 transition-colors" />
                       </button>
                     </TooltipTrigger>
                     <TooltipContent side="top" className="text-xs">
-                      {t('ai_stop_generating') || '停止生成'}
+                      {t('ai_stop_generating')}
                     </TooltipContent>
                   </Tooltip>
                 ) : (
@@ -3209,7 +3232,7 @@ export function FloatingAIAssistant() {
                         ? themeStyles.sendBtnActive
                         : themeStyles.sendBtnDisabled,
                     )}
-                    title={t('ai_send_message') || '发送 (Enter)'}
+                    title={t('ai_send_message')}
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -3219,7 +3242,7 @@ export function FloatingAIAssistant() {
 
             {/* 底部免责声明：单行极简，不再占用独立条带高度 */}
             <div className={cn('text-[9px] leading-none text-center select-none truncate px-1', themeStyles.disclaimerText)}>
-              内容由 AI 生成，仅供参考 · Enter 发送 · Shift+Enter 换行
+              {t('ai_ui_disclaimer')}
             </div>
           </div>
 
@@ -3266,7 +3289,7 @@ export function FloatingAIAssistant() {
             data-testid="ai-resize-se"
             className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize z-30 flex items-end justify-end p-0.5 group/grip cursor-pointer"
             onPointerDown={(e) => handleResizePointerDown('se', e)}
-            title="拖拽调整大小"
+            title={t('ai_ui_resize_title')}
           >
             {/* 右下角精致拉伸把手微标 */}
             <svg
