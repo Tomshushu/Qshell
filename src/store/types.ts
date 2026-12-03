@@ -85,7 +85,7 @@ export interface UiSlice {
   sidebarWidth: number;
   setSidebarWidth: (width: number) => void;
 
-  // Application Lock (Termius 风格应用级离席安全锁)
+  // Application Lock (应用级离席安全锁)
   /** 是否启用全局应用锁 */
   appLockEnabled: boolean;
   /** 应用锁类型：密码/PIN ("password") 或九点图案锁 ("pattern") */

@@ -57,8 +57,12 @@ export default {
   launch_transfer_submit: "Start Upload",
   notify_transfer_completed: "Transfer Complete",
   notify_transfer_completed_body: "{name} has been transferred",
+  notify_transfer_completed_batch_title: "{count} Transfers Complete",
+  notify_transfer_completed_batch_body: "{names} have been transferred",
   notify_transfer_failed: "Transfer Failed",
   notify_transfer_failed_body: "{name} failed: {error}",
+  notify_transfer_failed_batch_title: "{count} Transfers Failed",
+  notify_transfer_failed_batch_body: "{names} failed to transfer",
   notify_app_locked: "Qshell Auto-Locked",
   notify_app_locked_body: "Workspace locked after inactivity timeout.",
   notify_trigger_alert: "Terminal Trigger Alert",
@@ -77,6 +81,8 @@ export default {
   replay_skip_idle: "Cap Idle (≤2s)",
   notify_disconnected: "Connection Lost",
   notify_disconnected_body: "The connection to {name} was unexpectedly closed",
+  notify_disconnected_batch_title: "{count} Servers Disconnected",
+  notify_disconnected_batch_body: "Connections lost for {names}",
 
   sidebar_account: "Account",
   sidebar_security: "Security & Lock",
@@ -457,7 +463,7 @@ export default {
   db_proxy_create_new: "New Proxy",
   db_proxy_remove: "Remove",
   db_proxy_default_label: "Default proxy:",
-  // Proxy / Tunnel (independent global resource, P0-1 refactor: Xshell pattern)
+  // Proxy / Tunnel (independent global resource, P0-1 refactor)
   pr_panel_title: "Proxy & Tunnel Management",
   pr_panel_subtitle:
     "{count} proxies (reusable across servers, choose one when connecting)",
@@ -656,7 +662,7 @@ export default {
     "Certificate file path is required for certificate authentication",
   db_pwd_placeholder: "Leave blank to keep current password",
   db_key_placeholder: "Leave blank to keep, e.g. ~/.ssh/id_rsa",
-  // ===== SSH Agent / Certificate auth (aligned with Termius/MobaXterm/SecureCRT) =====
+  // ===== SSH Agent / Certificate auth =====
   db_ssh_agent: "SSH Agent",
   db_certificate: "Certificate",
   db_certificate_path: "OpenSSH Certificate Path",
@@ -3601,7 +3607,7 @@ export default {
   err_serial_busy: "Serial port busy: unable to access the serial device",
   err_generic_conn_failed: "Connection failed: unable to establish connection to remote host",
 
-  // ===== Inline proxy / tunnel (FinalShell style, per-server config) =====
+  // ===== Inline proxy / tunnel (per-server config) =====
   db_proxy_type: "Proxy",
   db_proxy_none: "Direct (No Proxy)",
   db_proxy_ssh_jump: "SSH Jump Host",

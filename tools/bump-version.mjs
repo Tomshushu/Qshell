@@ -25,6 +25,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import process from 'node:process'
+import { extractChangelogSection } from './extract-release-notes.mjs'
 
 function parseSemver(ver) {
   const clean = ver.trim().replace(/^v/, '')
@@ -117,12 +118,32 @@ async function run() {
     console.warn(`[Cargo] 警告: cargo check 执行失败，请手动检查 Rust 后端:`, err.message)
   }
 
+  // 6. 检查 CHANGELOG.md 是否已准备对应版本的发版日志
+  let hasChangelogEntry = false
+  if (existsSync('CHANGELOG.md')) {
+    try {
+      const changelogRaw = await readFile('CHANGELOG.md', 'utf8')
+      hasChangelogEntry = Boolean(extractChangelogSection(changelogRaw, `v${newVersion}`))
+    } catch {
+      hasChangelogEntry = false
+    }
+  }
+
   console.log(`\n=======================================================`)
   console.log(`✨ 版本同步成功完成！全局版本统一对齐至: v${newVersion}`)
   console.log(`=======================================================`)
   console.log(`已同步的配置文件清单:`)
   for (const f of updatedFiles) {
     console.log(`  ✓ ${f}`)
+  }
+
+  if (!hasChangelogEntry) {
+    console.log(`\n⚠️ [必做提醒] 尚未在 CHANGELOG.md 中找到 "## [v${newVersion}]" 版本说明！`)
+    console.log(`   发版工作流将优先提取 CHANGELOG.md 内容作为 GitHub Release 描述与 OTA notes。`)
+    console.log(`   请先在 CHANGELOG.md 中添加如下段落再提交与打 Tag:`)
+    console.log(`     ## [v${newVersion}] - ${new Date().toISOString().slice(0, 10)}`)
+  } else {
+    console.log(`\n✓ CHANGELOG.md 已包含 v${newVersion} 版本说明。`)
   }
 
   console.log(`\n👉 推荐的下一步发版 Git 命令:`)

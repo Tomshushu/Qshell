@@ -22,6 +22,8 @@ export interface TerminalInstance {
   reconnectAttempt: number;
   /** 是否允许自动重连（用户主动关闭时设为 false） */
   autoReconnect: boolean;
+  /** 是否曾成功建立连接（用于区分首次建连全屏遮罩与中途断线左下角浮窗） */
+  hasConnectedOnce?: boolean;
 }
 
 export interface TerminalModuleProps {

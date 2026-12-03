@@ -233,7 +233,7 @@ function FloatingMetricsHudInner({
     })
   }, [ifaceMenuOpen, sortedNetwork.length])
 
-  // 网卡列表到达时，若未指定或所选特定网卡不存在，优先自动选中 eth0 或列表第一项（与 FinalShell 一致）
+  // 网卡列表到达时，若未指定或所选特定网卡不存在，优先自动选中 eth0 或列表第一项
   useEffect(() => {
     if (sortedNetwork.length === 0) return
     if (!selectedIface) {
@@ -633,7 +633,7 @@ function FloatingMetricsHudInner({
           )}
         </div>
 
-        {/* 2. 核心指标进度条 (CPU / 内存 / 交换 - FinalShell 经典条状) */}
+        {/* 2. 核心指标进度条 (CPU / 内存 / 交换) */}
         <div className="flex flex-col gap-1.5 font-mono text-[11px]">
           {/* CPU 进度条 */}
           <div className="flex items-center gap-2">
@@ -766,7 +766,7 @@ function FloatingMetricsHudInner({
               )}
             </div>
 
-            {/* 网卡选择下拉菜单 (FinalShell 样式: eth0 ▼, 更加小巧精致) */}
+            {/* 网卡选择下拉菜单（紧凑样式） */}
             <div className="relative z-30" data-no-drag>
               <button
                 ref={ifaceBtnRef}

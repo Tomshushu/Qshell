@@ -134,3 +134,40 @@ export function buildGroupPathMap(groups: ServerGroup[]): Map<string, string> {
   for (const g of groups) map.set(g.id, getPath(g))
   return map
 }
+
+export interface ServerGroupDisplay {
+  leafName: string
+  fullPath: string
+}
+
+/**
+ * 解析服务器所属非默认分组的末级名称与完整层级路径；
+ * 未分组或直接位于默认根分组（HOST_GROUP_ID）下时返回 null，避免界面噪音。
+ */
+export function resolveServerGroupDisplay(
+  groupId: string | null | undefined,
+  groupById: ReadonlyMap<string, ServerGroup>,
+  groupPathMap: ReadonlyMap<string, string>,
+): ServerGroupDisplay | null {
+  if (!groupId || groupId === HOST_GROUP_ID) return null
+  const group = groupById.get(groupId)
+  if (!group) return null
+  return {
+    leafName: group.name,
+    fullPath: groupPathMap.get(groupId) || group.name,
+  }
+}
+
+/**
+ * 仅在混排视图（全部主机、收藏、最近、或存在子分组的父节点）中在卡片第二行弱化展示末级分组名；
+ * 已经点进末级叶子分组时全屏属于同一分支，隐藏以保持卡片简洁。
+ */
+export function shouldShowCardGroupBadge(
+  groups: readonly ServerGroup[],
+  selectedGroupId: string | null,
+): boolean {
+  if (!selectedGroupId || selectedGroupId === 'favorites' || selectedGroupId === 'recent') {
+    return true
+  }
+  return groups.some((g) => g.parentId === selectedGroupId)
+}

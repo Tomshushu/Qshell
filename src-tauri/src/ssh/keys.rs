@@ -1,6 +1,6 @@
 //! SSH 密钥统一管理：格式检测、加载、生成、保存
 //!
-//! 对齐 Termius / MobaXterm / SecureCRT 的密钥能力：
+//! SSH 密钥与证书管理能力：
 //! - 支持 OpenSSH / PEM (PKCS#1/PKCS#5/PKCS#8) 标准格式（russh-keys 原生）
 //! - 支持 PuTTY PPK 格式（通过 ssh-key crate 的 ppk feature）
 //! - 应用内生成 Ed25519 / RSA / ECDSA 密钥对

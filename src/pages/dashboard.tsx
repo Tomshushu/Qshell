@@ -82,7 +82,15 @@ import {
 import { useShortcutStore } from '@/store/shortcut-store'
 import { TagFilterPopover } from '@/components/dashboard/tag-filter-popover'
 import { DeviceTypeFilterPopover } from '@/components/dashboard/device-type-filter-popover'
-import { SERVER_DRAG_MIME, collectSubtreeIds, HOST_GROUP_ID } from '@/lib/server-groups'
+import {
+  SERVER_DRAG_MIME,
+  collectSubtreeIds,
+  HOST_GROUP_ID,
+  buildGroupPathMap,
+  resolveServerGroupDisplay,
+  shouldShowCardGroupBadge,
+  type ServerGroupDisplay,
+} from '@/lib/server-groups'
 import { GroupTreePicker } from '@/components/ui/group-tree-picker'
 
 /**
@@ -447,6 +455,23 @@ export function Dashboard() {
     if (selectedGroupId === 'recent') return t('group_recent')
     return serverGroups.find((g) => g.id === selectedGroupId)?.name ?? null
   }, [selectedGroupId, serverGroups, t])
+
+  // 分组显示映射（groupId -> { leafName, fullPath }）及卡片分支角标显隐开关
+  const groupDisplayByGroupId = useMemo(() => {
+    const groupById = new Map(serverGroups.map((group) => [group.id, group]))
+    const pathMap = buildGroupPathMap(serverGroups)
+    const displayMap = new Map<string, ServerGroupDisplay>()
+    for (const group of serverGroups) {
+      const display = resolveServerGroupDisplay(group.id, groupById, pathMap)
+      if (display) displayMap.set(group.id, display)
+    }
+    return displayMap
+  }, [serverGroups])
+
+  const showCardGroupBadge = useMemo(
+    () => shouldShowCardGroupBadge(serverGroups, selectedGroupId),
+    [serverGroups, selectedGroupId]
+  )
 
   // 切换导航/分组/搜索过滤时清空批量选择，避免跨列表残留选中
   // 采用渲染期「条件变化时调整 state」模式，避免在 effect 内同步 setState
@@ -983,34 +1008,42 @@ export function Dashboard() {
                     className="dashboard-server-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                     onDragStart={handleListDragStart}
                   >
-                    {displayServers.map((server) => (
-                      <ServerCard
-                        key={server.id}
-                        server={server}
-                        selected={selectedServerIds.has(server.id)}
-                        selectedServerIds={selectedServerIds}
-                        onSelect={handleServerSelect}
-                        selectedCount={selectedServerIds.size}
-                        onBatchOpenSameWorkspace={handleBatchOpenSameWorkspace}
-                        onBatchOpenSeparate={handleBatchOpenSeparate}
-                        onBatchOpenSftp={handleBatchOpenSftp}
-                        onBatchOpenFilesSplit={handleBatchOpenFilesSplit}
-                        onClearSelection={handleClearSelection}
-                        onRename={handleRename}
-                        onDelete={handleDelete}
-                        onBatchDelete={handleBatchDelete}
-                        onEdit={setEditingServerId}
-                        renamingServerId={renamingServerId}
-                        renameValue={renameValue}
-                        onRenameValueChange={setRenameValue}
-                        onRenameSubmit={handleRenameSubmit}
-                        onRenameCancel={() => setRenamingServerId(null)}
-                      />
-                    ))}
+                    {displayServers.map((server) => {
+                      const groupDisplay = showCardGroupBadge && server.groupId
+                        ? groupDisplayByGroupId.get(server.groupId)
+                        : undefined
+                      return (
+                        <ServerCard
+                          key={server.id}
+                          server={server}
+                          selected={selectedServerIds.has(server.id)}
+                          selectedServerIds={selectedServerIds}
+                          onSelect={handleServerSelect}
+                          selectedCount={selectedServerIds.size}
+                          onBatchOpenSameWorkspace={handleBatchOpenSameWorkspace}
+                          onBatchOpenSeparate={handleBatchOpenSeparate}
+                          onBatchOpenSftp={handleBatchOpenSftp}
+                          onBatchOpenFilesSplit={handleBatchOpenFilesSplit}
+                          onClearSelection={handleClearSelection}
+                          onRename={handleRename}
+                          onDelete={handleDelete}
+                          onBatchDelete={handleBatchDelete}
+                          onEdit={setEditingServerId}
+                          renamingServerId={renamingServerId}
+                          renameValue={renameValue}
+                          onRenameValueChange={setRenameValue}
+                          onRenameSubmit={handleRenameSubmit}
+                          onRenameCancel={() => setRenamingServerId(null)}
+                          groupLabel={groupDisplay?.leafName ?? null}
+                          groupPath={groupDisplay?.fullPath ?? null}
+                        />
+                      )
+                    })}
                   </div>
                 ) : (
                   <ServerListView
                     servers={displayServers}
+                    groupDisplayByGroupId={groupDisplayByGroupId}
                     selectedServerIds={selectedServerIds}
                     onSelect={handleServerSelect}
                     selectedCount={selectedServerIds.size}
@@ -1509,8 +1542,9 @@ function ServerContextMenu({ children, server, selected, selectedCount, selected
 
 
 /** 列表视图 */
-const ServerListView = memo(function ServerListView({ servers, selectedServerIds, selectedCount, onSelect, onBatchOpenSameWorkspace, onBatchOpenSeparate, onBatchOpenSftp, onBatchOpenFilesSplit, onClearSelection, onBatchDelete, onRename, onDelete, onEdit, renamingServerId, renameValue, onRenameValueChange, onRenameSubmit, onRenameCancel, onListDragStart }: {
+const ServerListView = memo(function ServerListView({ servers, groupDisplayByGroupId, selectedServerIds, selectedCount, onSelect, onBatchOpenSameWorkspace, onBatchOpenSeparate, onBatchOpenSftp, onBatchOpenFilesSplit, onClearSelection, onBatchDelete, onRename, onDelete, onEdit, renamingServerId, renameValue, onRenameValueChange, onRenameSubmit, onRenameCancel, onListDragStart }: {
   servers: ServerType[]
+  groupDisplayByGroupId: ReadonlyMap<string, ServerGroupDisplay>
   selectedServerIds: Set<string>
   selectedCount: number
   onSelect: (serverId: string, ctrlKey: boolean) => void
@@ -1615,8 +1649,8 @@ const ServerListView = memo(function ServerListView({ servers, selectedServerIds
     }
   }, [openTab, toast, t])
 
-  // 备注列加宽至 minmax(140px, 1.5fr)，避免内容稍长即被截断（UX-10）
-  const gridTemplate = 'grid-cols-[28px_1fr_140px_1fr_minmax(140px,1.5fr)_80px]'
+  // 列表视图新增分组列，备注列保留较宽比例避免内容截断（UX-10）
+  const gridTemplate = 'grid-cols-[28px_1fr_140px_minmax(96px,0.8fr)_1fr_minmax(120px,1.2fr)_80px]'
 
   return (
     <Card className="flex-1 flex flex-col min-h-0">
@@ -1625,6 +1659,7 @@ const ServerListView = memo(function ServerListView({ servers, selectedServerIds
           <span></span>
           <span>{t('dash_th_name')}</span>
           <span>IP</span>
+          <span>{t('dashboard_filter_group')}</span>
           <span>{t('dash_th_tags')}</span>
           <span>{t('dash_th_notes')}</span>
           <span className="text-right">{t('dash_th_action')}</span>
@@ -1645,6 +1680,7 @@ const ServerListView = memo(function ServerListView({ servers, selectedServerIds
             {rowVirtualizer.getVirtualItems().map((virtualRow) => {
               const server = servers[virtualRow.index]
               if (!server) return null
+              const groupDisplay = server.groupId ? groupDisplayByGroupId.get(server.groupId) : undefined
               const row = (
                 <div
                   data-server-id={server.id}
@@ -1691,6 +1727,12 @@ const ServerListView = memo(function ServerListView({ servers, selectedServerIds
                       {copiedId === server.id ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3 text-muted-foreground hover:text-foreground" />}
                     </button>
                   </div>
+                  <span
+                    className="text-xs text-muted-foreground truncate"
+                    title={groupDisplay?.fullPath}
+                  >
+                    {groupDisplay ? groupDisplay.leafName : '-'}
+                  </span>
                   <div className="flex items-center gap-1.5 min-w-0">
                     {(Array.isArray(server.tags) ? server.tags : []).slice(0, 2).map((tag) => (
                       <span key={tag} className="px-1.5 py-0.5 rounded-md bg-muted/60 text-muted-foreground text-[9px] flex-shrink-0 border border-border/40 font-mono">{tag}</span>
@@ -1797,6 +1839,8 @@ const ServerCard = memo(function ServerCard({
   onRenameValueChange,
   onRenameSubmit,
   onRenameCancel,
+  groupLabel,
+  groupPath,
 }: ServerCardProps) {
   return (
     <ServerContextMenu
@@ -1824,6 +1868,8 @@ const ServerCard = memo(function ServerCard({
           onRenameValueChange={onRenameValueChange}
           onRenameSubmit={onRenameSubmit}
           onRenameCancel={onRenameCancel}
+          groupLabel={groupLabel}
+          groupPath={groupPath}
         />
       </div>
     </ServerContextMenu>

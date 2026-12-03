@@ -1,7 +1,7 @@
 /**
  * 全局统一重连管理器 (ReconnectManager)
  *
- * 功能规范（参考市面成熟产品 Termius / VS Code Remote-SSH）：
+ * 功能规范（断线退避与网络恢复自动重连）：
  * 1. 自动退避重连（Auto-reconnect with Exponential Backoff）：
  *    - 最大重试次数：3 次（MAX_RECONNECT_ATTEMPTS = 3）
  *    - 退避间隔：2s、4s、8s（RETRY_DELAYS_SEC = [2, 4, 8]）

@@ -1,14 +1,13 @@
 /**
- * ==============================================================================
- * ⚠️ 核心发布流程保护文件 (FROZEN / PROTECTED RELEASE CODE)
- * 此文件负责在 GitHub Actions 构建完成后处理 tauri-action 生成的 latest.json 清单，
- * 规范化 Release 资产结构并注入镜像配置。
- * 经严格生产环境验证，此逻辑已全面定死固化，后续严禁任何修改或重构！
- * ==============================================================================
- * 
  * sync-release-manifest.mjs
+ *
+ * 在 GitHub Actions 构建完成后处理 tauri-action 生成的 latest.json 清单：
+ * 1. 规范化 Release 资产文件名与注入国内 CDN 加速前缀；
+ * 2. 若提供 RELEASE_NOTES_PATH / RELEASE_NOTES，将本次版本更新说明写入 manifest.notes，
+ *    供客户端 OTA 更新弹窗展示。
  */
 import process from 'node:process'
+import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 
 async function run() {
@@ -38,6 +37,21 @@ async function run() {
   console.log(`[Sync] Manifest version: ${manifest.version || 'unknown'}`)
 
   const version = manifest.version || (process.env.TAG_NAME || '').replace(/^v/, '')
+
+  // 0. 写入版本更新说明（优先读取流程提取出的 release-notes.md）
+  const notesPath = process.env.RELEASE_NOTES_PATH || ''
+  let releaseNotes = (process.env.RELEASE_NOTES || '').trim()
+  if (!releaseNotes && notesPath && existsSync(notesPath)) {
+    try {
+      releaseNotes = (await readFile(notesPath, 'utf8')).trim()
+    } catch {
+      // 忽略读取失败，继续生成规范清单
+    }
+  }
+  if (releaseNotes) {
+    manifest.notes = releaseNotes
+    console.log(`[Sync] Attached release notes (${releaseNotes.length} chars) to manifest.notes`)
+  }
 
   // 1. 规范化平台包文件名：将未携带版本号的 macOS 产物命名统一包含版本号
   if (manifest.platforms && version) {

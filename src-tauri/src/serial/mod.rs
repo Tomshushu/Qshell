@@ -1,6 +1,6 @@
 // 串口 (Serial / COM) 通信模块
 //
-// 深度对标 Xshell 原生串口功能：
+// 原生串口终端（Serial / COM）核心能力：
 // 1. 自动枚举系统可用串口（物理串口、USB-to-Serial: CH340, CP2102, FTDI, PL2303 等）；
 // 2. 完整参数配置：波特率 (Baud Rate)、数据位 (5/6/7/8)、停止位 (1/2)、校验位 (None/Odd/Even)、流控 (None/Software/Hardware)；
 // 3. 独立读写线程与双向非阻塞流式通信，集成 encoding_rs 多编码转码 (UTF-8, GBK, ASCII)；

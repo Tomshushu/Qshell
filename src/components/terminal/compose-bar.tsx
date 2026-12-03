@@ -745,7 +745,7 @@ export function ComposeBar({
           </div>
         )}
 
-        {/* Multiline Header Bar (对标 Xshell 8 撰写窗口顶部标题栏与窗口控制) */}
+        {/* 多行撰写窗口顶部标题栏与窗口控制 */}
         {expanded && (
           <div className="flex items-center justify-between px-2.5 py-1 bg-muted/40 border-b border-border/40 select-none text-xs shrink-0">
             <div className="flex items-center gap-1.5 text-foreground/85 font-medium">
@@ -761,7 +761,7 @@ export function ComposeBar({
               </span>
             </div>
 
-            {/* 右上角窗口控制按钮群 (对标 Xshell 8 标题栏右上角按钮) */}
+            {/* 右上角窗口控制按钮群 */}
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -797,7 +797,7 @@ export function ComposeBar({
         {/* 主编辑与交互区域 */}
         {expanded ? (
           /* =====================================================================
-           * 模式 2：多行撰写窗口 (Compose Window) —— 对标 Xshell 撰写窗格
+           * 模式 2：多行撰写窗口 (Compose Window)
            * ===================================================================== */
           <div className="flex flex-1 min-h-0 flex-row">
             {/* 左侧垂直工具栏 (Vertical Tool Gutter) */}
@@ -983,7 +983,7 @@ export function ComposeBar({
               {/* 多行窗格底栏信息与执行按钮 */}
               <div className="flex items-center justify-between pt-1 border-t border-border/30 px-1 text-[11px]">
                 <div className="flex items-center gap-3 text-muted-foreground">
-                  {/* 对标 Xshell 的底部一键多机/分屏广播勾选框 */}
+                  {/* 底部一键多机/分屏广播勾选框 */}
                   {canBroadcastToSplit ? (
                     <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-foreground/80 hover:text-foreground select-none">
                       <input

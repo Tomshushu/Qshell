@@ -1,6 +1,6 @@
 //! 本地 Shell 伪终端模块（Windows ConPTY / macOS & Linux PTY）
 //!
-//! 对标 Xshell "Local Shell" 一等协议：
+//! 本地终端（Local Shell）一等协议支持：
 //! 1. 自动探测宿主系统可用 Shell Profile（PowerShell / cmd / WSL / Git Bash / zsh / bash 等）；
 //! 2. 通过 `portable-pty` 分配跨平台 PTY 并派发子进程；
 //! 3. 与 SSH / Telnet / Serial 共享 `ssh:shell-output`、`ssh:shell-closed`、`ssh:shell-error` 及 `session:traffic` 事件总线；

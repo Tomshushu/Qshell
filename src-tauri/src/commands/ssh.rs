@@ -1770,7 +1770,7 @@ pub async fn ssh_test_connect_with_config(
         )));
     }
 
-    // FinalShell 模式：测试连接支持内联 proxyConfig（JSON 字符串）
+    // 测试连接支持内联 proxyConfig（JSON 字符串）
     let proxy_config_json = config
         .get("proxyConfig")
         .and_then(|v| v.as_str())
@@ -1868,7 +1868,7 @@ pub async fn ssh_test_connect_with_config(
 
     let temp_id = format!("test-{}", now_ms() as u64);
 
-    // FinalShell 模式：若提供了内联 proxyConfig，解析并走 connect_with_jump_chain / connect_with_proxy
+    // 若提供了内联 proxyConfig，解析并走 connect_with_jump_chain / connect_with_proxy
     let routing = if let Some(ref cfg) = proxy_config_json {
         match resolve_inline_proxy_routing(cfg).await {
             Ok(r) => r,
@@ -2258,7 +2258,7 @@ pub async fn ssh_diagnose_endpoint(
 ///
 /// 返回 { serverId: bool } 映射
 ///
-/// 仅做 TCP 端口可达性检测（参考 Termius/FinalShell/MobaXterm 共识）：
+/// 仅做 TCP 端口可达性检测：
 /// - 不解密密码、不进行 SSH 握手、不认证
 /// - 已连接的服务器直接短路返回 true（避免不必要的 TCP 探测）
 /// - 未连接的仅做 TCP connect 测试（2 秒超时）
@@ -2730,7 +2730,7 @@ pub async fn ssh_get_shell_history(session_id: String) -> Result<String, String>
 }
 
 // ============================================================
-// SSH 密钥生成 / SSH Agent 状态查询（对齐 Termius/MobaXterm/SecureCRT）
+// SSH 密钥生成 / SSH Agent 状态查询
 // ============================================================
 
 /// 密钥生成请求参数

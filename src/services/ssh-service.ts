@@ -2381,7 +2381,7 @@ export const sshService = {
     return backend.backgrounds.restore(items);
   },
 
-  // ==================== SSH 密钥管理（对齐 Termius/MobaXterm/SecureCRT） ====================
+  // ==================== SSH 密钥管理 ====================
   /**
    * 在应用内生成 SSH 密钥对并保存为 OpenSSH 格式文件
    *
@@ -2420,7 +2420,7 @@ export const sshService = {
     return backend.ssh.keys.listPkcs11Identities(libraryPath, pin);
   },
 
-  // ==================== 串口 Serial / COM 协议（Xshell 级功能） ====================
+  // ==================== 串口 Serial / COM 协议 ====================
   /** 枚举系统中所有可用的物理与 USB 虚拟串口 */
   async listSerialPorts(): Promise<SerialPortInfo[]> {
     if (!backend) return [];

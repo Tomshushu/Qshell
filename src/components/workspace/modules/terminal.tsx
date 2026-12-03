@@ -114,6 +114,7 @@ import { ConnectionState } from "@/services/ssh-connection-state";
 import {
   MAX_RECONNECT_ATTEMPTS,
   reconnectManager,
+  useReconnectState,
 } from "@/services/reconnect-manager";
 import { useTranslation, translate } from "@/i18n";
 import { notifySystem } from "@/services/system-notification";
@@ -346,6 +347,13 @@ export function TerminalModule({
   );
   // Phase 0：连接形态统一由能力表派生；此处刻意不传 osType，保持与原有 targetType/protocol 判断等价
   const serverFlags = getServerConnectionFlags(server?.targetType, server?.protocol);
+  const isSshReconnectTarget = Boolean(
+    serverId &&
+      !serverFlags.isTelnetServer &&
+      !serverFlags.isSerialServer &&
+      !serverFlags.isLocalServer,
+  );
+  const reconnectState = useReconnectState(isSshReconnectTarget ? serverId : null);
   const isLocalServerRef = useLatestRef(serverFlags.isLocalServer);
   const canTransferFiles = Boolean(
     baseServerId &&
@@ -608,7 +616,7 @@ export function TerminalModule({
     new Set(),
   );
 
-  // 应用锁：触发全局应用锁（Termius 风格）
+  // 应用锁：触发全局应用锁
   const handleTriggerAppLock = useCallback(() => {
     const { appLockEnabled, appLockPasswordHash, lockApp } = useAppStore.getState();
     if (appLockEnabled && appLockPasswordHash) {
@@ -2900,7 +2908,7 @@ export function TerminalModule({
   );
 
   // 标准 POSIX 终端中断控制（Ctrl+C / SIGINT）：
-  // 遵循行业标准行为（对标 VS Code / Xshell / Windows Terminal）：
+  // 遵循标准终端选择与复制交互约定：
   // 1. 立即清空当前终端的前端待渲染队列（消除任何未消费的排队延迟）
   // 2. 解除高水位暂停状态并通知后端
   // 3. 向后端/远程发送 \x03 (SIGINT)，触发远端 POSIX TTY 驱动排空并杀死正在运行的命令
@@ -4702,6 +4710,30 @@ export function TerminalModule({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverId, terminals.size, connectionBlocked, connectionBlockedReason]);
 
+  // 取消自动重连：停止底层倒计时并退回断开态（保留历史输出，允许随时手动重连）
+  const handleCancelAutoReconnect = useCallback(
+    (termId: string) => {
+      if (serverId) {
+        reconnectManager.cancelRetry(serverId);
+      }
+      setTerminals((prev) => {
+        const next = new Map(prev);
+        const inst = next.get(termId);
+        if (inst) {
+          next.set(termId, {
+            ...inst,
+            status: "disconnected",
+            autoReconnect: false,
+            reconnectAttempt: 0,
+          });
+        }
+        terminalsRef.current = next;
+        return next;
+      });
+    },
+    [serverId],
+  );
+
   // 重连终端
   // isAutoReconnect=true 表示由自动重连定时器触发；false（默认）表示用户手动触发
   const reconnectTerminal = useCallback(
@@ -5057,6 +5089,7 @@ export function TerminalModule({
               status: "connected",
               reconnectAttempt: 0,
               autoReconnect: true,
+              hasConnectedOnce: true,
             });
           }
           terminalsRef.current = next;
@@ -6315,7 +6348,7 @@ export function TerminalModule({
             return false;
           }
 
-          // 断连 / 错误 / 重连中 / 未建立连接状态下按 Enter 触发重连（对标 Electerm / Tabby / FinalShell）
+          // 断连 / 错误 / 重连中 / 未建立连接状态下按 Enter 触发重连
           if (
             (event.key === "Enter" || event.code === "Enter" || event.code === "NumpadEnter") &&
             !event.shiftKey &&
@@ -7584,6 +7617,7 @@ export function TerminalModule({
               status: "connected",
               reconnectAttempt: 0,
               autoReconnect: true,
+              hasConnectedOnce: true,
             });
           }
           terminalsRef.current = next;
@@ -8182,7 +8216,7 @@ export function TerminalModule({
     playSound(SoundType.Click);
   }, [getActiveTerm, activeTermId]);
 
-  // 清屏菜单（仿 Xshell）：仅清屏，保留滚动缓冲区
+  // 清屏菜单：仅清屏，保留滚动缓冲区
   const handleClearScreen = useCallback(() => {
     const term = getActiveTerm();
     if (!term) return;
@@ -8214,7 +8248,7 @@ export function TerminalModule({
     setCtxMenu(null);
   }, [getActiveTerm, activeTermId]);
 
-  // 日志菜单（仿 Xshell）：开始/停止记录
+  // 日志菜单：开始/停止记录
   const handleToggleRecordingMenu = useCallback(() => {
     const termId = activeTermId;
     setCtxMenu(null);
@@ -8447,7 +8481,7 @@ export function TerminalModule({
     });
   }, [activeTermId, terminalShowTimestampsRef]);
 
-  // 右键菜单打开时，L/O/N 触发清屏（仿 Xshell 菜单助记符）。
+  // 右键菜单打开时，L/O/N 触发清屏菜单助记符。
   // 用捕获阶段拦截：防止按键被 xterm 抢走并误发到 shell。
   useEffect(() => {
     if (!ctxMenu) return;
@@ -8650,7 +8684,7 @@ export function TerminalModule({
     );
   }, [activeTermId, commandMarkerVersion]);
 
-  // 分屏 divider 拖拽中：冻结所有可见 .term-host 的像素尺寸（Termius 式钉住画布）
+  // 分屏 divider 拖拽中：冻结所有可见 .term-host 的像素尺寸以平滑调整尺寸
   // 并抑制 ResizeObserver 的逐帧 fit。拖拽期间窗格尺寸高频变化，若终端跟随 resize，
   // WebGL 渲染器会反复清屏/概率性 context loss，表现为终端文字整体消失。
   // 拖拽开始/结束由 split-layout-view 广播 split-resize-start/end。
@@ -8661,7 +8695,7 @@ export function TerminalModule({
   // display:none 的保活实例（其他 tab / 隐藏模块）proposeDimensions 会拿到过期的旧列数，
   // 若参与 min 计算会把可见终端"压窄"（右侧大片空白）。
   // 同一 SSH 会话分屏到多个可见窗格时，PTY 只有一套列数，取各窗格最小 cols/rows
-  // 统一 resize——较宽窗格的留白是共享会话的固有约束（与 Xshell 等终端行为一致）。
+  // 统一 resize——较宽窗格的留白是共享会话的固有约束。
   // 隐藏实例不参与计算；等它重新可见时 ResizeObserver 会再次触发对齐。
   const fitAllVisibleTerminals = useCallback(() => {
     const groups = new Map<
@@ -10491,7 +10525,7 @@ export function TerminalModule({
     };
   }, [isActive, activeTermId, activeSessionId, server?.targetType, server?.protocol]);
 
-  // 串口控制函数（Xshell / SecureCRT 级 Break 打断与 DTR/RTS 控制）
+  // 串口控制函数（Break 打断与 DTR/RTS 控制）
   const sendSerialBreak = useCallback(async (customMs?: number) => {
     const sessionId = activeTermId ? xtermInstances.current.get(activeTermId)?.sessionId : null;
     if (!sessionId) return;
@@ -12365,10 +12399,21 @@ export function TerminalModule({
             <TerminalConnectionOverlay
               status={inst.status}
               error={inst.error}
-              reconnectAttempt={inst.reconnectAttempt}
+              reconnectAttempt={inst.reconnectAttempt || reconnectState.attempt}
+              hasConnectedOnce={Boolean(inst.hasConnectedOnce)}
+              reconnectStatus={isSshReconnectTarget ? reconnectState.status : undefined}
+              reconnectRemainingSec={isSshReconnectTarget ? reconnectState.remainingSec : undefined}
+              reconnectMaxAttempts={isSshReconnectTarget ? reconnectState.maxAttempts : undefined}
+              isActivePane={Boolean(isActive && isVisible && activeTermId === termId)}
               server={server}
               termName={inst.name}
-              onReconnect={() => reconnectTerminal(termId)}
+              onReconnect={() => {
+                onReconnectRef.current?.();
+                void reconnectTerminal(termId);
+              }}
+              onCancelReconnect={
+                isSshReconnectTarget ? () => handleCancelAutoReconnect(termId) : undefined
+              }
               onEditServer={
                 baseServerId && !isEphemeralVirtualServerId(baseServerId)
                   ? () => setEditServerOpen(true)

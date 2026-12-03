@@ -863,7 +863,7 @@ export interface TestConnectConfig {
   targetType?: string;
   /** 连接协议，缺省 ssh */
   protocol?: string;
-  /** FinalShell 模式：内联代理配置（JSON 字符串），测试连接走跳板链路；空表示直连 */
+  /** 内联代理配置（JSON 字符串），测试连接走跳板链路；空表示直连 */
   proxyConfig?: string;
 }
 
@@ -1218,7 +1218,7 @@ export interface BackendAdapter {
       callback: (data: BatchExecuteProgress) => void,
     ) => () => void;
 
-    // ==================== SSH 密钥管理（对齐 Termius/MobaXterm/SecureCRT） ====================
+    // ==================== SSH 密钥管理 ====================
     keys: {
       /**
        * 在应用内生成 SSH 密钥对并保存为 OpenSSH 格式文件
@@ -2117,7 +2117,7 @@ export interface BackendAdapter {
     ) => Promise<CreateShellResult & { shellLabel?: string; shellPath?: string }>;
   };
 
-  // ==================== 串口 Serial / COM 协议（Xshell 级功能） ====================
+  // ==================== 串口 Serial / COM 协议 ====================
   serial: {
     /** 枚举系统可用串口及芯片元信息 */
     listPorts: () => Promise<import('@/types').SerialPortInfo[]>;

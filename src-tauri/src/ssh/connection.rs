@@ -183,7 +183,7 @@ fn validate_user_certificate_properties(
 
 /// Authentication method
 ///
-/// 对齐 Termius / MobaXterm / SecureCRT 的认证能力：
+/// 多方式 SSH 认证能力实现：
 /// - `Password`: 密码认证
 /// - `PrivateKey`: 私钥文件认证（支持 OpenSSH/PEM/PPK 格式）
 /// - `SshAgent`: SSH Agent 认证（Unix ssh-agent / Windows Pageant）
