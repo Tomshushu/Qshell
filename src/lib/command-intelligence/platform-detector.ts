@@ -7,6 +7,7 @@
  */
 
 import type { Platform } from './types'
+import { translate } from '@/i18n'
 
 /**
  * 从 osType / osInfo 字符串推断 Platform 标签。
@@ -41,16 +42,16 @@ export function detectPlatform(osType?: string, osInfo?: string): Platform {
 }
 
 /** 平台 → 友好显示名（用于「不兼容」提示文案） */
-const PLATFORM_LABEL: Record<Platform, string> = {
-  universal: '通用',
-  debian: 'Debian/Ubuntu',
-  redhat: 'RHEL/CentOS',
-  arch: 'Arch',
-  alpine: 'Alpine',
-  suse: 'SUSE',
-  macos: 'macOS',
-  bsd: 'BSD',
-  network: '网络设备',
+const PLATFORM_LABEL: Record<Platform, () => string> = {
+  universal: () => translate('ci_ext_platform_universal'),
+  debian: () => 'Debian/Ubuntu',
+  redhat: () => 'RHEL/CentOS',
+  arch: () => 'Arch',
+  alpine: () => 'Alpine',
+  suse: () => 'SUSE',
+  macos: () => 'macOS',
+  bsd: () => 'BSD',
+  network: () => translate('ci_ext_platform_network'),
 }
 
 /**
@@ -58,7 +59,7 @@ const PLATFORM_LABEL: Record<Platform, string> = {
  * 传入当前服务器平台，返回对应的发行版友好名（如 'CentOS'）。
  */
 export function platformLabel(platform: Platform): string {
-  return PLATFORM_LABEL[platform] ?? platform
+  return PLATFORM_LABEL[platform]?.() ?? platform
 }
 
 /**
@@ -72,6 +73,6 @@ export function disabledReasonFor(
   if (!cmdPlatforms || cmdPlatforms.length === 0) return undefined
   if (current === 'universal') return undefined
   if (cmdPlatforms.includes('universal') || cmdPlatforms.includes(current)) return undefined
-  const labels = cmdPlatforms.map((p) => PLATFORM_LABEL[p]).filter(Boolean)
-  return `仅在 ${labels.join('/')} 可用`
+  const labels = cmdPlatforms.map((p) => PLATFORM_LABEL[p]?.()).filter(Boolean)
+  return translate('ci_ext_disabled_reason', { platforms: labels.join('/') })
 }

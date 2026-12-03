@@ -11,6 +11,7 @@
 import { backend, type ActiveMcpTool } from '@/services/api'
 import { sshService } from '@/services/ssh-service'
 import { useAppStore } from '@/store'
+import { translate } from '@/i18n'
 import type { Server, ServerGroup } from '@/types'
 import type { AIExecutionMode } from '@/types/ai'
 import {
@@ -55,8 +56,7 @@ function resolveDiagnosticTargetServer(
 
   if (candidateServers.length === 0) {
     return {
-      error:
-        '💡 **尚无可用服务器资产**\n\n请先在首页添加主机。Qshell 会使用已保存的账号密码 / 密钥自动建立 SSH 连接，无需手动打开终端。',
+      error: translate('ai_svc_tool_no_servers'),
     }
   }
 
@@ -70,7 +70,10 @@ function resolveDiagnosticTargetServer(
     )
     if (matched) return { server: matched }
     return {
-      error: `💡 **未找到匹配的服务器**\n\n没有名称或 IP 匹配「${String(requestedTarget).trim()}」的主机。\n\n当前已纳管资产：\n${formatList(candidateServers)}\n\n👉 操作建议：请指定上述名称或 IP。`,
+      error: translate('ai_svc_tool_server_not_found', {
+        target: String(requestedTarget).trim(),
+        list: formatList(candidateServers),
+      }),
     }
   }
 
@@ -83,7 +86,9 @@ function resolveDiagnosticTargetServer(
   if (candidateServers.length === 1) return { server: candidateServers[0] }
 
   return {
-    error: `💡 **请指定目标服务器**\n\n当前已纳管多台主机且未打开活动终端，请在问题中注明服务器名称或 IP（Qshell 会用已保存的凭据自动连接，无需打开终端）。\n\n当前已纳管资产：\n${formatList(candidateServers)}\n\n👉 操作建议：写明目标主机，或打开该主机的终端标签页。`,
+    error: translate('ai_svc_tool_specify_server', {
+      list: formatList(candidateServers),
+    }),
   }
 }
 
@@ -101,7 +106,7 @@ async function runRemoteReadCommand(
     let timer: ReturnType<typeof setTimeout> | undefined
     const timeoutPromise = new Promise<never>((_, reject) => {
       timer = setTimeout(
-        () => reject(new Error(`执行超时 (${Math.round(timeoutMs / 1000)}s)`)),
+        () => reject(new Error(translate('ai_svc_tool_exec_timeout', { seconds: Math.round(timeoutMs / 1000) }))),
         timeoutMs,
       )
     })
@@ -145,7 +150,7 @@ async function runRemoteReadCommand(
       ),
     )
     const item = res?.items?.[0]
-    if (!item) throw new Error('批量执行引擎未返回目标主机结果')
+    if (!item) throw new Error(translate('ai_svc_tool_batch_empty_result'))
     const stdout = item.stdout || ''
     return {
       stdout,
@@ -159,7 +164,7 @@ async function runRemoteReadCommand(
     }
   }
 
-  throw new Error('当前环境未连接桌面 SSH 执行引擎')
+  throw new Error(translate('ai_svc_tool_no_ssh_engine'))
 }
 
 /**
@@ -539,44 +544,44 @@ export function buildSshNativeDiagnosticPlan(
     // 1. Docker 容器深度排障插件
     case 'inspect_abnormal_containers':
       return {
-        pluginLabel: 'Docker 容器深度排障',
+        pluginLabel: translate('ai_svc_tool_plugin_docker'),
         toolName,
-        explanation: '免配置扫描服务器异常退出容器、OOM 强杀状态与容器资源快照',
+        explanation: translate('ai_svc_tool_exp_docker_abnormal'),
         command: `echo "=== [1] 异常/退出容器列表 ==="; docker ps -a --filter "status=exited" --filter "status=dead" --filter "status=restarting" --format "table {{.ID}}\\t{{.Names}}\\t{{.Image}}\\t{{.Status}}" 2>/dev/null || true; echo "=== [2] 全部容器状态与资源占用 ==="; docker ps -a --format "table {{.ID}}\\t{{.Names}}\\t{{.Status}}\\t{{.Ports}}" 2>/dev/null | head -n 30; docker stats --no-stream --format "table {{.Name}}\\t{{.CPUPerc}}\\t{{.MemUsage}}\\t{{.MemPerc}}\\t{{.PIDs}}" 2>/dev/null | head -n 20 || true`,
       }
     case 'diagnose_container_detail': {
       const container = sanitizeArg(args.container || args.name || args.id)
       if (!container) return null
       return {
-        pluginLabel: 'Docker 容器深度排障',
+        pluginLabel: translate('ai_svc_tool_plugin_docker'),
         toolName,
-        explanation: `免配置深度诊断容器 ${container} 的退出码、OOMKilled 状态与最新日志`,
+        explanation: translate('ai_svc_tool_exp_docker_detail', { container }),
         command: `echo "=== [1] 容器核心状态 (ExitCode / OOMKilled / Error) ==="; docker inspect --format 'Name={{.Name}} Status={{.State.Status}} ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}} Error={{.State.Error}} StartedAt={{.State.StartedAt}} FinishedAt={{.State.FinishedAt}} RestartCount={{.RestartCount}}' "${container}" 2>/dev/null || true; echo "=== [2] 端口映射与挂载目录 ==="; docker inspect --format 'Ports={{json .NetworkSettings.Ports}} Mounts={{range .Mounts}}{{.Source}}->{{.Destination}} {{end}}' "${container}" 2>/dev/null || true; echo "=== [3] 最近 60 行容器日志 ==="; docker logs --tail 60 "${container}" 2>&1 || true`,
       }
     }
     case 'inspect_docker_network_and_storage':
       return {
-        pluginLabel: 'Docker 容器深度排障',
+        pluginLabel: translate('ai_svc_tool_plugin_docker'),
         toolName,
-        explanation: '免配置检查 Docker 网络网桥与磁盘空间占用',
+        explanation: translate('ai_svc_tool_exp_docker_net_storage'),
         command: `echo "=== [1] Docker 网络网桥列表 ==="; docker network ls 2>/dev/null || true; echo "=== [2] Docker 磁盘空间占用 (docker system df) ==="; docker system df 2>/dev/null || true`,
       }
 
     // 2. Java / JVM 应用诊断插件
     case 'list_java_processes':
       return {
-        pluginLabel: 'Java / JVM 应用诊断',
+        pluginLabel: translate('ai_svc_tool_plugin_java'),
         toolName,
-        explanation: '免配置扫描服务器上运行的 Java/JVM 进程、CPU/内存 RSS 及启动参数',
+        explanation: translate('ai_svc_tool_exp_java_list'),
         command: `echo "=== [1] Java 进程资源排行 (PID / %CPU / %MEM / RSS / 启动参数) ==="; ps -eo pid,pcpu,pmem,rss,etime,args --sort=-pcpu | grep -E '[j]ava|[j]dk' | head -n 15 || echo "未检测到运行中的 Java 进程"; echo "=== [2] jps 虚拟机概览 ==="; jps -lvm 2>/dev/null | head -n 15 || true`,
       }
     case 'analyze_java_threads': {
       const pid = sanitizeArg(args.pid)
       if (!pid) return null
       return {
-        pluginLabel: 'Java / JVM 应用诊断',
+        pluginLabel: translate('ai_svc_tool_plugin_java'),
         toolName,
-        explanation: `免配置提取 Java 进程 (PID: ${pid}) 高 CPU 线程堆栈与死锁检测`,
+        explanation: translate('ai_svc_tool_exp_java_threads', { pid }),
         command: `echo "=== [1] Java 进程 (${pid}) 高 CPU 线程 Top 10 ==="; ps -mp "${pid}" -o THREAD,tid,time 2>/dev/null | sort -k2 -r | head -n 12 || top -H -b -n 1 -p "${pid}" 2>/dev/null | head -n 20 || true; echo "=== [2] jstack 死锁检测与关键线程堆栈 ==="; (jstack -l "${pid}" 2>/dev/null || jcmd "${pid}" Thread.print 2>/dev/null) | grep -E -A 25 'deadlock|Deadlock|BLOCKED|RUNNABLE' | head -n 120 || true`,
       }
     }
@@ -584,9 +589,9 @@ export function buildSshNativeDiagnosticPlan(
       const pid = sanitizeArg(args.pid)
       if (!pid) return null
       return {
-        pluginLabel: 'Java / JVM 应用诊断',
+        pluginLabel: translate('ai_svc_tool_plugin_java'),
         toolName,
-        explanation: `免配置采集 Java 进程 (PID: ${pid}) 堆内存各代占比与 GC 耗时统计`,
+        explanation: translate('ai_svc_tool_exp_java_gc', { pid }),
         command: `echo "=== [1] JVM GC 分代实时统计 (jstat -gcutil) ==="; jstat -gcutil "${pid}" 2>/dev/null || true; echo "=== [2] JVM 堆内存与系统物理内存状态 ==="; jcmd "${pid}" GC.heap_info 2>/dev/null || jmap -heap "${pid}" 2>/dev/null | head -n 45 || cat /proc/"${pid}"/status 2>/dev/null | grep -E 'Name|State|VmPeak|VmSize|VmRSS|Threads' || true`,
       }
     }
@@ -596,9 +601,9 @@ export function buildSshNativeDiagnosticPlan(
       const ns = sanitizeArg(args.namespace)
       const nsFlag = ns ? `-n "${ns}"` : '--all-namespaces'
       return {
-        pluginLabel: 'Kubernetes (K8s) 排障',
+        pluginLabel: translate('ai_svc_tool_plugin_k8s'),
         toolName,
-        explanation: '免配置扫描集群中非 Running 状态的异常 Pod 与最新告警事件',
+        explanation: translate('ai_svc_tool_exp_k8s_pods'),
         command: `echo "=== [1] 异常状态 Pod 列表 ==="; kubectl get pods ${nsFlag} --field-selector=status.phase!=Running,status.phase!=Succeeded -o wide 2>/dev/null || kubectl get pods ${nsFlag} 2>/dev/null | grep -vE 'Running|Completed' | head -n 30 || true; echo "=== [2] 近期集群 Warning 事件 ==="; kubectl get events ${nsFlag} --field-selector type=Warning --sort-by='.lastTimestamp' 2>/dev/null | tail -n 25 || true`,
       }
     }
@@ -607,63 +612,63 @@ export function buildSshNativeDiagnosticPlan(
       if (!podName) return null
       const ns = sanitizeArg(args.namespace, 'default') || 'default'
       return {
-        pluginLabel: 'Kubernetes (K8s) 排障',
+        pluginLabel: translate('ai_svc_tool_plugin_k8s'),
         toolName,
-        explanation: `免配置诊断 K8s Pod (${ns}/${podName}) 事件详情与崩溃日志`,
+        explanation: translate('ai_svc_tool_exp_k8s_pod_detail', { ns, pod: podName }),
         command: `echo "=== [1] Pod 事件流与状态详情 (kubectl describe) ==="; kubectl describe pod "${podName}" -n "${ns}" 2>/dev/null | tail -n 65 || true; echo "=== [2] 上一次崩溃容器日志 (--previous) ==="; kubectl logs "${podName}" -n "${ns}" --previous --tail=40 2>/dev/null || true; echo "=== [3] 当前容器最新日志 ==="; kubectl logs "${podName}" -n "${ns}" --tail=50 2>&1 || true`,
       }
     }
     case 'inspect_k8s_nodes_and_workloads':
       return {
-        pluginLabel: 'Kubernetes (K8s) 排障',
+        pluginLabel: translate('ai_svc_tool_plugin_k8s'),
         toolName,
-        explanation: '免配置检查 K8s 节点健康水位与工作负载副本就绪状态',
+        explanation: translate('ai_svc_tool_exp_k8s_nodes'),
         command: `echo "=== [1] K8s 节点状态与资源水位 ==="; kubectl get nodes -o wide 2>/dev/null || true; kubectl top nodes 2>/dev/null || true; echo "=== [2] Deployment / StatefulSet 副本状态 ==="; kubectl get deploy,sts -A 2>/dev/null | head -n 40 || true`,
       }
 
     // 4. Nginx & Web 网关排障插件
     case 'inspect_web_gateway_status':
       return {
-        pluginLabel: 'Nginx & Web 网关排障',
+        pluginLabel: translate('ai_svc_tool_plugin_nginx'),
         toolName,
-        explanation: '免配置检查 Nginx/Caddy/Apache 服务存活、监听端口与配置语法',
+        explanation: translate('ai_svc_tool_exp_nginx_status'),
         command: `echo "=== [1] Web 网关服务与进程状态 ==="; systemctl status nginx openresty caddy httpd apache2 2>/dev/null | grep -E 'Loaded:|Active:|Main PID:' || ps -ef | grep -E '[n]ginx|[c]addy|[h]ttpd|[o]penresty' | head -n 15 || true; echo "=== [2] Web 网关监听端口 ==="; ss -tulpn | grep -E ':80\\b|:443\\b|:8080\\b|:8443\\b|nginx|caddy' | head -n 20 || true; echo "=== [3] Nginx 配置语法校验 ==="; nginx -t 2>&1 || true`,
       }
     case 'diagnose_5xx_and_upstream':
       return {
-        pluginLabel: 'Nginx & Web 网关排障',
+        pluginLabel: translate('ai_svc_tool_plugin_nginx'),
         toolName,
-        explanation: '免配置提取 Nginx error.log 502/504 报错与 proxy_pass 上游路由配置',
+        explanation: translate('ai_svc_tool_exp_nginx_5xx'),
         command: `echo "=== [1] 网关近期 Error 日志 ==="; tail -n 50 /var/log/nginx/error.log /usr/local/nginx/logs/error.log 2>/dev/null | tail -n 40 || journalctl -u nginx -n 40 --no-pager 2>/dev/null || true; echo "=== [2] 反向代理 proxy_pass 与 upstream 路由配置 ==="; grep -rnE 'server_name|proxy_pass|upstream' /etc/nginx/ /usr/local/nginx/conf/ 2>/dev/null | grep -vE '^\\s*#' | head -n 45 || true`,
       }
     case 'inspect_ssl_certificates':
       return {
-        pluginLabel: 'Nginx & Web 网关排障',
+        pluginLabel: translate('ai_svc_tool_plugin_nginx'),
         toolName,
-        explanation: '免配置检查服务器上 Nginx 关联的 SSL 证书有效期与域名匹配情况',
+        explanation: translate('ai_svc_tool_exp_nginx_ssl'),
         command: `echo "=== [1] SSL 证书有效期检查 ==="; for cert in $(grep -rhE 'ssl_certificate\\s+' /etc/nginx/ /usr/local/nginx/conf/ 2>/dev/null | awk '{print $2}' | tr -d ';' | sort -u | head -n 10); do if [ -f "$cert" ]; then echo "Certificate: $cert"; openssl x509 -in "$cert" -noout -subject -issuer -dates 2>/dev/null; fi; done`,
       }
 
     // 5. Linux 内核与网络诊断插件
     case 'inspect_oom_and_kernel_errors':
       return {
-        pluginLabel: 'Linux 内核与网络诊断',
+        pluginLabel: translate('ai_svc_tool_plugin_linux'),
         toolName,
-        explanation: '免配置检索内核 dmesg OOM Killer 强杀记录与硬件/文件系统报错',
+        explanation: translate('ai_svc_tool_exp_linux_oom'),
         command: `echo "=== [1] 内核 OOM Killer 强杀记录 ==="; dmesg -T 2>/dev/null | grep -iE 'oom[-_]killer|out of memory|killed process' | tail -n 25 || grep -iE 'out of memory|killed process' /var/log/messages /var/log/syslog 2>/dev/null | tail -n 25 || echo "未发现内核 OOM 强杀记录"; echo "=== [2] 内核 I/O 与 Segfault 异常记录 ==="; dmesg -T 2>/dev/null | grep -iE 'I/O error|remount-ro|segfault|ext4-fs error|xfs_force_shutdown' | tail -n 20 || true`,
       }
     case 'diagnose_tcp_and_network':
       return {
-        pluginLabel: 'Linux 内核与网络诊断',
+        pluginLabel: translate('ai_svc_tool_plugin_linux'),
         toolName,
-        explanation: '免配置统计全机 TCP 连接状态分布、并发连接 Top 10 IP 与监听端口',
+        explanation: translate('ai_svc_tool_exp_linux_tcp'),
         command: `echo "=== [1] TCP 连接状态汇总 ==="; ss -s 2>/dev/null || true; ss -tan 2>/dev/null | awk 'NR>1 {++S[$1]} END {for(a in S) print a, S[a]}' | sort -k2 -nr || true; echo "=== [2] 并发连接数 Top 10 远端 IP ==="; ss -tn 2>/dev/null | awk 'NR>1 {print $5}' | sed 's/:[^:]*$//' | sort | uniq -c | sort -nr | head -n 10 || true; echo "=== [3] 核心监听端口 ==="; ss -tulpn 2>/dev/null | head -n 30 || true`,
       }
     case 'inspect_failed_services_and_zombies':
       return {
-        pluginLabel: 'Linux 内核与网络诊断',
+        pluginLabel: translate('ai_svc_tool_plugin_linux'),
         toolName,
-        explanation: '免配置扫描 systemd 异常失败服务、僵尸进程与磁盘 Inode 占用',
+        explanation: translate('ai_svc_tool_exp_linux_systemd'),
         command: `echo "=== [1] Systemd 异常失败服务 (systemctl --failed) ==="; systemctl --failed --no-pager 2>/dev/null || true; echo "=== [2] 僵尸进程 (Zombie) 扫描 ==="; ps -A -ostat,ppid,pid,cmd | grep -E '^[Zz]' | head -n 20 || echo "当前无僵尸进程"; echo "=== [3] 磁盘 Inode 使用率 (df -i) ==="; df -i -P 2>/dev/null | grep -vE 'tmpfs|devtmpfs|squashfs' || true`,
       }
 
@@ -696,7 +701,7 @@ async function executeExternalMcpTool(
 
   if (!toolMeta) {
     const errRes = respondError(
-      `安全策略拒绝：工具「${qualifiedName}」未注册或已被禁用，仅允许调用当前已启用的 MCP 插件工具。`,
+      translate('ai_svc_tool_mcp_unregistered', { name: qualifiedName }),
       { tool: qualifiedName, durationMs: Date.now() - startTime, dangerous: isDangerMode },
     )
     return { success: false, output: errRes.content[0].text }
@@ -704,7 +709,7 @@ async function executeExternalMcpTool(
 
   if (!toolMeta.isReadOnly && !context.allowWriteMcpTools && context.executionMode !== 'danger') {
     const errRes = respondError(
-      `安全策略拒绝：插件工具「${qualifiedName}」包含状态变更操作，当前仅允许只读工具（仅在危险模式下放开插件写操作）。`,
+      translate('ai_svc_tool_mcp_write_blocked', { name: qualifiedName }),
       {
         tool: qualifiedName,
         hostId: `mcp:${toolMeta.pluginId}`,
@@ -734,7 +739,7 @@ async function executeExternalMcpTool(
       effectiveActiveServerId,
     )
     if (!resolved.server) {
-      return { success: false, output: resolved.error || '未找到目标服务器' }
+      return { success: false, output: resolved.error || translate('ai_svc_tool_target_not_found') }
     }
     const targetServer = resolved.server
 
@@ -756,7 +761,7 @@ async function executeExternalMcpTool(
         12000,
       )
       if (execRes.error) throw new Error(execRes.error)
-      const rawOutput = (execRes.stdout || execRes.stderr || '（诊断完成，无输出）').trim()
+      const rawOutput = (execRes.stdout || execRes.stderr || translate('ai_svc_tool_diag_empty_output')).trim()
       const execSuccess = execRes.exitCode === 0 || Boolean(execRes.stdout?.trim())
 
       const policyRes = respond(rawOutput, {
@@ -772,10 +777,17 @@ async function executeExternalMcpTool(
         output: policyRes.content[0].text,
         rawTerminalOutput: rawOutput,
         commandRan: commandLabel,
-        explanation: `${sshPlan.explanation}（目标主机：${targetServer.name || targetServer.host}）`,
+        explanation: translate('ai_svc_tool_ssh_native_explanation', {
+          explanation: sshPlan.explanation,
+          host: targetServer.name || targetServer.host,
+        }),
       }
     } catch (err: unknown) {
-      const errMsg = `执行专项诊断【${sshPlan.pluginLabel}】(${sshPlan.toolName}) 失败: ${(err as Error)?.message || String(err)}`
+      const errMsg = translate('ai_svc_tool_ssh_native_failed', {
+        plugin: sshPlan.pluginLabel,
+        tool: sshPlan.toolName,
+        error: (err as Error)?.message || String(err),
+      })
       const errPolicy = respondError(errMsg, {
         tool: qualifiedName,
         hostId: targetServer.id,
@@ -793,7 +805,7 @@ async function executeExternalMcpTool(
 
   // 2. 其他外部自定义 Stdio / HTTP MCP 插件工具走 Rust MCP Client 引擎
   if (!backend?.mcpClient?.callTool) {
-    const errRes = respondError('当前环境未初始化 MCP Client 引擎，无法调用外部插件工具。', {
+    const errRes = respondError(translate('ai_svc_tool_mcp_no_client'), {
       tool: qualifiedName,
       durationMs: Date.now() - startTime,
       dangerous: isDangerMode,
@@ -807,7 +819,7 @@ async function executeExternalMcpTool(
       toolMeta.toolName,
       args || {},
     )
-    const rawText = (callRes.text || '（MCP 工具执行完成，返回为空）').trim()
+    const rawText = (callRes.text || translate('ai_svc_tool_mcp_empty_output')).trim()
     // 审计只记录参数名，绝不把参数值（可能含 Token / 密码）写进日志
     const argKeys = Object.keys(args || {})
     const commandLabel = `[MCP:${toolMeta.pluginName}] ${toolMeta.toolName}(${argKeys.join(', ')})`
@@ -825,7 +837,10 @@ async function executeExternalMcpTool(
         output: errPolicy.content[0].text,
         rawTerminalOutput: rawText,
         commandRan: commandLabel,
-        explanation: `调用外部 MCP 插件【${toolMeta.pluginName}】工具 ${toolMeta.toolName} 返回错误`,
+        explanation: translate('ai_svc_tool_mcp_call_err_exp', {
+          plugin: toolMeta.pluginName,
+          tool: toolMeta.toolName,
+        }),
       }
     }
 
@@ -843,10 +858,17 @@ async function executeExternalMcpTool(
       output: policyRes.content[0].text,
       rawTerminalOutput: rawText,
       commandRan: commandLabel,
-      explanation: `调用外部 MCP 插件【${toolMeta.pluginName}】工具 ${toolMeta.toolName}`,
+      explanation: translate('ai_svc_tool_mcp_call_ok_exp', {
+        plugin: toolMeta.pluginName,
+        tool: toolMeta.toolName,
+      }),
     }
   } catch (err: unknown) {
-    const errMsg = `调用 MCP 插件【${toolMeta.pluginName}】(${toolMeta.toolName}) 异常: ${(err as Error)?.message || String(err)}`
+    const errMsg = translate('ai_svc_tool_mcp_call_exception', {
+      plugin: toolMeta.pluginName,
+      tool: toolMeta.toolName,
+      error: (err as Error)?.message || String(err),
+    })
     const errPolicy = respondError(errMsg, {
       tool: qualifiedName,
       hostId: `mcp:${toolMeta.pluginId}`,
@@ -876,8 +898,8 @@ export async function executeAgentTool(
   // 模式裁决前置兜底：模型侧已按档控制工具下发，这里防止残留/伪造 tool call 绕过模式
   if (executionMode === 'ask' || executionMode === 'disabled') {
     const notice = executionMode === 'disabled'
-      ? '当前为「只读问答」模式，AI 不会执行任何远程命令或插件工具。请在设置中切换执行模式，或手动在终端运行该命令。'
-      : '当前为「询问确认」模式，AI 不会自动执行远程命令或插件工具。请在回复中的执行卡片上确认，或切换为「安全只读自动执行」模式。'
+      ? translate('ai_svc_tool_mode_disabled')
+      : translate('ai_svc_tool_mode_ask')
     return { success: false, output: notice }
   }
 
@@ -914,7 +936,7 @@ export async function executeAgentTool(
     if (!serialSid) {
       return {
         success: false,
-        output: '💡 **当前没有已连接的串口会话**\n\n请先在串口工作台打开 COM / TTY 端口，再让 AI 读取日志或发送调试指令。',
+        output: translate('ai_svc_tool_serial_no_session'),
       }
     }
 
@@ -936,7 +958,7 @@ export async function executeAgentTool(
         if (stats) {
           metaParts.push(`Traffic: RX=${stats.rxBytes}B TX=${stats.txBytes}B`)
         }
-        const report = `${metaParts.join(' | ')}\n\n${clippedText || '（当前串口接收缓冲为空）'}`
+        const report = `${metaParts.join(' | ')}\n\n${clippedText || translate('ai_svc_tool_serial_empty_buffer')}`
         const policyRes = respond(report, {
           tool: 'serial_read_output',
           hostId: serialSid,
@@ -947,10 +969,10 @@ export async function executeAgentTool(
           success: true,
           output: policyRes.content[0].text,
           rawTerminalOutput: report,
-          explanation: `只读采集串口会话 ${serialSid} 最近输出与硬件引脚状态`,
+          explanation: translate('ai_svc_tool_serial_read_exp', { sid: serialSid }),
         }
       } catch (err: unknown) {
-        const msg = `读取串口输出失败: ${(err as Error)?.message || String(err)}`
+        const msg = translate('ai_svc_tool_serial_read_err', { error: (err as Error)?.message || String(err) })
         const errRes = respondError(msg, { tool: 'serial_read_output', hostId: serialSid, dangerous: isDangerMode })
         return { success: false, output: errRes.content[0].text }
       }
@@ -959,16 +981,16 @@ export async function executeAgentTool(
     // serial_send_command
     const rawCmd = String(args.command || '').replace(/[\r\n]+$/, '')
     if (!rawCmd.trim()) {
-      return { success: false, output: '错误：未提供要发送到串口的指令内容。' }
+      return { success: false, output: translate('ai_svc_tool_serial_missing_cmd') }
     }
     if (/[\r\n]/.test(rawCmd)) {
-      const blocked = '[安全网关拦截] 串口受控发送仅支持单行指令，禁止内嵌换行注入多条命令。'
+      const blocked = translate('ai_svc_tool_serial_multiline_blocked')
       const errRes = respondError(blocked, { tool: 'serial_send_command', hostId: serialSid, command: rawCmd, dangerous: isDangerMode })
       return { success: false, output: errRes.content[0].text, commandRan: rawCmd }
     }
     const destructiveSerialRe = /\b(erase(_flash)?|flash_erase|nand\s+erase|sf\s+erase|spi_flash|reset_factory|factory_reset|restore_default|mkfs|format|rm\b|dd\s+if=|wipe|burn|program|flash\b|update_fw|reboot|reset\b|poweroff)\b/i
     if (!isDangerMode && destructiveSerialRe.test(rawCmd)) {
-      const blocked = `[安全网关拦截] 检测到潜在破坏性串口指令 "${rawCmd}"，当前非危险模式已拦截发送。`
+      const blocked = translate('ai_svc_tool_serial_destructive_blocked', { cmd: rawCmd })
       const errRes = respondError(blocked, { tool: 'serial_send_command', hostId: serialSid, command: rawCmd, dangerous: false })
       return { success: false, output: errRes.content[0].text, commandRan: rawCmd }
     }
@@ -988,7 +1010,7 @@ export async function executeAgentTool(
         backend?.serial?.getStats ? backend.serial.getStats(serialSid).catch(() => null) : Promise.resolve(null),
       ])
       if (!backend?.ssh?.writeToShell) {
-        throw new Error('当前环境未提供串口写入能力')
+        throw new Error(translate('ai_svc_tool_serial_no_write'))
       }
       const { serialTextWriteQueues } = await import('@/components/terminal/serial-write-queue')
       const prevWrite = serialTextWriteQueues.get(serialSid) ?? Promise.resolve()
@@ -1019,7 +1041,7 @@ export async function executeAgentTool(
       }
       const resultText = delta.trim()
         ? delta
-        : `已发送串口指令 "${rawCmd}" 并等待 ${waitMs}ms（未检测到新回显）。`
+        : translate('ai_svc_tool_serial_sent_no_echo', { cmd: rawCmd, waitMs })
       const policyRes = respond(resultText, {
         tool: 'serial_send_command',
         hostId: serialSid,
@@ -1032,10 +1054,10 @@ export async function executeAgentTool(
         output: policyRes.content[0].text,
         rawTerminalOutput: resultText,
         commandRan: rawCmd,
-        explanation: `向串口会话 ${serialSid} 发送受控指令并收集回显`,
+        explanation: translate('ai_svc_tool_serial_send_exp', { sid: serialSid }),
       }
     } catch (err: unknown) {
-      const msg = `串口指令发送失败: ${(err as Error)?.message || String(err)}`
+      const msg = translate('ai_svc_tool_serial_send_err', { error: (err as Error)?.message || String(err) })
       const errRes = respondError(msg, { tool: 'serial_send_command', hostId: serialSid, command: rawCmd, dangerous: isDangerMode })
       return { success: false, output: errRes.content[0].text, commandRan: rawCmd }
     }
@@ -1063,7 +1085,7 @@ export async function executeAgentTool(
     effectiveActiveServerId,
   )
   if (!resolved.server) {
-    return { success: false, output: resolved.error || '未找到目标服务器' }
+    return { success: false, output: resolved.error || translate('ai_svc_tool_target_not_found') }
   }
   const targetServer = resolved.server
 
@@ -1116,10 +1138,10 @@ export async function executeAgentTool(
         output: policyRes.content[0].text,
         rawTerminalOutput,
         commandRan: cmdRan,
-        explanation: `由 AI 智能 Agent 自主决策调用的【${metric}】只读安全探针`,
+        explanation: translate('ai_svc_tool_probe_exp', { metric }),
       }
     } catch (err: unknown) {
-      const errRes = respondError((err as Error)?.message || '未知探针错误', {
+      const errRes = respondError((err as Error)?.message || translate('ai_svc_tool_probe_unknown_err'), {
         tool: 'probe_server',
         hostId: targetServer.id,
         durationMs: Date.now() - startTime,
@@ -1136,7 +1158,7 @@ export async function executeAgentTool(
   if (effectiveToolName === 'execute_readonly_command') {
     const rawCmd = String(args.command || '').trim()
     if (!rawCmd) {
-      const errRes = respondError('错误：未提供需要执行的命令。', {
+      const errRes = respondError(translate('ai_svc_tool_cmd_missing'), {
         tool: 'execute_readonly_command',
         hostId: targetServer.id,
         dangerous: isDangerMode,
@@ -1151,12 +1173,15 @@ export async function executeAgentTool(
     })
 
     if (!decision.allowed) {
-      const blockedMsg = `[安全网关拦截] 指令「${rawCmd}」已被系统安全防护网拦截阻断。原因：${decision.blockedReason || decision.reason || '不在允许执行的只读白名单中'}`
+      const blockedMsg = translate('ai_svc_tool_cmd_blocked', {
+        cmd: rawCmd,
+        reason: decision.blockedReason || decision.reason || translate('ai_svc_tool_not_in_whitelist'),
+      })
       respondError(
         {
           reason: decision.verdict?.reason || 'destructive',
           segment: decision.verdict?.segment || rawCmd,
-          hint: decision.suggestedSafeCommand || '只读排障请使用只读命令（如 systemctl status, journalctl -n 50, ss -tulpn, docker ps 等）',
+          hint: decision.suggestedSafeCommand || translate('ai_svc_tool_readonly_hint'),
           message: blockedMsg,
         },
         {
@@ -1191,7 +1216,7 @@ export async function executeAgentTool(
         decision.adaptiveRetry,
       )
       if (execRes.error) throw new Error(execRes.error)
-      const rawOutput = (execRes.stdout || execRes.stderr || '（执行完成，输出为空）').trim()
+      const rawOutput = (execRes.stdout || execRes.stderr || translate('ai_svc_tool_exec_empty_output')).trim()
       const noticeText = execRes.notice ? `${execRes.notice}\n\n` : ''
       const previewText = decision.preview ? `${decision.preview}\n\n` : ''
       const outputForAI = `${previewText}${noticeText}${rawOutput}`
@@ -1210,10 +1235,12 @@ export async function executeAgentTool(
         success: execRes.exitCode === 0,
         output: policyRes.content[0].text,
         commandRan: safeCmd,
-        explanation: String(args.explanation || '只读排障检查指令'),
+        explanation: String(args.explanation || translate('ai_svc_tool_readonly_default_exp')),
       }
     } catch (err: unknown) {
-      const errMsg = `执行异常: ${(err as Error)?.message || '网络或命令执行超时'}`
+      const errMsg = translate('ai_svc_tool_exec_err', {
+        error: (err as Error)?.message || translate('ai_svc_tool_network_or_timeout'),
+      })
       respondError(errMsg, {
         tool: 'execute_readonly_command',
         hostId: targetServer.id,
@@ -1234,7 +1261,7 @@ export async function executeAgentTool(
     const maxLines = typeof args.maxLines === 'number' ? args.maxLines : 150
 
     if (!rawPath) {
-      const errRes = respondError('错误：未提供需要读取的文件绝对路径。', {
+      const errRes = respondError(translate('ai_svc_tool_sftp_path_missing'), {
         tool: 'sftp_read_file',
         hostId: targetServer.id,
         dangerous: isDangerMode,
@@ -1245,12 +1272,12 @@ export async function executeAgentTool(
     // 零信任路径合法性与白名单审查
     const validation = validateSftpReadPath(rawPath)
     if (!validation.valid) {
-      const blockedMsg = `[安全网关拦截] 文件路径安全检查未通过：${validation.reason}`
+      const blockedMsg = translate('ai_svc_tool_sftp_path_blocked', { reason: validation.reason || '' })
       respondError(
         {
           reason: 'io-blocked',
           segment: rawPath,
-          hint: '请提供白名单内绝对 POSIX 路径（如 /etc/nginx/nginx.conf、/var/log/syslog 等），且严禁包含 .. 或敏感凭据',
+          hint: translate('ai_svc_tool_sftp_path_hint'),
           message: blockedMsg,
         },
         {
@@ -1287,10 +1314,10 @@ export async function executeAgentTool(
         if (res && res.exitCode === 0 && typeof res.stdout === 'string') {
           fileContent = res.stdout
         } else {
-          throw new Error(res?.stderr || 'SFTP 返回异常')
+          throw new Error(res?.stderr || translate('ai_svc_tool_sftp_abnormal'))
         }
       } else {
-        throw new Error('当前环境未提供 SFTP 文件读取引擎')
+        throw new Error(translate('ai_svc_tool_sftp_no_engine'))
       }
     } catch {
       // 4.2 降级路径：目标机未开 SFTP subsystem 时，fallback 到经 Guard 审查的只读 head / cat，并在审计标记 fallback=true
@@ -1302,7 +1329,9 @@ export async function executeAgentTool(
       })
 
       if (!catDecision.allowed) {
-        const fallbackBlockedMsg = `[降级失败] SFTP 无法读取且降级读取命令被拦截：${catDecision.blockedReason || catDecision.reason}`
+        const fallbackBlockedMsg = translate('ai_svc_tool_sftp_fallback_blocked', {
+          reason: catDecision.blockedReason || catDecision.reason || '',
+        })
         respondError(fallbackBlockedMsg, {
           tool: 'sftp_read_file',
           hostId: targetServer.id,
@@ -1321,7 +1350,9 @@ export async function executeAgentTool(
         if (!catRes.error && catRes.exitCode === 0) {
           fileContent = catRes.stdout || ''
         } else {
-          const catFailMsg = `[读取失败] 远程文件读取失败：${catRes.error || catRes.stderr || '文件不存在或权限不足'}`
+          const catFailMsg = translate('ai_svc_tool_sftp_read_failed', {
+            error: catRes.error || catRes.stderr || translate('ai_svc_tool_file_not_found_or_perm'),
+          })
           respondError(catFailMsg, {
             tool: 'sftp_read_file',
             hostId: targetServer.id,
@@ -1334,7 +1365,9 @@ export async function executeAgentTool(
           }
         }
       } catch (err: unknown) {
-        const errCatMsg = `[降级读取异常] ${(err as Error)?.message || '网络或命令执行超时'}`
+        const errCatMsg = translate('ai_svc_tool_sftp_fallback_err', {
+          error: (err as Error)?.message || translate('ai_svc_tool_network_or_timeout'),
+        })
         respondError(errCatMsg, {
           tool: 'sftp_read_file',
           hostId: targetServer.id,
@@ -1350,7 +1383,7 @@ export async function executeAgentTool(
 
     // 4.3 二进制数据识别阻断
     if (isBinaryContent(fileContent)) {
-      const binaryNotice = `[读取终止] 检测到目标文件「${normalizedPath}」为二进制数据或特殊编码文件，SFTP 只读取证工具仅支持文本格式的配置文件与日志读取。`
+      const binaryNotice = translate('ai_svc_tool_sftp_binary_blocked', { path: normalizedPath })
       respondError(binaryNotice, {
         tool: 'sftp_read_file',
         hostId: targetServer.id,
@@ -1378,11 +1411,13 @@ export async function executeAgentTool(
     return {
       success: true,
       output: policyRes.content[0].text,
-      explanation: `通过 SFTP ${usedFallback ? '(降级 Shell 读取) ' : ''}只读获取配置文件：${normalizedPath}`,
+      explanation: usedFallback
+        ? translate('ai_svc_tool_sftp_exp_fallback', { path: normalizedPath })
+        : translate('ai_svc_tool_sftp_exp_direct', { path: normalizedPath }),
     }
   }
 
-  const unknownMsg = `未知工具名称: ${toolName}`
+  const unknownMsg = translate('ai_svc_tool_unknown_name', { name: toolName })
   respondError(unknownMsg, {
     tool: toolName,
     dangerous: isDangerMode,

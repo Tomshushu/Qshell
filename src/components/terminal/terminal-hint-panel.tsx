@@ -176,10 +176,10 @@ export const TerminalHintPanel = memo(function TerminalHintPanel({
         )}
       >
         <span className="truncate font-mono flex-1 min-w-0">
-          {usageText ? `用法: ${usageText}` : selectedHint?.desc || ""}
+          {usageText ? t("term_w_hint_usage", { usage: usageText }) : selectedHint?.desc || ""}
         </span>
         <span className="shrink-0 font-sans opacity-75">
-          Tab 补全 · Esc 关闭
+          {t("term_w_hint_shortcut_footer")}
         </span>
       </div>
     </div>

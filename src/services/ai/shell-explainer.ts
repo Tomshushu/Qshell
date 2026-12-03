@@ -11,6 +11,7 @@
  */
 
 import { evaluateCommandForExecution } from './command-guard'
+import { translate } from '@/i18n'
 import type {
   CommandRiskLevel,
   ShellPipelineStep,
@@ -45,194 +46,194 @@ export interface ToolDefinition {
 export const SHELL_TOOL_DICTIONARY: Record<string, ToolDefinition> = {
   awk: {
     name: 'awk',
-    title: '文本与模式扫描处理',
+    get title() { return translate('ai_svc_shell_awk_title') },
     action: (args) => {
       const full = args.join(' ')
-      if (full.includes('$1') && !full.includes('$2')) return '提取每行第 1 个字段 (如 IP 地址或首列标识)'
-      if (full.includes('$2')) return '提取每行指定的列数据并重新排列格式'
-      if (full.includes('END')) return '对流经的文本执行聚合汇总统计计算'
-      return '按行模式扫描并提取指定列或格式化文本输出'
+      if (full.includes('$1') && !full.includes('$2')) return translate('ai_svc_shell_awk_act_col1')
+      if (full.includes('$2')) return translate('ai_svc_shell_awk_act_col2')
+      if (full.includes('END')) return translate('ai_svc_shell_awk_act_end')
+      return translate('ai_svc_shell_awk_act_default')
     },
     flags: [
-      { flag: "-F '...'", match: (args, seg) => hasShortFlag(args, 'F') || /-F\s*['"]?/.test(seg), meaning: '指定列与字段的分隔符' },
-      { flag: 'print $1', match: (_, seg) => /print\s+\$1\b/.test(seg), meaning: '输出第 1 列字段' },
-      { flag: 'print $2', match: (_, seg) => /print\s+\$2\b/.test(seg), meaning: '输出第 2 列字段' },
-      { flag: 'print $NF', match: (_, seg) => /print\s+\$NF\b/.test(seg), meaning: '输出每行最后一列字段' },
-      { flag: 'NR', match: (_, seg) => /\bNR\b/.test(seg), meaning: '当前记录行号变量' },
-      { flag: 'NF', match: (_, seg) => /\bNF\b/.test(seg), meaning: '当前行总列数变量' },
+      { flag: "-F '...'", match: (args, seg) => hasShortFlag(args, 'F') || /-F\s*['"]?/.test(seg), get meaning() { return translate('ai_svc_shell_awk_flag_f') } },
+      { flag: 'print $1', match: (_, seg) => /print\s+\$1\b/.test(seg), get meaning() { return translate('ai_svc_shell_awk_flag_p1') } },
+      { flag: 'print $2', match: (_, seg) => /print\s+\$2\b/.test(seg), get meaning() { return translate('ai_svc_shell_awk_flag_p2') } },
+      { flag: 'print $NF', match: (_, seg) => /print\s+\$NF\b/.test(seg), get meaning() { return translate('ai_svc_shell_awk_flag_pnf') } },
+      { flag: 'NR', match: (_, seg) => /\bNR\b/.test(seg), get meaning() { return translate('ai_svc_shell_awk_flag_nr') } },
+      { flag: 'NF', match: (_, seg) => /\bNF\b/.test(seg), get meaning() { return translate('ai_svc_shell_awk_flag_nf') } },
     ],
   },
   sed: {
     name: 'sed',
-    title: '流编辑器 (Stream Editor)',
+    get title() { return translate('ai_svc_shell_sed_title') },
     action: (args) => {
       const full = args.join(' ')
-      if (full.includes('s/') || full.includes('s#') || full.includes('s|')) return '对流经文本执行正则搜索与内容替换'
-      if (full.includes('/d') || full.endsWith('d')) return '根据模式或行号过滤删除特定行'
-      return '对流经文本执行行级过滤、替换或转换处理'
+      if (full.includes('s/') || full.includes('s#') || full.includes('s|')) return translate('ai_svc_shell_sed_act_subst')
+      if (full.includes('/d') || full.endsWith('d')) return translate('ai_svc_shell_sed_act_del')
+      return translate('ai_svc_shell_sed_act_default')
     },
     flags: [
-      { flag: 's/old/new/g', match: (_, seg) => /s[/|#](.*?)[/|#]/.test(seg), meaning: '正则全局搜索并将旧文本替换为新文本' },
-      { flag: '-i', match: (args) => hasShortFlag(args, 'i'), meaning: '⚠️ 直接修改源文件 (原地写入替换)' },
-      { flag: '-e', match: (args) => hasShortFlag(args, 'e'), meaning: '指定要执行的 sed 脚本或表达式' },
-      { flag: '-n', match: (args) => hasShortFlag(args, 'n'), meaning: '静默模式，仅输出经模式匹配处理的行' },
+      { flag: 's/old/new/g', match: (_, seg) => /s[/|#](.*?)[/|#]/.test(seg), get meaning() { return translate('ai_svc_shell_sed_flag_s') } },
+      { flag: '-i', match: (args) => hasShortFlag(args, 'i'), get meaning() { return translate('ai_svc_shell_sed_flag_i') } },
+      { flag: '-e', match: (args) => hasShortFlag(args, 'e'), get meaning() { return translate('ai_svc_shell_sed_flag_e') } },
+      { flag: '-n', match: (args) => hasShortFlag(args, 'n'), get meaning() { return translate('ai_svc_shell_sed_flag_n') } },
     ],
   },
   find: {
     name: 'find',
-    title: '递归文件搜索',
+    get title() { return translate('ai_svc_shell_find_title') },
     action: (args) => {
       const full = args.join(' ')
       if (full.includes('-exec') && (full.includes('rm') || full.includes('delete'))) {
-        return '递归查找匹配文件并直接执行批量删除操作'
+        return translate('ai_svc_shell_find_act_exec_del')
       }
-      if (full.includes('-exec')) return '递归查找符合条件的文件并对每个文件执行后续指定命令'
-      return '在指定目录树下根据名称、时间、大小或类型递归查找文件'
+      if (full.includes('-exec')) return translate('ai_svc_shell_find_act_exec')
+      return translate('ai_svc_shell_find_act_default')
     },
     flags: [
-      { flag: '-name', match: (args) => args.includes('-name'), meaning: '按文件名通配模式匹配搜索' },
-      { flag: '-type f', match: (_, seg) => /-type\s+f\b/.test(seg), meaning: '仅匹配普通文件 (排除目录与套接字)' },
-      { flag: '-type d', match: (_, seg) => /-type\s+d\b/.test(seg), meaning: '仅匹配目录文件夹' },
-      { flag: '-mtime +N', match: (args) => args.some((a) => a.startsWith('-mtime')), meaning: '按文件修改时间筛选 (如 +30 表示 30 天以前)' },
-      { flag: '-size +N', match: (args) => args.some((a) => a.startsWith('-size')), meaning: '按文件大小筛选 (如 +100M 表示大于 100MB)' },
-      { flag: '-exec ... {} \\;', match: (_, seg) => /-exec\b/.test(seg), meaning: '对查找到的每个匹配项作为参数调用执行外部命令' },
-      { flag: '-maxdepth N', match: (_, seg) => /-maxdepth\b/.test(seg), meaning: '限制目录向下递归的最大深度' },
-      { flag: '-delete', match: (args) => args.includes('-delete'), meaning: '⚠️ 查找到匹配文件后立即直接删除' },
+      { flag: '-name', match: (args) => args.includes('-name'), get meaning() { return translate('ai_svc_shell_find_flag_name') } },
+      { flag: '-type f', match: (_, seg) => /-type\s+f\b/.test(seg), get meaning() { return translate('ai_svc_shell_find_flag_type_f') } },
+      { flag: '-type d', match: (_, seg) => /-type\s+d\b/.test(seg), get meaning() { return translate('ai_svc_shell_find_flag_type_d') } },
+      { flag: '-mtime +N', match: (args) => args.some((a) => a.startsWith('-mtime')), get meaning() { return translate('ai_svc_shell_find_flag_mtime') } },
+      { flag: '-size +N', match: (args) => args.some((a) => a.startsWith('-size')), get meaning() { return translate('ai_svc_shell_find_flag_size') } },
+      { flag: '-exec ... {} \\;', match: (_, seg) => /-exec\b/.test(seg), get meaning() { return translate('ai_svc_shell_find_flag_exec') } },
+      { flag: '-maxdepth N', match: (_, seg) => /-maxdepth\b/.test(seg), get meaning() { return translate('ai_svc_shell_find_flag_maxdepth') } },
+      { flag: '-delete', match: (args) => args.includes('-delete'), get meaning() { return translate('ai_svc_shell_find_flag_delete') } },
     ],
   },
   sort: {
     name: 'sort',
-    title: '文本排序与整理',
+    get title() { return translate('ai_svc_shell_sort_title') },
     action: (args) => {
       const isNum = hasShortFlag(args, 'n') || args.includes('--numeric-sort')
       const isRev = hasShortFlag(args, 'r') || args.includes('--reverse')
-      if (isNum && isRev) return '将输入流按数值大小从大到小进行降序倒序排列'
-      if (isRev) return '将输入流文本按字母顺序进行逆序/倒序排列'
-      if (isNum) return '将输入流文本按数值大小进行升序排列'
-      return '将文本按行进行字典序升序排序 (为后续聚合去重打底)'
+      if (isNum && isRev) return translate('ai_svc_shell_sort_act_num_rev')
+      if (isRev) return translate('ai_svc_shell_sort_act_rev')
+      if (isNum) return translate('ai_svc_shell_sort_act_num')
+      return translate('ai_svc_shell_sort_act_default')
     },
     flags: [
-      { flag: '-n', match: (args) => hasShortFlag(args, 'n') || args.includes('--numeric-sort'), meaning: '按数值大小 (Numeric) 比较而非 ASCII 字典序' },
-      { flag: '-r', match: (args) => hasShortFlag(args, 'r') || args.includes('--reverse'), meaning: '逆序/倒序排列 (Reverse，由大到小)' },
-      { flag: '-k', match: (args, seg) => hasShortFlag(args, 'k') || /-k\s*\d+/.test(seg), meaning: '指定按哪一列字段 (Key) 进行排序' },
-      { flag: '-u', match: (args) => hasShortFlag(args, 'u') || args.includes('--unique'), meaning: '排序时去除重复行 (Unique)' },
-      { flag: '-t', match: (args, seg) => hasShortFlag(args, 't') || /-t\s*['"]?/.test(seg), meaning: '指定列字段分隔符' },
+      { flag: '-n', match: (args) => hasShortFlag(args, 'n') || args.includes('--numeric-sort'), get meaning() { return translate('ai_svc_shell_sort_flag_n') } },
+      { flag: '-r', match: (args) => hasShortFlag(args, 'r') || args.includes('--reverse'), get meaning() { return translate('ai_svc_shell_sort_flag_r') } },
+      { flag: '-k', match: (args, seg) => hasShortFlag(args, 'k') || /-k\s*\d+/.test(seg), get meaning() { return translate('ai_svc_shell_sort_flag_k') } },
+      { flag: '-u', match: (args) => hasShortFlag(args, 'u') || args.includes('--unique'), get meaning() { return translate('ai_svc_shell_sort_flag_u') } },
+      { flag: '-t', match: (args, seg) => hasShortFlag(args, 't') || /-t\s*['"]?/.test(seg), get meaning() { return translate('ai_svc_shell_sort_flag_t') } },
     ],
   },
   uniq: {
     name: 'uniq',
-    title: '相邻重复行去重与频次统计',
+    get title() { return translate('ai_svc_shell_uniq_title') },
     action: (args) => {
-      if (hasShortFlag(args, 'c') || args.includes('--count')) return '统计每个相邻重复行出现的频次并输出前缀计数值'
-      if (hasShortFlag(args, 'd') || args.includes('--repeated')) return '仅输出重复出现过的行记录'
-      if (hasShortFlag(args, 'u') || args.includes('--unique')) return '仅输出只出现过 1 次的独一无二行记录'
-      return '折叠并去除连续相邻的重复行'
+      if (hasShortFlag(args, 'c') || args.includes('--count')) return translate('ai_svc_shell_uniq_act_c')
+      if (hasShortFlag(args, 'd') || args.includes('--repeated')) return translate('ai_svc_shell_uniq_act_d')
+      if (hasShortFlag(args, 'u') || args.includes('--unique')) return translate('ai_svc_shell_uniq_act_u')
+      return translate('ai_svc_shell_uniq_act_default')
     },
     flags: [
-      { flag: '-c', match: (args) => hasShortFlag(args, 'c') || args.includes('--count'), meaning: '计数统计 (Count)，在行首显示出现频次' },
-      { flag: '-d', match: (args) => hasShortFlag(args, 'd') || args.includes('--repeated'), meaning: '仅输出重复行 (Duplicates)' },
-      { flag: '-u', match: (args) => hasShortFlag(args, 'u') || args.includes('--unique'), meaning: '仅输出唯一未重复的行 (Unique only)' },
-      { flag: '-i', match: (args) => hasShortFlag(args, 'i') || args.includes('--ignore-case'), meaning: '比较时忽略大小写 (Ignore case)' },
+      { flag: '-c', match: (args) => hasShortFlag(args, 'c') || args.includes('--count'), get meaning() { return translate('ai_svc_shell_uniq_flag_c') } },
+      { flag: '-d', match: (args) => hasShortFlag(args, 'd') || args.includes('--repeated'), get meaning() { return translate('ai_svc_shell_uniq_flag_d') } },
+      { flag: '-u', match: (args) => hasShortFlag(args, 'u') || args.includes('--unique'), get meaning() { return translate('ai_svc_shell_uniq_flag_u') } },
+      { flag: '-i', match: (args) => hasShortFlag(args, 'i') || args.includes('--ignore-case'), get meaning() { return translate('ai_svc_shell_uniq_flag_i') } },
     ],
   },
   grep: {
     name: 'grep',
-    title: '文本正则模式匹配过滤',
+    get title() { return translate('ai_svc_shell_grep_title') },
     action: (args) => {
-      if (hasShortFlag(args, 'v') || args.includes('--invert-match')) return '反向过滤：排除掉所有包含指定特征的行'
-      if (hasShortFlag(args, 'c') || args.includes('--count')) return '统计匹配特征的行总数'
-      return '按正则模式筛选出匹配指定特征的行文本'
+      if (hasShortFlag(args, 'v') || args.includes('--invert-match')) return translate('ai_svc_shell_grep_act_v')
+      if (hasShortFlag(args, 'c') || args.includes('--count')) return translate('ai_svc_shell_grep_act_c')
+      return translate('ai_svc_shell_grep_act_default')
     },
     flags: [
-      { flag: '-v', match: (args) => hasShortFlag(args, 'v') || args.includes('--invert-match'), meaning: '反向过滤 (Invert)，排除匹配项' },
-      { flag: '-i', match: (args) => hasShortFlag(args, 'i') || args.includes('--ignore-case'), meaning: '忽略大小写 (Ignore case)' },
-      { flag: '-E', match: (args) => hasShortFlag(args, 'E') || args.includes('--extended-regexp'), meaning: '启用扩展正则表达式 (Extended Regex)' },
-      { flag: '-r / -R', match: (args) => hasShortFlag(args, 'r') || hasShortFlag(args, 'R'), meaning: '递归搜索子目录下所有文件' },
-      { flag: '-n', match: (args) => hasShortFlag(args, 'n') || args.includes('--line-number'), meaning: '在输出结果中附带显示行号' },
-      { flag: '-C N', match: (args, seg) => hasShortFlag(args, 'C') || /-C\s*\d+/.test(seg), meaning: '输出匹配行的前后上下文关联行' },
+      { flag: '-v', match: (args) => hasShortFlag(args, 'v') || args.includes('--invert-match'), get meaning() { return translate('ai_svc_shell_grep_flag_v') } },
+      { flag: '-i', match: (args) => hasShortFlag(args, 'i') || args.includes('--ignore-case'), get meaning() { return translate('ai_svc_shell_grep_flag_i') } },
+      { flag: '-E', match: (args) => hasShortFlag(args, 'E') || args.includes('--extended-regexp'), get meaning() { return translate('ai_svc_shell_grep_flag_e') } },
+      { flag: '-r / -R', match: (args) => hasShortFlag(args, 'r') || hasShortFlag(args, 'R'), get meaning() { return translate('ai_svc_shell_grep_flag_r') } },
+      { flag: '-n', match: (args) => hasShortFlag(args, 'n') || args.includes('--line-number'), get meaning() { return translate('ai_svc_shell_grep_flag_n') } },
+      { flag: '-C N', match: (args, seg) => hasShortFlag(args, 'C') || /-C\s*\d+/.test(seg), get meaning() { return translate('ai_svc_shell_grep_flag_c') } },
     ],
   },
   xargs: {
     name: 'xargs',
-    title: '标准输入转命令行参数构建器',
-    action: () => '将前一步管道输出的逐行内容转换为参数，传递给后续目标命令批量执行',
+    get title() { return translate('ai_svc_shell_xargs_title') },
+    action: () => translate('ai_svc_shell_xargs_act_default'),
     flags: [
-      { flag: '-I {}', match: (_, seg) => /-I\s*\S+/.test(seg), meaning: '定义占位符 (每次以一个参数代入该位置)' },
-      { flag: '-n N', match: (args, seg) => hasShortFlag(args, 'n') || /-n\s*\d+/.test(seg), meaning: '限制每次命令调用的最大参数个数' },
-      { flag: '-P N', match: (args, seg) => hasShortFlag(args, 'P') || /-P\s*\d+/.test(seg), meaning: '多进程并行执行加速 (Parallel)' },
-      { flag: '-0', match: (args) => args.includes('-0'), meaning: '以 null (\\0) 字节而非换行符切分输入' },
+      { flag: '-I {}', match: (_, seg) => /-I\s*\S+/.test(seg), get meaning() { return translate('ai_svc_shell_xargs_flag_i') } },
+      { flag: '-n N', match: (args, seg) => hasShortFlag(args, 'n') || /-n\s*\d+/.test(seg), get meaning() { return translate('ai_svc_shell_xargs_flag_n') } },
+      { flag: '-P N', match: (args, seg) => hasShortFlag(args, 'P') || /-P\s*\d+/.test(seg), get meaning() { return translate('ai_svc_shell_xargs_flag_p') } },
+      { flag: '-0', match: (args) => args.includes('-0'), get meaning() { return translate('ai_svc_shell_xargs_flag_0') } },
     ],
   },
   head: {
     name: 'head',
-    title: '截取头部数据',
+    get title() { return translate('ai_svc_shell_head_title') },
     action: (args) => {
       const match = args.join(' ').match(/-n\s*(\d+)/)
       const count = match ? match[1] : '10'
-      return `仅保留前 ${count} 行输出，丢弃后续其余数据流`
+      return translate('ai_svc_shell_head_act_default', { count })
     },
     flags: [
-      { flag: '-n N', match: (args, seg) => hasShortFlag(args, 'n') || /-n\s*\d+/.test(seg), meaning: '指定截取输出的前 N 行内容' },
+      { flag: '-n N', match: (args, seg) => hasShortFlag(args, 'n') || /-n\s*\d+/.test(seg), get meaning() { return translate('ai_svc_shell_head_flag_n') } },
     ],
   },
   tail: {
     name: 'tail',
-    title: '截取尾部数据 / 实时追踪',
+    get title() { return translate('ai_svc_shell_tail_title') },
     action: (args) => {
-      if (hasShortFlag(args, 'f') || args.includes('--follow')) return '实时持续追踪输出文件新增的尾部内容'
+      if (hasShortFlag(args, 'f') || args.includes('--follow')) return translate('ai_svc_shell_tail_act_follow')
       const match = args.join(' ').match(/-n\s*(\d+)/)
       const count = match ? match[1] : '10'
-      return `仅保留末尾最后 ${count} 行输出内容`
+      return translate('ai_svc_shell_tail_act_default', { count })
     },
     flags: [
-      { flag: '-f', match: (args) => hasShortFlag(args, 'f') || args.includes('--follow'), meaning: '持续追加跟踪 (Follow) 模式' },
-      { flag: '-n N', match: (args, seg) => hasShortFlag(args, 'n') || /-n\s*\d+/.test(seg), meaning: '指定截取输出的最后 N 行内容' },
+      { flag: '-f', match: (args) => hasShortFlag(args, 'f') || args.includes('--follow'), get meaning() { return translate('ai_svc_shell_tail_flag_f') } },
+      { flag: '-n N', match: (args, seg) => hasShortFlag(args, 'n') || /-n\s*\d+/.test(seg), get meaning() { return translate('ai_svc_shell_tail_flag_n') } },
     ],
   },
   cat: {
     name: 'cat',
-    title: '文件串联读取',
+    get title() { return translate('ai_svc_shell_cat_title') },
     action: (args) => {
       const file = args.find((a) => !a.startsWith('-'))
-      return file ? `读取文件 [${file}] 的完整文本流` : '从标准输入或文件中读取并输出完整文本流'
+      return file ? translate('ai_svc_shell_cat_act_file', { file }) : translate('ai_svc_shell_cat_act_default')
     },
     flags: [
-      { flag: '-n', match: (args) => hasShortFlag(args, 'n'), meaning: '为输出的每一行内容标注行号' },
+      { flag: '-n', match: (args) => hasShortFlag(args, 'n'), get meaning() { return translate('ai_svc_shell_cat_flag_n') } },
     ],
   },
   cut: {
     name: 'cut',
-    title: '按列切割提取字段',
-    action: () => '按指定定界符对每行文本进行分段，并提取特定字段列',
+    get title() { return translate('ai_svc_shell_cut_title') },
+    action: () => translate('ai_svc_shell_cut_act_default'),
     flags: [
-      { flag: '-d', match: (args, seg) => hasShortFlag(args, 'd') || /-d\s*['"]?/.test(seg), meaning: '指定列分隔定界符' },
-      { flag: '-f', match: (args, seg) => hasShortFlag(args, 'f') || /-f\s*[0-9,-]+/.test(seg), meaning: '指定要抽取的字段序号或范围 (Field)' },
+      { flag: '-d', match: (args, seg) => hasShortFlag(args, 'd') || /-d\s*['"]?/.test(seg), get meaning() { return translate('ai_svc_shell_cut_flag_d') } },
+      { flag: '-f', match: (args, seg) => hasShortFlag(args, 'f') || /-f\s*[0-9,-]+/.test(seg), get meaning() { return translate('ai_svc_shell_cut_flag_f') } },
     ],
   },
   tr: {
     name: 'tr',
-    title: '字符转换与删除',
+    get title() { return translate('ai_svc_shell_tr_title') },
     action: (args) => {
-      if (hasShortFlag(args, 'd')) return '从输入文本流中删除指定的目标字符集合'
-      if (hasShortFlag(args, 's')) return '将连续多个重复的目标字符压缩为单个字符'
-      return '将文本流中的某类字符一对一批量替换为另一类字符'
+      if (hasShortFlag(args, 'd')) return translate('ai_svc_shell_tr_act_d')
+      if (hasShortFlag(args, 's')) return translate('ai_svc_shell_tr_act_s')
+      return translate('ai_svc_shell_tr_act_default')
     },
     flags: [
-      { flag: '-d', match: (args) => hasShortFlag(args, 'd'), meaning: '删除指定字符集 (Delete)' },
-      { flag: '-s', match: (args) => hasShortFlag(args, 's'), meaning: '压缩连续重复出现的字符 (Squeeze)' },
+      { flag: '-d', match: (args) => hasShortFlag(args, 'd'), get meaning() { return translate('ai_svc_shell_tr_flag_d') } },
+      { flag: '-s', match: (args) => hasShortFlag(args, 's'), get meaning() { return translate('ai_svc_shell_tr_flag_s') } },
     ],
   },
   wc: {
     name: 'wc',
-    title: '行数与字数统计',
+    get title() { return translate('ai_svc_shell_wc_title') },
     action: (args) => {
-      if (hasShortFlag(args, 'l')) return '计算流经文本的总行数 (Line count)'
-      return '统计流经文本的行数、字数和字节数'
+      if (hasShortFlag(args, 'l')) return translate('ai_svc_shell_wc_act_l')
+      return translate('ai_svc_shell_wc_act_default')
     },
     flags: [
-      { flag: '-l', match: (args) => hasShortFlag(args, 'l'), meaning: '仅输出行数 (Lines)' },
-      { flag: '-w', match: (args) => hasShortFlag(args, 'w'), meaning: '仅输出单词数 (Words)' },
-      { flag: '-c', match: (args) => hasShortFlag(args, 'c'), meaning: '仅输出字节数 (Bytes)' },
+      { flag: '-l', match: (args) => hasShortFlag(args, 'l'), get meaning() { return translate('ai_svc_shell_wc_flag_l') } },
+      { flag: '-w', match: (args) => hasShortFlag(args, 'w'), get meaning() { return translate('ai_svc_shell_wc_flag_w') } },
+      { flag: '-c', match: (args) => hasShortFlag(args, 'c'), get meaning() { return translate('ai_svc_shell_wc_flag_c') } },
     ],
   },
 }
@@ -391,21 +392,21 @@ export function explainSingleStep(
   if (toolDef) {
     actionDescription = toolDef.action(args)
   } else if (segment.includes('>') && !segment.includes('>>')) {
-    actionDescription = '重定向写入文件 (⚠️ 会覆盖原文件内容)'
+    actionDescription = translate('ai_svc_shell_act_redirect_overwrite')
   } else if (segment.includes('>>')) {
-    actionDescription = '重定向追加写入文件尾部'
+    actionDescription = translate('ai_svc_shell_act_redirect_append')
   } else {
-    actionDescription = `调用系统工具 [${program}] 执行特定运维处理任务`
+    actionDescription = translate('ai_svc_shell_act_generic_tool', { program })
   }
 
   // 4. 数据流转说明
   let dataFlowDescription = ''
   if (stepIndex === 1) {
-    dataFlowDescription = '📥 初始输入数据流'
+    dataFlowDescription = translate('ai_svc_shell_flow_input')
   } else if (stepIndex === totalSteps) {
-    dataFlowDescription = '🎯 最终格式化结果输出'
+    dataFlowDescription = translate('ai_svc_shell_flow_output')
   } else {
-    dataFlowDescription = `🔄 管道中间过渡数据流 (Step ${stepIndex - 1} ➔ Step ${stepIndex})`
+    dataFlowDescription = translate('ai_svc_shell_flow_pipe', { prev: stepIndex - 1, next: stepIndex })
   }
 
   return {
@@ -440,16 +441,16 @@ export function explainShellCommand(rawCommand: string): ShellPipelineExplainRes
   // 综合业务总结
   let summary = ''
   if (isPipeline) {
-    const firstProg = steps[0]?.program || '数据源'
-    const lastProg = steps[steps.length - 1]?.program || '终端'
-    summary = `复合管道流水线 (共 ${steps.length} 步)：从 [${firstProg}] 获取输入，经过多级流处理，最终输出至 [${lastProg}]。`
+    const firstProg = steps[0]?.program || translate('ai_svc_shell_data_source')
+    const lastProg = steps[steps.length - 1]?.program || translate('ai_svc_shell_terminal')
+    summary = translate('ai_svc_shell_summary_pipeline', { count: steps.length, first: firstProg, last: lastProg })
     if (trimmed.includes('uniq -c') && trimmed.includes('sort')) {
-      summary = `数据频次统计排行流水线 (共 ${steps.length} 步)：提取关键字段并按出现频次降序统计 TOP 结果。`
+      summary = translate('ai_svc_shell_summary_freq', { count: steps.length })
     } else if (trimmed.includes('find') && (trimmed.includes('-exec') || trimmed.includes('-delete'))) {
-      summary = `递归文件检索与批量操作流水线 (共 ${steps.length} 步)：检索匹配的文件并对目标执行批量命令。`
+      summary = translate('ai_svc_shell_summary_find_batch', { count: steps.length })
     }
   } else {
-    summary = steps[0]?.actionDescription || '执行单条系统指令。'
+    summary = steps[0]?.actionDescription || translate('ai_svc_shell_summary_single')
   }
 
   return {
@@ -578,7 +579,7 @@ export function isLikelyCommandCandidate(rawCandidate: string): boolean {
 export function detectUserIntent(inputText: string): IntentDetectionResult {
   const text = inputText.trim()
   if (!text) {
-    return { intent: 'general', confidence: 0, reason: '空输入' }
+    return { intent: 'general', confidence: 0, reason: translate('ai_svc_shell_intent_empty') }
   }
 
   const lower = text.toLowerCase()
@@ -590,7 +591,7 @@ export function detectUserIntent(inputText: string): IntentDetectionResult {
       intent: 'explain_shell',
       confidence: 1.0,
       commandCandidate: cmd,
-      reason: '匹配到显式拆解指令前缀',
+      reason: translate('ai_svc_shell_intent_explicit_prefix'),
     }
   }
 
@@ -602,7 +603,7 @@ export function detectUserIntent(inputText: string): IntentDetectionResult {
     return {
       intent: 'diagnose',
       confidence: 0.95,
-      reason: '文本包含故障排查关键词或日志报错特征，优先路由至运维排查',
+      reason: translate('ai_svc_shell_intent_diagnose'),
     }
   }
 
@@ -620,7 +621,7 @@ export function detectUserIntent(inputText: string): IntentDetectionResult {
       intent: 'explain_shell',
       confidence: 0.95,
       commandCandidate: candidate,
-      reason: '用户提问包含拆解动词且提取到有效 Shell 指令候选',
+      reason: translate('ai_svc_shell_intent_explain_kw'),
     }
   }
 
@@ -631,14 +632,14 @@ export function detectUserIntent(inputText: string): IntentDetectionResult {
       intent: 'explain_shell',
       confidence: 0.9,
       commandCandidate: text,
-      reason: '直接粘贴的多段复合管道指令',
+      reason: translate('ai_svc_shell_intent_raw_pipe'),
     }
   }
 
   return {
     intent: 'general',
     confidence: 0.5,
-    reason: '普通提问或交互问答',
+    reason: translate('ai_svc_shell_intent_general'),
   }
 }
 

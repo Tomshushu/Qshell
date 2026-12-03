@@ -15,6 +15,7 @@
  */
 
 import { COMMAND_BY_NAME, NETWORK_COMMAND_BY_NAME, ALL_COMMANDS } from '@/data/commands'
+import { translate } from '@/i18n'
 import type { CommandSpec, CommandParam, HintItem, HintResult, Platform } from './types'
 export type { CommandSpec, CommandParam, HintItem, HintResult, Platform } from './types'
 import { fuzzyScore } from './fuzzy-match'
@@ -539,10 +540,10 @@ function inferPositionalPath(pos: CommandParam | undefined): {
 
 /** 通用选项（几乎所有命令都支持） */
 const COMMON_OPTIONS: CommandParam[] = [
-  { name: '-h', desc: '显示帮助', type: 'flag' },
-  { name: '--help', desc: '显示帮助', type: 'flag' },
-  { name: '-v', desc: '显示版本', type: 'flag' },
-  { name: '--version', desc: '显示版本', type: 'flag' },
+  { name: '-h', get desc() { return translate('ci_ext_common_opt_help') }, type: 'flag' },
+  { name: '--help', get desc() { return translate('ci_ext_common_opt_help') }, type: 'flag' },
+  { name: '-v', get desc() { return translate('ci_ext_common_opt_version') }, type: 'flag' },
+  { name: '--version', get desc() { return translate('ci_ext_common_opt_version') }, type: 'flag' },
 ]
 
 /**

@@ -73,13 +73,13 @@ export function ConnectionsTab({
     setIsKilling(true)
     try {
       await sshService.killPortByPid(serverId, killPid)
-      toast.success(t('proc_kill_done')?.replace('{pid}', String(killPid)) || `已终止进程 (PID: ${killPid})`)
+      toast.success(t('proc_kill_done', { pid: killPid }))
       setKillPid(null)
       onRefresh()
     } catch (err) {
       console.error('Failed to kill pid:', err)
       const msg = err instanceof Error ? err.message : String(err)
-      toast.error(`${t('prts_err_kill_generic') || '终止进程失败'}: ${msg}`)
+      toast.error(`${t('prts_err_kill_generic')}: ${msg}`)
     } finally {
       setIsKilling(false)
     }
@@ -122,7 +122,7 @@ export function ConnectionsTab({
                 stateFilter === 'OTHER' ? 'bg-background font-semibold shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              其他 ({connPage?.otherCount ?? 0})
+              {t('net_ext_conn_other')} ({connPage?.otherCount ?? 0})
             </button>
           </div>
 
@@ -246,9 +246,9 @@ export function ConnectionsTab({
                             size="sm"
                             onClick={() => onNavigate('ports', { searchQuery: String(s.localPort) })}
                             className="h-6 px-1.5 text-[10px] text-muted-foreground hover:text-foreground gap-1"
-                            title="在端口中查看"
+                            title={t('net_ext_view_in_ports')}
                           >
-                            端口
+                            {t('net_ext_port_btn')}
                           </Button>
                         )}
                         {s.pid != null && (
@@ -277,8 +277,8 @@ export function ConnectionsTab({
         onCancel={() => setKillPid(null)}
         title={t('net_conn_kill')}
         description={t('net_conn_kill_confirm').replace('{pid}', String(killPid))}
-        confirmText={t('common_confirm') || '确认'}
-        cancelText={t('common_cancel') || '取消'}
+        confirmText={t('common_confirm')}
+        cancelText={t('common_cancel')}
         variant="destructive"
         onConfirm={handleConfirmKill}
         pending={isKilling}

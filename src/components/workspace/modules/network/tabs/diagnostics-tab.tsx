@@ -24,13 +24,13 @@ interface DiagnosticsTabProps {
   initialPort?: number
 }
 
-const DEFAULT_PIPELINE_STEPS: StepResult[] = [
-  { layer: 'dns', name: '1. DNS 域名解析', status: 'pending' },
-  { layer: 'route', name: '2. 路由优选', status: 'pending' },
-  { layer: 'l3', name: '3. L3 / ICMP 连通性', status: 'pending' },
-  { layer: 'tcp', name: '4. L4 TCP 端口握手', status: 'pending' },
-  { layer: 'tls', name: '5. L5 TLS / SSL 证书', status: 'pending' },
-  { layer: 'http', name: '6. L6 HTTP 应用层请求', status: 'pending' },
+const DEFAULT_PIPELINE_STEP_DEFS: Array<{ layer: StepResult['layer']; key: string }> = [
+  { layer: 'dns', key: 'net_ext_step_dns' },
+  { layer: 'route', key: 'net_ext_step_route' },
+  { layer: 'l3', key: 'net_ext_step_l3' },
+  { layer: 'tcp', key: 'net_ext_step_tcp' },
+  { layer: 'tls', key: 'net_ext_step_tls' },
+  { layer: 'http', key: 'net_ext_step_http' },
 ]
 
 export function DiagnosticsTab({
@@ -44,8 +44,18 @@ export function DiagnosticsTab({
   const [protocol, setProtocol] = useState<'https' | 'http' | 'tcp'>('https')
   const [isRunning, setIsRunning] = useState(false)
   const [currentRun, setCurrentRun] = useState<NetworkRun | null>(null)
-  const [pipelineSteps, setPipelineSteps] = useState<StepResult[]>(DEFAULT_PIPELINE_STEPS)
+  const [pipelineSteps, setPipelineSteps] = useState<StepResult[]>(() =>
+    DEFAULT_PIPELINE_STEP_DEFS.map((d) => ({ layer: d.layer, name: t(d.key), status: 'pending' })),
+  )
   const [validationError, setValidationError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isRunning && !currentRun) {
+      setPipelineSteps(
+        DEFAULT_PIPELINE_STEP_DEFS.map((d) => ({ layer: d.layer, name: t(d.key), status: 'pending' })),
+      )
+    }
+  }, [t, isRunning, currentRun])
 
   // Advanced Tools State
   const [advTool, setAdvTool] = useState<'ping' | 'trace' | 'dns' | 'http'>('ping')
@@ -81,8 +91,9 @@ export function DiagnosticsTab({
     setIsRunning(true)
     setCurrentRun(null)
     setPipelineSteps(
-      DEFAULT_PIPELINE_STEPS.map((s) => ({
-        ...s,
+      DEFAULT_PIPELINE_STEP_DEFS.map((d) => ({
+        layer: d.layer,
+        name: t(d.key),
         status: 'pending' as const,
         durationMs: undefined,
         summary: undefined,
@@ -158,7 +169,7 @@ export function DiagnosticsTab({
         setAdvOutput(res.stdout || res.stderr)
       }
     } catch (err) {
-      setAdvOutput(err instanceof Error ? err.message : '执行失败')
+      setAdvOutput(err instanceof Error ? err.message : t('net_ext_exec_failed'))
     } finally {
       setAdvLoading(false)
     }
@@ -245,11 +256,11 @@ export function DiagnosticsTab({
         <div className="flex items-center justify-between pb-1 border-b">
           <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
             <Layers className="h-3.5 w-3.5 text-primary" />
-            分层诊断流水线 (L1 - L6)
+            {t('net_ext_pipeline_title')}
           </h4>
           {currentRun && (
             <span className="text-[11px] font-mono text-muted-foreground">
-              耗时: {currentRun.finishedAt ? `${currentRun.finishedAt - currentRun.startedAt}ms` : '进行中...'}
+              {t('net_ext_elapsed_label')} {currentRun.finishedAt ? `${currentRun.finishedAt - currentRun.startedAt}ms` : t('net_ext_in_progress')}
             </span>
           )}
         </div>
@@ -291,7 +302,7 @@ export function DiagnosticsTab({
                   advTool === 'dns' ? 'bg-background font-semibold text-foreground shadow-sm' : 'text-muted-foreground'
                 }`}
               >
-                DNS 查询
+                {t('net_ext_dns_lookup')}
               </button>
               <button
                 type="button"
@@ -309,7 +320,7 @@ export function DiagnosticsTab({
         <CardContent className="p-3.5 space-y-3">
           <div className="flex items-center gap-2 flex-wrap">
             <Input
-              placeholder="输入目标主机名或 IP"
+              placeholder={t('net_ext_adv_target_placeholder')}
               value={advTarget}
               onChange={(e) => setAdvTarget(e.target.value)}
               className="h-8 text-xs font-mono w-60"
@@ -317,7 +328,7 @@ export function DiagnosticsTab({
 
             {advTool === 'ping' && (
               <Input
-                placeholder="次数 (默认 4)"
+                placeholder={t('net_ext_ping_count_placeholder')}
                 value={advCount}
                 onChange={(e) => setAdvCount(e.target.value)}
                 className="h-8 text-xs font-mono w-24"
@@ -357,13 +368,13 @@ export function DiagnosticsTab({
               className="h-8 text-xs gap-1 px-3"
             >
               {advLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3 fill-current" />}
-              执行测试
+              {t('net_ext_run_test')}
             </Button>
           </div>
 
           {advOutput && (
             <div className="space-y-1">
-              <span className="text-[11px] text-muted-foreground font-medium">执行输出结果:</span>
+              <span className="text-[11px] text-muted-foreground font-medium">{t('net_ext_exec_output')}</span>
               <pre className="p-3 rounded-lg bg-muted/50 border font-mono text-xs text-foreground max-h-60 overflow-auto whitespace-pre-wrap leading-relaxed">
                 {advOutput}
               </pre>

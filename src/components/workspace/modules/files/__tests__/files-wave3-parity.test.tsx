@@ -73,6 +73,7 @@ vi.mock('@/components/ui/toast', () => ({
 }))
 vi.mock('@/i18n', () => ({
   useTranslation: () => ({ t: stableT, language: 'zh-CN' }),
+  translate: stableT,
 }))
 vi.mock('@/lib/clipboard-path', () => ({
   readClipboardPath: (...args: unknown[]) => mockReadClipboardPath(...args),
@@ -326,7 +327,7 @@ describe('Wave 3 Phase 2 Track C1: Workspace Files Parity', () => {
     fireEvent.click(screen.getByText(/batch_rename_title/))
     expect(onBatchRename).toHaveBeenCalledTimes(1)
 
-    fireEvent.click(screen.getByText('对比选中文件'))
+    fireEvent.click(screen.getByText('files_ui_compare_selected'))
     expect(onCompareSelected).toHaveBeenCalledTimes(1)
 
     rerender(
@@ -367,7 +368,7 @@ describe('Wave 3 Phase 2 Track C1: Workspace Files Parity', () => {
       />,
     )
 
-    fireEvent.click(screen.getByText('使用外部编辑器打开'))
+    fireEvent.click(screen.getByText('files_ui_open_external_editor'))
     expect(onStartExternalEdit).toHaveBeenCalledWith(sampleFiles[1], 'default')
   })
 
@@ -401,7 +402,7 @@ describe('Wave 3 Phase 2 Track C1: Workspace Files Parity', () => {
     // 2. External Edit on single file via context menu
     const alphaRow = screen.getByText('alpha.txt').closest('tr') as HTMLElement
     fireEvent.contextMenu(alphaRow, { clientX: 80, clientY: 80 })
-    fireEvent.click(await screen.findByText('使用外部编辑器打开'))
+    fireEvent.click(await screen.findByText('files_ui_open_external_editor'))
     await waitFor(() => {
       expect(mockSshService.startExternalEdit).toHaveBeenCalledWith(
         'srv-1',
@@ -417,7 +418,7 @@ describe('Wave 3 Phase 2 Track C1: Workspace Files Parity', () => {
     fireEvent.mouseDown(betaRow, { button: 0, ctrlKey: true })
     fireEvent.contextMenu(betaRow, { clientX: 90, clientY: 90 })
 
-    fireEvent.click(await screen.findByText('对比选中文件'))
+    fireEvent.click(await screen.findByText('files_ui_compare_selected'))
     await waitFor(() => {
       expect(screen.getByTestId('mock-file-diff-dialog').textContent).toContain('alpha.txt vs beta.txt')
       expect(mockSshService.readBinaryFile).toHaveBeenCalledWith('srv-1', '/home/user/alpha.txt')
@@ -428,8 +429,8 @@ describe('Wave 3 Phase 2 Track C1: Workspace Files Parity', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.mouseDown(largeRow, { button: 0, ctrlKey: true })
     fireEvent.contextMenu(betaRow, { clientX: 90, clientY: 90 })
-    expect(await screen.findByText(/已选 3 个 · 可切换/)).toBeTruthy()
-    fireEvent.click(screen.getByText('对比选中文件'))
+    expect(await screen.findByText(/files_ui_compare_selected_count/)).toBeTruthy()
+    fireEvent.click(screen.getByText('files_ui_compare_selected'))
     await waitFor(() => {
       expect(screen.getByTestId('mock-file-diff-dialog').getAttribute('data-candidates')).toBe('3')
     })
@@ -581,7 +582,7 @@ describe('Wave 3 Phase 2 Track C1: Workspace Files Parity', () => {
     const betaRow = screen.getByText('beta.txt').closest('tr') as HTMLElement
     fireEvent.mouseDown(betaRow, { button: 0, ctrlKey: true })
     fireEvent.contextMenu(betaRow, { clientX: 90, clientY: 90 })
-    fireEvent.click(await screen.findByText('对比选中文件'))
+    fireEvent.click(await screen.findByText('files_ui_compare_selected'))
 
     await waitFor(() => {
       const diffDlg = screen.getByTestId('mock-file-diff-dialog')

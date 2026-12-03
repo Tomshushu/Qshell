@@ -12,6 +12,7 @@
  */
 
 import type { HintItem } from './types'
+import { translate } from '@/i18n'
 
 /** 单条历史记录 */
 export interface HistoryEntry {
@@ -355,11 +356,11 @@ export function suggestHistory(
 
     if (cwdHits > 0) {
       contextBonus += 28 + Math.min(12, Math.log2(cwdHits + 1) * 4)
-      badge = '当前目录'
+      badge = translate('ci_ext_hist_badge_cwd')
     }
     if (serverHits > 0) {
       contextBonus += 22 + Math.min(10, Math.log2(serverHits + 1) * 3)
-      if (!badge) badge = '同主机'
+      if (!badge) badge = translate('ci_ext_hist_badge_host')
     }
 
     // 完全相等（用户输入就是历史命令）给最高分
@@ -381,11 +382,14 @@ export function suggestHistory(
       ? (e.serverCounts?.[curServerId] ?? (e.lastServerId === curServerId ? 1 : 0))
       : 0
     const hostCount = curServerId && serverHits > 0 ? serverHits : (e.useCount ?? 1)
-    const countText = `${formatUseCount(hostCount)} 次`
+    const formattedCount = formatUseCount(hostCount)
+    const countText = translate('ci_ext_hist_count', { count: formattedCount })
     return {
       kind: 'history' as const,
       label: e.cmd,
-      desc: badge ? `${badge} · ${countText}` : `最近使用 · ${countText}`,
+      desc: badge
+        ? `${badge} · ${countText}`
+        : translate('ci_ext_hist_recent_desc', { count: formattedCount }),
       insertText: e.cmd,
       usedAt: e.usedAt,
       useCount: hostCount,

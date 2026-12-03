@@ -80,7 +80,7 @@ export function FilePropertiesTooltip({ info, t }: FilePropertiesTooltipProps) {
             <span className="text-foreground font-medium">
               {formatFileSize(file.size)}
               <span className="text-muted-foreground ml-1 font-normal">
-                ({file.size.toLocaleString()} 字节)
+                ({file.size.toLocaleString()} {t("sftp_ui_bytes")})
               </span>
             </span>
           </>
@@ -114,7 +114,7 @@ export function FilePropertiesTooltip({ info, t }: FilePropertiesTooltipProps) {
           </>
         )}
 
-        <span className="text-muted-foreground whitespace-nowrap">路径:</span>
+        <span className="text-muted-foreground whitespace-nowrap">{t("sftp_ui_path")}:</span>
         <span className="text-foreground/80 font-mono text-[10px] break-all leading-tight">
           {file.path || file.name}
         </span>

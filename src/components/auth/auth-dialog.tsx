@@ -30,6 +30,7 @@ import {
   Terminal,
 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
+import { useTranslation } from '@/i18n'
 
 function GitHubIcon({ className }: { className?: string }) {
   return (
@@ -144,7 +145,7 @@ function OtpPinInput({ value, onChange, disabled, autoFocus, onComplete, length 
   )
 }
 
-function getPasswordStrength(pwd: string) {
+function getPasswordStrength(pwd: string, t: (key: string) => string) {
   if (!pwd) return { score: 0, label: '', color: 'bg-muted' }
   let score = 0
   if (pwd.length >= 6) score += 1
@@ -153,21 +154,22 @@ function getPasswordStrength(pwd: string) {
   if (/[^a-zA-Z0-9]/.test(pwd) && pwd.length >= 8) score += 1
 
   if (pwd.length < 6) {
-    return { score: 1, label: '太短', color: 'bg-destructive' }
+    return { score: 1, label: t('auth_dlg_pwd_too_short'), color: 'bg-destructive' }
   }
   if (score <= 1) {
-    return { score: 1, label: '弱', color: 'bg-destructive' }
+    return { score: 1, label: t('auth_dlg_pwd_weak'), color: 'bg-destructive' }
   }
   if (score === 2) {
-    return { score: 2, label: '中等', color: 'bg-amber-500' }
+    return { score: 2, label: t('auth_dlg_pwd_medium'), color: 'bg-amber-500' }
   }
   if (score === 3) {
-    return { score: 3, label: '良好', color: 'bg-blue-500' }
+    return { score: 3, label: t('auth_dlg_pwd_good'), color: 'bg-blue-500' }
   }
-  return { score: 4, label: '极强', color: 'bg-emerald-500' }
+  return { score: 4, label: t('auth_dlg_pwd_strong'), color: 'bg-emerald-500' }
 }
 
 export function AuthDialog() {
+  const { t } = useTranslation()
   const { toast } = useToast()
   const isOpen = useAuthStore((s) => s.isAuthDialogOpen)
   const closeDialog = useAuthStore((s) => s.closeAuthDialog)
@@ -281,11 +283,11 @@ export function AuthDialog() {
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newPasswordInput || newPasswordInput.length < 6) {
-      toast.error('密码长度不能少于 6 位')
+      toast.error(t('auth_dlg_err_pwd_min_length'))
       return
     }
     if (newPasswordInput !== confirmNewPasswordInput) {
-      toast.error('两次输入的密码不一致，请仔细核对')
+      toast.error(t('auth_dlg_err_pwd_mismatch'))
       return
     }
 
@@ -293,9 +295,9 @@ export function AuthDialog() {
     try {
       const res = await updatePassword(newPasswordInput)
       if (res.error) {
-        toast.error(`设置密码失败: ${res.error}`)
+        toast.error(t('auth_dlg_set_pwd_failed', { error: res.error }))
       } else {
-        toast.success('独立登录密码已设置成功，后续可使用密码或验证码直接登录')
+        toast.success(t('auth_dlg_set_pwd_success'))
         setShowSetPassword(false)
         setNewPasswordInput('')
         setConfirmNewPasswordInput('')
@@ -311,7 +313,7 @@ export function AuthDialog() {
     setErrorMessage('')
     setSuccessMessage('')
     if (!email.trim() || !password) {
-      setErrorMessage('请输入邮箱与登录密码')
+      setErrorMessage(t('auth_dlg_err_enter_email_pwd'))
       return
     }
 
@@ -322,7 +324,7 @@ export function AuthDialog() {
       if (res.error) {
         setErrorMessage(res.error)
       } else {
-        toast.success('登录成功，欢迎回来')
+        toast.success(t('auth_dlg_login_success'))
       }
     } finally {
       setIsSubmitting(false)
@@ -335,15 +337,15 @@ export function AuthDialog() {
     setErrorMessage('')
     setSuccessMessage('')
     if (!email.trim() || !password) {
-      setErrorMessage('请输入邮箱与密码')
+      setErrorMessage(t('auth_dlg_err_enter_email_pwd_short'))
       return
     }
     if (password.length < 6) {
-      setErrorMessage('密码长度不能少于 6 位')
+      setErrorMessage(t('auth_dlg_err_pwd_min_length'))
       return
     }
     if (password !== confirmPassword) {
-      setErrorMessage('两次输入的密码不一致，请仔细核对')
+      setErrorMessage(t('auth_dlg_err_pwd_mismatch'))
       return
     }
 
@@ -358,9 +360,9 @@ export function AuthDialog() {
         setOtpCode('')
         setResendCountdown(60)
         setAuthMode('register-verify')
-        toast.info('注册验证码已发送至您的邮箱，请输入以完成激活')
+        toast.info(t('auth_dlg_reg_otp_sent_toast'))
       } else {
-        toast.success('账号创建成功并已自动登录')
+        toast.success(t('auth_dlg_reg_success_auto_login'))
       }
     } finally {
       setIsSubmitting(false)
@@ -373,7 +375,7 @@ export function AuthDialog() {
     setErrorMessage('')
     setSuccessMessage('')
     if (!email.trim()) {
-      setErrorMessage('请输入接收验证码的邮箱地址')
+      setErrorMessage(t('auth_dlg_err_enter_otp_email'))
       return
     }
 
@@ -386,7 +388,7 @@ export function AuthDialog() {
       } else {
         setOtpStep('verify')
         setOtpCountdown(60)
-        setSuccessMessage(`验证码已成功发送至 ${email.trim()}`)
+        setSuccessMessage(t('auth_dlg_otp_sent_msg', { email: email.trim() }))
       }
     } finally {
       setIsSubmitting(false)
@@ -397,7 +399,7 @@ export function AuthDialog() {
   const handleVerifyOtp = async (codeToVerify?: string) => {
     const code = (codeToVerify || otpCode).trim()
     if (!code || code.length < OTP_LENGTH) {
-      setErrorMessage(`请输入完整的 ${OTP_LENGTH} 位数字验证码`)
+      setErrorMessage(t('auth_dlg_err_incomplete_otp', { length: OTP_LENGTH }))
       return
     }
 
@@ -409,7 +411,7 @@ export function AuthDialog() {
       if (res.error) {
         setErrorMessage(res.error)
       } else {
-        toast.success('验证成功，已自动登录')
+        toast.success(t('auth_dlg_otp_verified_toast'))
       }
     } finally {
       setIsSubmitting(false)
@@ -420,7 +422,7 @@ export function AuthDialog() {
   const handleVerifySignupOtp = async (codeToVerify?: string) => {
     const code = (codeToVerify || otpCode).trim()
     if (!code || code.length < OTP_LENGTH) {
-      setErrorMessage(`请输入完整的 ${OTP_LENGTH} 位数字验证码`)
+      setErrorMessage(t('auth_dlg_err_incomplete_otp', { length: OTP_LENGTH }))
       return
     }
 
@@ -436,10 +438,10 @@ export function AuthDialog() {
         if (fallback.error) {
           setErrorMessage(res.error)
         } else {
-          toast.success('注册验证成功，已自动登录')
+          toast.success(t('auth_dlg_signup_verified_toast'))
         }
       } else {
-        toast.success('注册验证成功，已自动登录')
+        toast.success(t('auth_dlg_signup_verified_toast'))
       }
     } finally {
       setIsSubmitting(false)
@@ -452,7 +454,7 @@ export function AuthDialog() {
     setErrorMessage('')
     setSuccessMessage('')
     if (!email.trim()) {
-      setErrorMessage('请输入您的注册邮箱')
+      setErrorMessage(t('auth_dlg_err_enter_reg_email'))
       return
     }
 
@@ -463,7 +465,7 @@ export function AuthDialog() {
         setErrorMessage(res.error)
       } else {
         setResendCountdown(60)
-        setSuccessMessage(`密码重置邮件已发送至 ${email.trim()}，请查收收件箱`)
+        setSuccessMessage(t('auth_dlg_reset_email_sent', { email: email.trim() }))
       }
     } finally {
       setIsSubmitting(false)
@@ -481,7 +483,7 @@ export function AuthDialog() {
         setErrorMessage(res.error)
       } else {
         setResendCountdown(60)
-        toast.success(`激活邮件已重新发送至 ${target}`)
+        toast.success(t('auth_dlg_activation_resent', { email: target }))
       }
     } finally {
       setIsSubmitting(false)
@@ -498,7 +500,7 @@ export function AuthDialog() {
       if (res.error) {
         setErrorMessage(res.error)
       } else {
-        toast.info('正在唤起浏览器进行 GitHub 快捷授权...')
+        toast.info(t('auth_dlg_github_opening_browser'))
       }
     } finally {
       setIsSubmitting(false)
@@ -508,23 +510,23 @@ export function AuthDialog() {
   // 保存自定义 Supabase 配置
   const handleSaveCustomConfig = async () => {
     if (!customUrl.trim() || !customKey.trim()) {
-      setErrorMessage('配置不能为空')
+      setErrorMessage(t('auth_dlg_err_config_empty'))
       return
     }
     setIsTestingConfig(true)
     const test = await testSupabaseConnection(customUrl, customKey)
     setIsTestingConfig(false)
     if (!test.success) {
-      setErrorMessage(`连接测试失败: ${test.error}`)
+      setErrorMessage(t('auth_dlg_config_test_failed', { error: test.error || '' }))
       return
     }
     await updateCustomConfig(customUrl, customKey)
-    toast.success('自定义 Supabase 节点已成功生效')
+    toast.success(t('auth_dlg_custom_node_saved'))
     setShowCustomConfig(false)
     setErrorMessage('')
   }
 
-  const pwdStrength = getPasswordStrength(password)
+  const pwdStrength = getPasswordStrength(password, t)
   const isPwdLengthOk = password.length >= 6
   const isPwdHasLetters = /[a-zA-Z]/.test(password)
   const isPwdHasNumbers = /[0-9]/.test(password)
@@ -545,9 +547,9 @@ export function AuthDialog() {
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base font-bold text-foreground">Qshell 安全金库</DialogTitle>
+                  <DialogTitle className="text-base font-bold text-foreground">{t('auth_dlg_vault_title')}</DialogTitle>
                   <DialogDescription className="text-xs text-muted-foreground">
-                    多端配置实时同步中 · 资产全程端到端加密保护
+                    {t('auth_dlg_vault_desc')}
                   </DialogDescription>
                 </div>
               </div>
@@ -562,32 +564,32 @@ export function AuthDialog() {
                   <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 border-2 border-card" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold truncate text-foreground">{user?.email || 'GitHub 授权账号'}</p>
+                  <p className="text-sm font-semibold truncate text-foreground">{user?.email || t('auth_dlg_github_account')}</p>
                   <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1.5 mt-0.5">
                     {user?.app_metadata?.provider === 'github' ? (
                       <span className="flex items-center gap-1 text-foreground/80">
                         <GitHubIcon className="h-3 w-3" /> GitHub OAuth
                       </span>
                     ) : (
-                      <span>邮箱账号</span>
+                      <span>{t('auth_dlg_email_account')}</span>
                     )}
                     <span>·</span>
-                    <span className="text-emerald-500 font-medium">已同步</span>
+                    <span className="text-emerald-500 font-medium">{t('auth_dlg_status_synced')}</span>
                   </p>
                 </div>
               </div>
 
               <div className="pt-3 border-t border-border/40 grid grid-cols-2 gap-2 text-[11px]">
                 <div className="space-y-0.5">
-                  <span className="text-[10px] text-muted-foreground block">存储节点</span>
+                  <span className="text-[10px] text-muted-foreground block">{t('auth_dlg_storage_node')}</span>
                   <span className="truncate block font-mono text-[10px] text-foreground font-medium">
-                    {supabaseUrl ? new URL(supabaseUrl).hostname : '官方云端'}
+                    {supabaseUrl ? new URL(supabaseUrl).hostname : t('auth_dlg_official_cloud')}
                   </span>
                 </div>
                 <div className="space-y-0.5">
-                  <span className="text-[10px] text-muted-foreground block">加密状态</span>
+                  <span className="text-[10px] text-muted-foreground block">{t('auth_dlg_encryption_status')}</span>
                   <span className="text-emerald-500 font-medium flex items-center gap-1 text-[11px]">
-                    <ShieldCheck className="h-3.5 w-3.5" /> E2EE 零知识加密
+                    <ShieldCheck className="h-3.5 w-3.5" /> {t('auth_dlg_e2ee_badge')}
                   </span>
                 </div>
               </div>
@@ -601,14 +603,14 @@ export function AuthDialog() {
                 const token = localStorage.getItem('qshell_supabase_auth_token')
                 if (token) {
                   navigator.clipboard.writeText(token)
-                  toast.success('登录凭据已复制！切回其他设备点击导入即可秒级同步')
+                  toast.success(t('auth_dlg_token_copied_toast'))
                 } else {
-                  toast.error('未找到本地登录凭据')
+                  toast.error(t('auth_dlg_token_not_found_toast'))
                 }
               }}
             >
               <Copy className="h-3.5 w-3.5" />
-              复制登录凭据（用于同步至其他设备）
+              {t('auth_dlg_copy_token_btn')}
             </Button>
 
             {/* 设置 / 修改独立登录密码折叠抽屉 */}
@@ -620,7 +622,7 @@ export function AuthDialog() {
                 onClick={() => setShowSetPassword(!showSetPassword)}
               >
                 <KeyRound className="h-3.5 w-3.5 text-primary" />
-                {showSetPassword ? '收起密码设置' : '设置 / 修改独立登录密码'}
+                {showSetPassword ? t('auth_dlg_collapse_pwd_setup') : t('auth_dlg_expand_pwd_setup')}
               </Button>
 
               {showSetPassword && (
@@ -629,12 +631,12 @@ export function AuthDialog() {
                   className="p-3.5 rounded-xl border border-border/70 bg-muted/30 space-y-2.5 text-xs animate-in fade-in zoom-in-95 duration-150 text-left"
                 >
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-foreground">新密码</label>
+                    <label className="text-[11px] font-medium text-foreground">{t('auth_dlg_new_pwd_label')}</label>
                     <div className="relative">
                       <Lock className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
                         type={showNewPassword ? 'text' : 'password'}
-                        placeholder="至少 6 位新密码"
+                        placeholder={t('auth_dlg_new_pwd_ph')}
                         value={newPasswordInput}
                         onChange={(e) => setNewPasswordInput(e.target.value)}
                         className="pl-8 pr-8 text-xs h-8.5 rounded-lg border-border/80 bg-background"
@@ -653,12 +655,12 @@ export function AuthDialog() {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-foreground">确认新密码</label>
+                    <label className="text-[11px] font-medium text-foreground">{t('auth_dlg_confirm_new_pwd_label')}</label>
                     <div className="relative">
                       <Lock className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
                         type={showNewPassword ? 'text' : 'password'}
-                        placeholder="再次输入新密码"
+                        placeholder={t('auth_dlg_confirm_new_pwd_ph')}
                         value={confirmNewPasswordInput}
                         onChange={(e) => setConfirmNewPasswordInput(e.target.value)}
                         className="pl-8 text-xs h-8.5 rounded-lg border-border/80 bg-background"
@@ -670,7 +672,7 @@ export function AuthDialog() {
                   </div>
 
                   <p className="text-[10px] text-muted-foreground leading-normal">
-                    设置后，您既可以使用邮箱密码直接登录，也可以继续使用 8 位验证码免密登录。
+                    {t('auth_dlg_set_pwd_hint')}
                   </p>
 
                   <Button
@@ -679,7 +681,7 @@ export function AuthDialog() {
                     className="w-full h-8 text-xs font-semibold rounded-lg shadow-sm"
                     disabled={isUpdatingPassword || !newPasswordInput}
                   >
-                    {isUpdatingPassword ? <QshellLoader size="xs" /> : '保存密码'}
+                    {isUpdatingPassword ? <QshellLoader size="xs" /> : t('auth_dlg_save_pwd_btn')}
                   </Button>
                 </form>
               )}
@@ -692,7 +694,7 @@ export function AuthDialog() {
                 className="flex-1 text-xs h-9 font-medium"
                 onClick={closeDialog}
               >
-                返回工作台
+                {t('auth_dlg_back_to_workbench')}
               </Button>
               <Button
                 variant="destructive"
@@ -707,11 +709,11 @@ export function AuthDialog() {
                   setConfirmSentEmail('')
                   setErrorMessage('')
                   setSuccessMessage('')
-                  toast.success('已安全退出登录')
+                  toast.success(t('auth_dlg_signed_out_toast'))
                 }}
               >
                 <LogOut className="h-3.5 w-3.5" />
-                退出登录
+                {t('auth_dlg_sign_out_btn')}
               </Button>
             </div>
           </div>
@@ -731,21 +733,21 @@ export function AuthDialog() {
               </div>
               <h2 className="text-lg font-bold tracking-tight text-foreground">
                 {authMode === 'register'
-                  ? '注册 Qshell 账号'
+                  ? t('auth_dlg_mode_register_title')
                   : authMode === 'register-verify'
-                  ? '输入注册验证码'
+                  ? t('auth_dlg_mode_verify_title')
                   : authMode === 'forgot'
-                  ? '找回密码'
-                  : '登录 Qshell'}
+                  ? t('auth_dlg_mode_forgot_title')
+                  : t('auth_dlg_mode_login_title')}
               </h2>
               <p className="text-xs text-muted-foreground">
                 {authMode === 'register'
-                  ? '开启云端配置同步，资产全程端到端零知识加密'
+                  ? t('auth_dlg_mode_register_desc')
                   : authMode === 'register-verify'
-                  ? '请输入邮箱收到的 8 位数字验证码激活账号'
+                  ? t('auth_dlg_mode_verify_desc')
                   : authMode === 'forgot'
-                  ? '输入注册邮箱，我们将向您发送重置密码的邮件'
-                  : '多端配置自动实时同步 · 端到端零知识加密保护'}
+                  ? t('auth_dlg_mode_forgot_desc')
+                  : t('auth_dlg_mode_login_desc')}
               </p>
             </div>
 
@@ -755,9 +757,9 @@ export function AuthDialog() {
                 <div className="flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                   <div className="space-y-0.5 text-left">
-                    <p className="font-semibold text-amber-500">当前运行在开源离线模式</p>
+                    <p className="font-semibold text-amber-500">{t('auth_dlg_offline_mode_title')}</p>
                     <p className="text-muted-foreground text-[11px] leading-relaxed">
-                      若要使用云漫游，请连接官方服务或接入团队自建 Supabase 实例。
+                      {t('auth_dlg_offline_mode_desc')}
                     </p>
                   </div>
                 </div>
@@ -768,7 +770,7 @@ export function AuthDialog() {
                   onClick={() => setShowCustomConfig(!showCustomConfig)}
                 >
                   <Server className="h-3 w-3" />
-                  {showCustomConfig ? '收起配置' : '配置自建 Supabase 实例'}
+                  {showCustomConfig ? t('auth_dlg_collapse_config') : t('auth_dlg_expand_config')}
                 </Button>
               </div>
             )}
@@ -780,7 +782,10 @@ export function AuthDialog() {
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span className="leading-snug break-all [overflow-wrap:anywhere]">{errorMessage}</span>
                 </div>
-                {(errorMessage.includes('邮箱或密码') || errorMessage.includes('未找到') || errorMessage.includes('未注册')) && authMode === 'login' && (
+                {(errorMessage === t('auth_dlg_err_invalid_credentials') ||
+                  errorMessage === t('auth_dlg_err_user_not_found') ||
+                  /邮箱或密码|未找到|未注册|incorrect email or password|no account found/i.test(errorMessage)) &&
+                  authMode === 'login' && (
                   <button
                     type="button"
                     className="shrink-0 text-primary font-semibold hover:underline text-[11px] ml-1 flex items-center gap-0.5"
@@ -789,7 +794,7 @@ export function AuthDialog() {
                       setErrorMessage('')
                     }}
                   >
-                    立即注册 <ChevronRight className="h-3 w-3" />
+                    {t('auth_dlg_register_now')} <ChevronRight className="h-3 w-3" />
                   </button>
                 )}
               </div>
@@ -817,7 +822,7 @@ export function AuthDialog() {
                     onClick={handleGitHubLogin}
                   >
                     <GitHubIcon className="h-4 w-4" />
-                    <span>GitHub 登录</span>
+                    <span>{t('auth_dlg_github_login_btn')}</span>
                   </Button>
 
                   <Button
@@ -830,7 +835,7 @@ export function AuthDialog() {
                     }}
                   >
                     <Mail className="h-4 w-4" />
-                    <span>邮箱登录</span>
+                    <span>{t('auth_dlg_email_login_btn')}</span>
                   </Button>
                 </div>
 
@@ -839,7 +844,7 @@ export function AuthDialog() {
                   // 1. 邮箱密码登录表单
                   <form onSubmit={handlePasswordLogin} className="space-y-3.5 pt-0.5">
                     <div className="space-y-1.5 text-left">
-                      <label className="text-[11px] font-medium text-foreground">邮箱地址</label>
+                      <label className="text-[11px] font-medium text-foreground">{t('auth_dlg_email_label')}</label>
                       <div className="relative">
                         <Mail className="absolute left-3 top-3 h-3.5 w-3.5 text-muted-foreground" />
                         <Input
@@ -856,7 +861,7 @@ export function AuthDialog() {
 
                     <div className="space-y-1.5 text-left">
                       <div className="flex items-center justify-between">
-                        <label className="text-[11px] font-medium text-foreground">登录密码</label>
+                        <label className="text-[11px] font-medium text-foreground">{t('auth_dlg_login_pwd_label')}</label>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
@@ -868,7 +873,7 @@ export function AuthDialog() {
                               setSuccessMessage('')
                             }}
                           >
-                            免密验证码
+                            {t('auth_dlg_otp_switch_btn')}
                           </button>
                           <span className="text-muted-foreground/30">·</span>
                           <button
@@ -880,7 +885,7 @@ export function AuthDialog() {
                               setSuccessMessage('')
                             }}
                           >
-                            忘记密码？
+                            {t('auth_dlg_forgot_pwd_btn')}
                           </button>
                         </div>
                       </div>
@@ -888,7 +893,7 @@ export function AuthDialog() {
                         <Lock className="absolute left-3 top-3 h-3.5 w-3.5 text-muted-foreground" />
                         <Input
                           type={showPassword ? 'text' : 'password'}
-                          placeholder="请输入登录密码"
+                          placeholder={t('auth_dlg_login_pwd_ph')}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           className="pl-9 pr-9 text-xs h-9.5 rounded-xl border-border/80 bg-muted/20 hover:bg-muted/40 focus:bg-background"
@@ -913,7 +918,7 @@ export function AuthDialog() {
                           onChange={(e) => setRememberEmail(e.target.checked)}
                           className="h-3.5 w-3.5 rounded border-border accent-primary"
                         />
-                        记住此邮箱
+                        {t('auth_dlg_remember_email')}
                       </label>
                     </div>
 
@@ -923,7 +928,7 @@ export function AuthDialog() {
                       className="w-full text-xs h-10 mt-1 font-semibold rounded-xl shadow-md bg-primary text-primary-foreground hover:bg-primary/95 transition-all"
                       disabled={isSubmitting || !isConfigured}
                     >
-                      {isSubmitting ? <QshellLoader size="xs" /> : '登 录'}
+                      {isSubmitting ? <QshellLoader size="xs" /> : t('auth_dlg_sign_in_btn')}
                     </Button>
                   </form>
                 ) : (
@@ -933,7 +938,7 @@ export function AuthDialog() {
                       <form onSubmit={handleSendOtp} className="space-y-3.5">
                         <div className="space-y-1.5 text-left">
                           <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-medium text-foreground">接收验证码的邮箱</label>
+                            <label className="text-[11px] font-medium text-foreground">{t('auth_dlg_otp_email_label')}</label>
                             <button
                               type="button"
                               className="text-[11px] text-primary hover:underline font-medium"
@@ -942,7 +947,7 @@ export function AuthDialog() {
                                 setErrorMessage('')
                               }}
                             >
-                              改用密码登录
+                              {t('auth_dlg_use_pwd_instead')}
                             </button>
                           </div>
                           <div className="relative">
@@ -958,7 +963,7 @@ export function AuthDialog() {
                             />
                           </div>
                           <p className="text-[10px] text-muted-foreground pt-0.5">
-                            我们将向该邮箱发送 8 位安全动态码（未注册邮箱验证后将自动创建账号）
+                            {t('auth_dlg_otp_send_hint')}
                           </p>
                         </div>
 
@@ -971,7 +976,7 @@ export function AuthDialog() {
                           {isSubmitting ? (
                             <QshellLoader size="xs" />
                           ) : (
-                            '获取 8 位数字验证码'
+                            t('auth_dlg_get_otp_btn')
                           )}
                         </Button>
                       </form>
@@ -980,7 +985,7 @@ export function AuthDialog() {
                         <div className="flex items-center justify-between text-[11px] p-2.5 rounded-xl bg-muted/40 border border-border/50">
                           <div className="flex items-center gap-1.5 truncate">
                             <Mail className="h-3.5 w-3.5 text-primary shrink-0" />
-                            <span className="text-muted-foreground">已发至</span>
+                            <span className="text-muted-foreground">{t('auth_dlg_sent_to')}</span>
                             <span className="font-semibold text-foreground truncate">{email}</span>
                           </div>
                           <button
@@ -992,13 +997,13 @@ export function AuthDialog() {
                               setErrorMessage('')
                             }}
                           >
-                            更换邮箱
+                            {t('auth_dlg_change_email')}
                           </button>
                         </div>
 
                         <div className="space-y-1 text-center">
                           <label className="text-[11px] font-medium text-muted-foreground block text-left px-1">
-                            请输入邮件中的 8 位数字验证码
+                            {t('auth_dlg_enter_8digit_otp')}
                           </label>
                           <OtpPinInput
                             value={otpCode}
@@ -1019,7 +1024,7 @@ export function AuthDialog() {
                               setErrorMessage('')
                             }}
                           >
-                            改用密码登录
+                            {t('auth_dlg_use_pwd_instead')}
                           </button>
                           <button
                             type="button"
@@ -1027,7 +1032,7 @@ export function AuthDialog() {
                             className="text-[11px] text-primary hover:underline disabled:text-muted-foreground disabled:no-underline font-medium"
                             onClick={() => void handleSendOtp()}
                           >
-                            {otpCountdown > 0 ? `${otpCountdown}s 后可重新获取` : '重新获取验证码'}
+                            {otpCountdown > 0 ? t('auth_dlg_resend_countdown', { sec: otpCountdown }) : t('auth_dlg_resend_otp')}
                           </button>
                         </div>
 
@@ -1040,13 +1045,15 @@ export function AuthDialog() {
                           {isSubmitting ? (
                             <QshellLoader size="xs" />
                           ) : (
-                            '核验并登录'
+                            t('auth_dlg_verify_and_login')
                           )}
                         </Button>
 
                         <div className="pt-0.5 text-center">
                           <p className="text-[10px] text-muted-foreground leading-normal">
-                            提示：若收到的邮件仅包含链接而无数字验证码，请在 Supabase 邮件模板中配置 <code className="text-primary font-mono text-[10px]">{`{{ .Token }}`}</code>，或改用密码登录
+                            {t('auth_dlg_otp_template_tip_before')}
+                            <code className="text-primary font-mono text-[10px]">{`{{ .Token }}`}</code>
+                            {t('auth_dlg_otp_template_tip_after')}
                           </p>
                         </div>
                       </div>
@@ -1065,7 +1072,8 @@ export function AuthDialog() {
                       setSuccessMessage('')
                     }}
                   >
-                    没有账号？<span className="text-primary font-semibold hover:underline">立即注册</span>
+                    {t('auth_dlg_no_account')}
+                    <span className="text-primary font-semibold hover:underline">{t('auth_dlg_register_now')}</span>
                   </button>
                 </div>
               </div>
@@ -1077,7 +1085,7 @@ export function AuthDialog() {
             {authMode === 'register' && (
               <form onSubmit={handleRegister} className="space-y-3 pt-0.5 text-left">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-foreground">邮箱地址</label>
+                  <label className="text-[11px] font-medium text-foreground">{t('auth_dlg_email_label')}</label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
@@ -1093,12 +1101,12 @@ export function AuthDialog() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-foreground">设置密码</label>
+                  <label className="text-[11px] font-medium text-foreground">{t('auth_dlg_set_pwd_label')}</label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
                       type={showPassword ? 'text' : 'password'}
-                      placeholder="至少 6 位安全密码"
+                      placeholder={t('auth_dlg_set_pwd_ph')}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="pl-9 pr-9 text-xs h-9 rounded-xl border-border/80 bg-muted/20 hover:bg-muted/40 focus:bg-background"
@@ -1131,13 +1139,13 @@ export function AuthDialog() {
                       </div>
                       <div className="grid grid-cols-3 gap-1 text-[10px] text-muted-foreground pt-0.5">
                         <span className={`flex items-center gap-1 ${isPwdLengthOk ? 'text-emerald-500 font-medium' : ''}`}>
-                          <Check className={`h-2.5 w-2.5 ${isPwdLengthOk ? 'opacity-100' : 'opacity-30'}`} /> ≥ 6 位
+                          <Check className={`h-2.5 w-2.5 ${isPwdLengthOk ? 'opacity-100' : 'opacity-30'}`} /> {t('auth_dlg_pwd_rule_len')}
                         </span>
                         <span className={`flex items-center gap-1 ${isPwdHasLetters ? 'text-emerald-500 font-medium' : ''}`}>
-                          <Check className={`h-2.5 w-2.5 ${isPwdHasLetters ? 'opacity-100' : 'opacity-30'}`} /> 含字母
+                          <Check className={`h-2.5 w-2.5 ${isPwdHasLetters ? 'opacity-100' : 'opacity-30'}`} /> {t('auth_dlg_pwd_rule_letters')}
                         </span>
                         <span className={`flex items-center gap-1 ${isPwdHasNumbers ? 'text-emerald-500 font-medium' : ''}`}>
-                          <Check className={`h-2.5 w-2.5 ${isPwdHasNumbers ? 'opacity-100' : 'opacity-30'}`} /> 含数字
+                          <Check className={`h-2.5 w-2.5 ${isPwdHasNumbers ? 'opacity-100' : 'opacity-30'}`} /> {t('auth_dlg_pwd_rule_numbers')}
                         </span>
                       </div>
                     </div>
@@ -1145,12 +1153,12 @@ export function AuthDialog() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-foreground">确认密码</label>
+                  <label className="text-[11px] font-medium text-foreground">{t('auth_dlg_confirm_pwd_label')}</label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
                       type={showConfirmPassword ? 'text' : 'password'}
-                      placeholder="再次输入密码"
+                      placeholder={t('auth_dlg_confirm_pwd_ph')}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       className="pl-9 pr-9 text-xs h-9 rounded-xl border-border/80 bg-muted/20 hover:bg-muted/40 focus:bg-background"
@@ -1166,7 +1174,7 @@ export function AuthDialog() {
                     </button>
                   </div>
                   {confirmPassword && confirmPassword !== password && (
-                    <p className="text-[10px] text-destructive pt-0.5">两次密码输入不一致</p>
+                    <p className="text-[10px] text-destructive pt-0.5">{t('auth_dlg_pwd_mismatch_inline')}</p>
                   )}
                 </div>
 
@@ -1176,7 +1184,7 @@ export function AuthDialog() {
                   className="w-full text-xs h-10 mt-1 font-semibold rounded-xl shadow-md bg-primary text-primary-foreground hover:bg-primary/95 transition-all"
                   disabled={isSubmitting || !isConfigured || (confirmPassword.length > 0 && confirmPassword !== password)}
                 >
-                  {isSubmitting ? <QshellLoader size="xs" /> : '立即创建账号'}
+                  {isSubmitting ? <QshellLoader size="xs" /> : t('auth_dlg_create_account_btn')}
                 </Button>
 
                 <div className="text-center pt-2 border-t border-border/40">
@@ -1189,7 +1197,8 @@ export function AuthDialog() {
                       setSuccessMessage('')
                     }}
                   >
-                    已有账号？<span className="text-primary font-semibold hover:underline">返回登录</span>
+                    {t('auth_dlg_has_account')}
+                    <span className="text-primary font-semibold hover:underline">{t('auth_dlg_back_to_login')}</span>
                   </button>
                 </div>
               </form>
@@ -1204,9 +1213,11 @@ export function AuthDialog() {
                   <Mail className="h-6 w-6" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="text-base font-bold text-foreground">输入注册验证码</h3>
+                  <h3 className="text-base font-bold text-foreground">{t('auth_dlg_mode_verify_title')}</h3>
                   <p className="text-xs text-muted-foreground px-1 leading-relaxed">
-                    8 位验证码已发送至 <span className="font-semibold text-foreground font-mono">{confirmSentEmail || email}</span>，请输入以激活账号
+                    {t('auth_dlg_verify_sent_before')}
+                    <span className="font-semibold text-foreground font-mono">{confirmSentEmail || email}</span>
+                    {t('auth_dlg_verify_sent_after')}
                   </p>
                 </div>
 
@@ -1232,7 +1243,7 @@ export function AuthDialog() {
                       setErrorMessage('')
                     }}
                   >
-                    <ArrowLeft className="h-3 w-3" /> 修改邮箱或密码
+                    <ArrowLeft className="h-3 w-3" /> {t('auth_dlg_edit_email_or_pwd')}
                   </button>
                   <button
                     type="button"
@@ -1240,7 +1251,7 @@ export function AuthDialog() {
                     className="text-primary hover:underline disabled:text-muted-foreground disabled:no-underline font-medium"
                     onClick={handleResendConfirm}
                   >
-                    {resendCountdown > 0 ? `${resendCountdown}s 后可重新获取` : '未收到？重新获取验证码'}
+                    {resendCountdown > 0 ? t('auth_dlg_resend_countdown', { sec: resendCountdown }) : t('auth_dlg_resend_if_not_received')}
                   </button>
                 </div>
 
@@ -1253,7 +1264,7 @@ export function AuthDialog() {
                   {isSubmitting ? (
                     <QshellLoader size="xs" />
                   ) : (
-                    '立即核验并完成注册'
+                    t('auth_dlg_verify_and_register')
                   )}
                 </Button>
 
@@ -1265,13 +1276,14 @@ export function AuthDialog() {
                       setAuthMode('login')
                       setEmailLoginType('password')
                       setErrorMessage('')
-                      setSuccessMessage('若已在浏览器通过链接完成激活，请输入密码直接登录')
+                      setSuccessMessage(t('auth_dlg_activated_in_browser_msg'))
                     }}
                   >
-                    邮件中只有激活链接？在浏览器激活后点此登录
+                    {t('auth_dlg_activated_link_btn')}
                   </button>
                   <p className="text-[10px] text-muted-foreground/80 leading-normal">
-                    提示：若未收到邮件，请检查邮箱垃圾箱；如需直接接收 8 位验证码，请在 Supabase 邮件模板中配置 <code className="text-primary font-mono text-[10px]">{`{{ .Token }}`}</code>
+                    {t('auth_dlg_verify_spam_tip_before')}
+                    <code className="text-primary font-mono text-[10px]">{`{{ .Token }}`}</code>
                   </p>
                 </div>
               </div>
@@ -1291,11 +1303,11 @@ export function AuthDialog() {
                     setSuccessMessage('')
                   }}
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" /> 返回密码登录
+                  <ArrowLeft className="h-3.5 w-3.5" /> {t('auth_dlg_back_to_pwd_login')}
                 </button>
 
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-medium text-foreground">注册邮箱地址</label>
+                  <label className="text-[11px] font-medium text-foreground">{t('auth_dlg_reg_email_label')}</label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-3 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
@@ -1309,7 +1321,7 @@ export function AuthDialog() {
                     />
                   </div>
                   <p className="text-[10px] text-muted-foreground pt-0.5">
-                    我们将向该邮箱发送密码重置安全链接
+                    {t('auth_dlg_forgot_hint')}
                   </p>
                 </div>
 
@@ -1322,9 +1334,9 @@ export function AuthDialog() {
                   {isSubmitting ? (
                     <QshellLoader size="xs" />
                   ) : resendCountdown > 0 ? (
-                    `${resendCountdown}s 后可重发`
+                    t('auth_dlg_resend_reset_countdown', { sec: resendCountdown })
                   ) : (
-                    '发送重置密码邮件'
+                    t('auth_dlg_send_reset_email_btn')
                   )}
                 </Button>
               </form>
@@ -1337,7 +1349,7 @@ export function AuthDialog() {
               <div className="p-3.5 rounded-xl border bg-muted/40 space-y-3 text-xs animate-in fade-in duration-150 text-left">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold flex items-center gap-1.5 text-xs text-foreground">
-                    <Server className="h-3.5 w-3.5 text-primary" /> 自定义 Supabase 节点
+                    <Server className="h-3.5 w-3.5 text-primary" /> {t('auth_dlg_custom_node_title')}
                   </span>
                   {isCustomConfig && (
                     <button
@@ -1346,10 +1358,10 @@ export function AuthDialog() {
                       onClick={() => {
                         resetToDefaultConfig()
                         setShowCustomConfig(false)
-                        toast.success('已恢复为默认配置')
+                        toast.success(t('auth_dlg_restored_default_toast'))
                       }}
                     >
-                      恢复默认
+                      {t('auth_dlg_restore_default_btn')}
                     </button>
                   )}
                 </div>
@@ -1381,7 +1393,7 @@ export function AuthDialog() {
                   onClick={handleSaveCustomConfig}
                 >
                   {isTestingConfig ? <QshellLoader size="xs" /> : <CheckCircle2 className="h-3 w-3" />}
-                  测试连接并保存
+                  {t('auth_dlg_test_and_save_btn')}
                 </Button>
               </div>
             )}
@@ -1393,18 +1405,18 @@ export function AuthDialog() {
               <div className="p-3.5 rounded-xl border bg-muted/40 space-y-2.5 text-xs animate-in fade-in duration-150 text-left">
                 <div className="flex items-center justify-between font-semibold">
                   <span className="flex items-center gap-1.5 text-xs text-foreground">
-                    <KeyRound className="h-3.5 w-3.5 text-primary" /> 粘贴浏览器凭据同步登录
+                    <KeyRound className="h-3.5 w-3.5 text-primary" /> {t('auth_dlg_import_token_title')}
                   </span>
                   <button
                     type="button"
                     className="text-[11px] text-muted-foreground hover:text-foreground"
                     onClick={() => setShowImportToken(false)}
                   >
-                    收起
+                    {t('auth_dlg_collapse_btn')}
                   </button>
                 </div>
                 <Input
-                  placeholder="在此粘贴浏览器中复制的登录凭据..."
+                  placeholder={t('auth_dlg_import_token_ph')}
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value)}
                   className="text-xs font-mono h-8 rounded-lg"
@@ -1414,19 +1426,19 @@ export function AuthDialog() {
                   className="w-full h-8 text-xs rounded-lg"
                   onClick={async () => {
                     if (!tokenInput.trim()) {
-                      toast.warning('请先粘贴登录凭据')
+                      toast.warning(t('auth_dlg_paste_token_warn'))
                       return
                     }
                     const res = await setSessionFromToken(tokenInput)
                     if (res.error) {
-                      toast.error(`导入失败: ${res.error}`)
+                      toast.error(t('auth_dlg_import_failed_toast', { error: res.error }))
                     } else {
-                      toast.success('登录凭据导入成功，已完成登录')
+                      toast.success(t('auth_dlg_import_success_toast'))
                       setShowImportToken(false)
                     }
                   }}
                 >
-                  确认导入并登录
+                  {t('auth_dlg_confirm_import_btn')}
                 </Button>
               </div>
             )}
@@ -1434,7 +1446,7 @@ export function AuthDialog() {
             {/* 底部安全声明与开发者辅助链接 */}
             <div className="pt-2 border-t border-border/40 flex items-center justify-between text-[10px] text-muted-foreground select-none">
               <span className="flex items-center gap-1 text-emerald-500 font-medium">
-                <ShieldCheck className="h-3.5 w-3.5" /> 端到端零知识加密
+                <ShieldCheck className="h-3.5 w-3.5" /> {t('auth_dlg_footer_e2ee')}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -1452,7 +1464,7 @@ export function AuthDialog() {
                     setShowImportToken(!showImportToken)
                   }}
                 >
-                  导入凭据
+                  {t('auth_dlg_footer_import_token')}
                 </button>
                 <span>·</span>
                 <button
@@ -1460,7 +1472,7 @@ export function AuthDialog() {
                   className="hover:underline flex items-center gap-0.5 hover:text-foreground transition-colors"
                   onClick={() => setShowCustomConfig(!showCustomConfig)}
                 >
-                  自建节点 <ChevronRight className="h-2.5 w-2.5" />
+                  {t('auth_dlg_footer_custom_node')} <ChevronRight className="h-2.5 w-2.5" />
                 </button>
               </div>
             </div>

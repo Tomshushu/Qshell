@@ -93,7 +93,7 @@ export function TerminalLockOverlay({
     }
     const trimmed = password.trim();
     if (!trimmed) {
-      setErrorMsg(t("lock_password_required") || "请输入解锁密码");
+      setErrorMsg(t("lock_password_required"));
       return;
     }
     if (isVerifying) return;
@@ -105,7 +105,7 @@ export function TerminalLockOverlay({
         finishUnlock();
       } else {
         playSound(SoundType.Error);
-        setErrorMsg(t("lock_wrong_password") || "密码错误，请重试");
+        setErrorMsg(t("lock_wrong_password"));
         setShake(true);
         setPassword("");
         window.setTimeout(() => setShake(false), 500);
@@ -128,7 +128,7 @@ export function TerminalLockOverlay({
         finishUnlock();
       } else {
         playSound(SoundType.Error);
-        setErrorMsg(t("app_lock_pattern_wrong") || "图案错误，请重试");
+        setErrorMsg(t("app_lock_pattern_wrong"));
         setShake(true);
         setPatternStatus("error");
         window.setTimeout(() => setShake(false), 500);
@@ -182,7 +182,7 @@ export function TerminalLockOverlay({
 
         <div className="space-y-1">
           <h3 className="text-sm font-semibold text-foreground">
-            {t("tm_lock_overlay_title") || "当前工作台已锁定"}
+            {t("tm_lock_overlay_title")}
           </h3>
           {sessionTitle && (
             <p className="text-xs font-mono text-muted-foreground truncate">
@@ -191,16 +191,15 @@ export function TerminalLockOverlay({
           )}
           <p className="text-[11px] text-muted-foreground/80 leading-relaxed">
             {isPattern
-              ? t("tm_lock_pattern_subtitle") || "绘制应用锁图案以解锁当前工作台"
-              : t("tm_lock_overlay_desc") ||
-                "当前工作台的终端、文件与管理操作已隔离，后台连接与输出保持运行；其他工作台不受影响。"}
+              ? t("tm_lock_pattern_subtitle")
+              : t("tm_lock_overlay_desc")}
           </p>
         </div>
 
         {!hasAppLock ? (
           <div className="space-y-2.5">
             <p className="text-[11px] leading-relaxed text-amber-500/90 bg-amber-500/10 border border-amber-500/20 rounded-md px-2.5 py-1.5">
-              {t("tm_lock_app_disabled_hint") || "应用锁已关闭，点击可直接解锁"}
+              {t("tm_lock_app_disabled_hint")}
             </p>
             <Button
               type="button"
@@ -209,7 +208,7 @@ export function TerminalLockOverlay({
               onClick={finishUnlock}
             >
               <Unlock className="h-3.5 w-3.5 mr-1.5" />
-              {t("tm_lock_unlock_btn") || "解锁此终端"}
+              {t("tm_lock_unlock_btn")}
             </Button>
           </div>
         ) : isPattern ? (
@@ -246,7 +245,7 @@ export function TerminalLockOverlay({
                   if (errorMsg) setErrorMsg(null);
                   void checkAutoUnlock(val);
                 }}
-                placeholder={t("tm_lock_enter_app_pwd") || "输入应用锁密码解锁"}
+                placeholder={t("tm_lock_enter_app_pwd")}
                 className={cn(
                   "h-9 w-full rounded-lg border bg-background pl-3 pr-8 text-xs font-mono outline-none transition-colors focus:ring-2 focus:ring-amber-500/40",
                   errorMsg ? "border-destructive" : "border-border/70",
@@ -257,7 +256,7 @@ export function TerminalLockOverlay({
                 type="button"
                 tabIndex={-1}
                 onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? t("common_hide") || "隐藏" : t("common_show") || "显示"}
+                aria-label={showPassword ? t("common_hide") : t("common_show")}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
               >
                 {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -276,7 +275,7 @@ export function TerminalLockOverlay({
               className="w-full h-8 text-xs font-medium bg-amber-500 hover:bg-amber-600 text-slate-950"
             >
               <Unlock className="h-3.5 w-3.5 mr-1.5" />
-              {t("tm_lock_unlock_btn") || "解锁此终端"}
+              {t("tm_lock_unlock_btn")}
             </Button>
           </form>
         )}

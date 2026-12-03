@@ -1,7 +1,11 @@
+import React from 'react'
 import { describe, it, expect } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render as rtlRender, screen, waitFor, fireEvent } from '@testing-library/react'
 import JSZip from 'jszip'
+import { I18nProvider } from '@/i18n/i18n-provider'
 import { ArchiveViewer, buildArchiveTree } from '../archive-viewer'
+
+const render = (ui: React.ReactElement) => rtlRender(<I18nProvider>{ui}</I18nProvider>)
 
 describe('ArchiveViewer', () => {
   it('correctly builds hierarchical directory tree from JSZip entries', async () => {

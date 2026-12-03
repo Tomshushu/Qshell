@@ -12,6 +12,7 @@
  */
 
 import { createRfbRenderer, type RfbRenderer } from './rfb-renderer'
+import { translate } from '@/i18n'
 import {
   TightDecoder,
   TIGHT_SUBENCODING_FILL,
@@ -413,14 +414,14 @@ export class RfbClient {
     }
 
     ws.onerror = () => {
-      this.callbacks.onStatusChange?.('error', 'WebSocket 传输通道异常')
+      this.callbacks.onStatusChange?.('error', translate('vnc_ext_ws_error'))
     }
 
     ws.onclose = () => {
       if (this.phase === 'connected') {
-        this.callbacks.onStatusChange?.('disconnected', 'VNC 远程连接已断开')
+        this.callbacks.onStatusChange?.('disconnected', translate('vnc_ext_disconnected'))
       } else if (!this.hasExplicitError) {
-        this.callbacks.onStatusChange?.('error', 'VNC 握手未完成，连接已被远端断开')
+        this.callbacks.onStatusChange?.('error', translate('vnc_ext_handshake_closed'))
       }
     }
   }
@@ -431,7 +432,9 @@ export class RfbClient {
     this.hasExplicitError = true
     this.callbacks.onStatusChange?.(
       'error',
-      `VNC 画面解码失败，连接已断开: ${err instanceof Error ? err.message : String(err)}`
+      translate('vnc_ext_decode_failed', {
+        error: err instanceof Error ? err.message : String(err),
+      }),
     )
     this.disconnect()
   }
@@ -701,7 +704,7 @@ export class RfbClient {
     const MAX_RX_BUFFER_BYTES = 32 * 1024 * 1024
     if (this.rxBuf.length + chunk.length > MAX_RX_BUFFER_BYTES) {
       this.hasExplicitError = true
-      this.callbacks.onStatusChange?.('error', 'VNC 接收缓冲超出安全上限，连接已断开')
+      this.callbacks.onStatusChange?.('error', translate('vnc_ext_rx_overflow'))
       this.disconnect()
       return
     }
@@ -769,7 +772,7 @@ export class RfbClient {
         const banner = new TextDecoder().decode(this.consume(12))
         if (!banner.startsWith('RFB ')) {
           this.hasExplicitError = true
-          this.callbacks.onStatusChange?.('error', `无效的 RFB 握手头: ${banner}`)
+          this.callbacks.onStatusChange?.('error', translate('vnc_ext_invalid_banner', { banner }))
           this.disconnect()
           return
         }
@@ -811,13 +814,13 @@ export class RfbClient {
           this.phase = 'vnc_challenge'
         } else if (types.includes(19)) {
           // VeNCrypt 协议握手（Security Type 19）
-          this.callbacks.onStatusChange?.('authenticating', '协商 VeNCrypt 0.2 安全协议...')
+          this.callbacks.onStatusChange?.('authenticating', translate('vnc_ext_negotiating_vencrypt'))
           this.sendRaw(new Uint8Array([19]))
           this.phase = 'vencrypt_version'
         } else {
           this.callbacks.onStatusChange?.(
             'error',
-            `VNC 服务端要求不受支持的认证类型: [${types.join(', ')}]（请开启标准 VNC 密码认证）`,
+            translate('vnc_ext_unsupported_sec_types', { types: types.join(', ') }),
           )
           this.disconnect()
           return
@@ -837,7 +840,7 @@ export class RfbClient {
           this.callbacks.onStatusChange?.('authenticating')
           this.phase = 'vnc_challenge'
         } else {
-          this.callbacks.onStatusChange?.('error', `不支持的 RFB 3.3 认证类型: ${secType}`)
+          this.callbacks.onStatusChange?.('error', translate('vnc_ext_unsupported_rfb33_sec', { type: secType }))
           this.disconnect()
           return
         }
@@ -857,7 +860,7 @@ export class RfbClient {
         if (this.rxBuf.length < 1) return
         const [status] = this.consume(1)
         if (status !== 0) {
-          this.callbacks.onStatusChange?.('error', 'VeNCrypt 版本协商被服务端拒绝')
+          this.callbacks.onStatusChange?.('error', translate('vnc_ext_vencrypt_rejected'))
           this.disconnect()
           return
         }
@@ -895,7 +898,7 @@ export class RfbClient {
           this.hasExplicitError = true
           this.callbacks.onStatusChange?.(
             'error',
-            'VNC 服务端未提供支持的 VeNCrypt 子类型（需要 Plain 256），连接已断开'
+            translate('vnc_ext_vencrypt_no_plain'),
           )
           this.disconnect()
           return
@@ -934,7 +937,7 @@ export class RfbClient {
             return
           }
           if (response.length !== 16) {
-            throw new Error('VNC 认证代算返回了无效的应答长度')
+            throw new Error(translate('vnc_ext_invalid_challenge_resp'))
           }
           this.sendRaw(response)
           this.phase = 'security_result'
@@ -952,7 +955,7 @@ export class RfbClient {
             return
           }
           this.hasExplicitError = true
-          this.callbacks.onStatusChange?.('error', `VNC 认证代算失败: ${msg}`)
+          this.callbacks.onStatusChange?.('error', translate('vnc_ext_auth_helper_failed', { error: msg }))
           this.disconnect()
           return
         }
@@ -971,7 +974,7 @@ export class RfbClient {
           this.phase = 'security_reason'
         } else {
           this.hasExplicitError = true
-          this.callbacks.onStatusChange?.('error', 'VNC 密码认证失败')
+          this.callbacks.onStatusChange?.('error', translate('vnc_ext_password_auth_failed'))
           this.disconnect()
           return
         }
@@ -983,7 +986,7 @@ export class RfbClient {
         const len = this.readU32BE(0)
         const MAX_REASON_LEN = 64 * 1024
         if (len > MAX_REASON_LEN) {
-          throw new Error('VNC 拒绝原因长度超出安全上限')
+          throw new Error(translate('vnc_ext_reason_too_long'))
         }
         if (this.rxBuf.length < 4 + len) return
         const reasonBytes = this.consume(4 + len).subarray(4)
@@ -991,9 +994,9 @@ export class RfbClient {
         this.hasExplicitError = true
         let friendlyReason = reason
         if (/too many security failures/i.test(reason)) {
-          friendlyReason = '密码连续错误过多，远端 VNC 服务已触发防爆破临时锁定 (Too many security failures)'
+          friendlyReason = translate('vnc_ext_too_many_failures')
         }
-        this.callbacks.onStatusChange?.('error', `VNC 握手被拒绝: ${friendlyReason}`)
+        this.callbacks.onStatusChange?.('error', translate('vnc_ext_handshake_rejected', { reason: friendlyReason }))
         this.disconnect()
         return
       }
@@ -1012,7 +1015,7 @@ export class RfbClient {
           nameLen > MAX_NAME_LEN ||
           width * height * 4 > MAX_FB_BYTES
         ) {
-          throw new Error('VNC 桌面尺寸或名称长度超出安全上限')
+          throw new Error(translate('vnc_ext_init_limit_exceeded'))
         }
         if (this.rxBuf.length < 24 + nameLen) return
         const initMsg = this.consume(24 + nameLen)
@@ -1101,7 +1104,7 @@ export class RfbClient {
         const len = this.readU32BE(4)
         const MAX_SERVER_CUT_TEXT_LEN = 1024 * 1024
         if (len > MAX_SERVER_CUT_TEXT_LEN) {
-          throw new Error('VNC ServerCutText 长度超出安全上限')
+          throw new Error(translate('vnc_ext_cut_text_limit'))
         }
         if (this.rxBuf.length < 8 + len) return false
         const textBytes = this.consume(8 + len).subarray(8)
@@ -1110,7 +1113,7 @@ export class RfbClient {
       }
       default: {
         // 未知消息类型，安全断开防止失步
-        this.callbacks.onStatusChange?.('error', `收到未知的 RFB 消息类型: ${msgType}`)
+        this.callbacks.onStatusChange?.('error', translate('vnc_ext_unknown_msg_type', { type: msgType }))
         this.disconnect()
         return false
       }
@@ -1133,10 +1136,19 @@ export class RfbClient {
         // 不受当前帧缓冲边界约束；其余矩形越界会让 frameBuffer.set 抛异常并卡死解码。
         const isPseudoSize = encoding === -223 || encoding === -308 || encoding === -239
         if (!isPseudoSize && (x + w > this.fbWidth || y + h > this.fbHeight)) {
-          throw new Error(`VNC 矩形超出帧缓冲范围: (${x},${y},${w},${h}) / ${this.fbWidth}x${this.fbHeight}`)
+          throw new Error(
+            translate('vnc_ext_rect_out_of_bounds', {
+              x,
+              y,
+              w,
+              h,
+              fbWidth: this.fbWidth,
+              fbHeight: this.fbHeight,
+            }),
+          )
         }
         if ((encoding === -223 || encoding === -308) && (w > 8192 || h > 8192)) {
-          throw new Error('VNC 桌面尺寸变更超出安全上限')
+          throw new Error(translate('vnc_ext_resize_limit'))
         }
         this.consume(12)
         this.currentRect = { x, y, w, h, encoding }
@@ -1272,7 +1284,7 @@ export class RfbClient {
         continue
       }
 
-      this.callbacks.onStatusChange?.('error', `未支持的 VNC 图像编码: ${encoding}`)
+      this.callbacks.onStatusChange?.('error', translate('vnc_ext_unsupported_encoding', { encoding }))
       this.disconnect()
       return false
     }

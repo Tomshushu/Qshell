@@ -124,7 +124,7 @@ export const ServerGroupTree = memo(function ServerGroupTree({
     const trimmed = name.trim()
     if (!trimmed) return
     if (trimmed.length > 50) {
-      toast.error('分组名称不能超过 50 个字符')
+      toast.error(t('shell_ui_group_name_too_long'))
       return
     }
     try {
@@ -153,7 +153,7 @@ export const ServerGroupTree = memo(function ServerGroupTree({
       const trimmed = value.trim()
       if (!trimmed) return
       if (trimmed.length > 50) {
-        toast.error('分组名称不能超过 50 个字符')
+        toast.error(t('shell_ui_group_name_too_long'))
         return
       }
       try {

@@ -1,3 +1,4 @@
+import { translate } from "@/i18n";
 import { extractJson, extractAllJson } from "./json-utils";
 
 /** 文本格式化器：检测选中文本是否匹配某类格式，并将其格式化/解码为可读文本 */
@@ -137,15 +138,15 @@ export function formatSingleTimestamp(s: string): { local: string; utc: string; 
   const year = new Date(ms).getFullYear();
   if (year < 1970 || year > 2100) return null;
 
-  let unit = "秒";
+  let unit = translate("term_w_ts_unit_s");
   if (s.length === 10) {
-    unit = "秒";
+    unit = translate("term_w_ts_unit_s");
   } else if (s.length === 13) {
-    unit = "毫秒";
+    unit = translate("term_w_ts_unit_ms");
   } else if (s.length === 16) {
-    unit = "微秒";
+    unit = translate("term_w_ts_unit_us");
   } else if (s.length === 19) {
-    unit = "纳秒";
+    unit = translate("term_w_ts_unit_ns");
   }
   const d = new Date(ms);
   return {
@@ -162,9 +163,9 @@ export function formatTimestamp(t: string): string | null {
   const single = formatSingleTimestamp(s);
   if (single) {
     return [
-      `本地时间: ${single.local}`,
+      translate("term_w_ts_local", { value: single.local }),
       `UTC: ${single.utc}`,
-      `原始值: ${s}（${single.unit}）`,
+      translate("term_w_ts_raw", { raw: s, unit: single.unit }),
     ].join("\n");
   }
 
@@ -193,19 +194,19 @@ export function formatTimestamp(t: string): string | null {
 
   if (items.length === 1 && !items[0].key) {
     return [
-      `本地时间: ${items[0].local}`,
+      translate("term_w_ts_local", { value: items[0].local }),
       `UTC: ${items[0].utc}`,
-      `原始值: ${items[0].raw}（${items[0].unit}）`,
+      translate("term_w_ts_raw", { raw: items[0].raw, unit: items[0].unit }),
     ].join("\n");
   }
 
-  const resultLines = [`共提取到 ${items.length} 处时间戳:`, ""];
+  const resultLines = [translate("term_w_ts_extracted_count", { count: items.length }), ""];
   items.forEach((item, idx) => {
     const title = item.key
-      ? `${idx + 1}. [${item.key}]: ${item.raw}（${item.unit}）`
-      : `${idx + 1}. ${item.raw}（${item.unit}）`;
+      ? translate("term_w_ts_item_keyed", { index: idx + 1, key: item.key, raw: item.raw, unit: item.unit })
+      : translate("term_w_ts_item", { index: idx + 1, raw: item.raw, unit: item.unit });
     resultLines.push(title);
-    resultLines.push(`   本地时间: ${item.local}`);
+    resultLines.push(`   ${translate("term_w_ts_local", { value: item.local })}`);
     resultLines.push(`   UTC:     ${item.utc}`);
     resultLines.push("");
   });
@@ -296,7 +297,7 @@ const FORMATTERS: TextFormatter[] = [
           "Payload:",
           JSON.stringify(payload, null, 2),
           "",
-          `Signature (未解码): ${parts[2]}`,
+          translate("term_w_jwt_signature_raw", { sig: parts[2] }),
         ].join("\n");
       } catch {
         return null;
@@ -371,13 +372,13 @@ const FORMATTERS: TextFormatter[] = [
         const fullOctal = specialBits > 0 ? `${specialBits}${octalBody}` : `0${octalBody}`;
 
         const fileTypeDesc: Record<string, string> = {
-          "-": "普通文件 (-)",
-          d: "目录文件 (d)",
-          l: "符号链接 (l)",
-          c: "字符设备 (c)",
-          b: "块设备 (b)",
-          s: "Socket 套接字 (s)",
-          p: "FIFO 管道 (p)",
+          "-": translate("term_w_perm_type_file"),
+          d: translate("term_w_perm_type_dir"),
+          l: translate("term_w_perm_type_link"),
+          c: translate("term_w_perm_type_char"),
+          b: translate("term_w_perm_type_block"),
+          s: translate("term_w_perm_type_socket"),
+          p: translate("term_w_perm_type_fifo"),
         };
 
         const specials: string[] = [];
@@ -385,15 +386,26 @@ const FORMATTERS: TextFormatter[] = [
         if (specialBits & 2) specials.push("setgid");
         if (specialBits & 1) specials.push("sticky");
 
+        const symStr = triplets.join("");
+        const symLine = specials.length
+          ? translate("term_w_perm_symbolic_special", {
+              sym: symStr,
+              specials: specials.join(translate("term_w_list_sep")),
+            })
+          : translate("term_w_perm_symbolic", { sym: symStr });
+
         const lines = [
-          `八进制: ${fullOctal}（chmod ${specialBits > 0 ? fullOctal : octalBody} <文件>）`,
-          `符号权限: ${triplets.join("")}${specials.length ? "（" + specials.join("、") + "）" : ""}`,
-          `拥有者 (User): ${triplets[0]} (${octalDigits[0]})`,
-          `所属组 (Group): ${triplets[1]} (${octalDigits[1]})`,
-          `其他人 (Other): ${triplets[2]} (${octalDigits[2]})`,
+          translate("term_w_perm_octal", {
+            octal: fullOctal,
+            chmod: specialBits > 0 ? fullOctal : octalBody,
+          }),
+          symLine,
+          translate("term_w_perm_user", { perm: triplets[0], digit: octalDigits[0] }),
+          translate("term_w_perm_group", { perm: triplets[1], digit: octalDigits[1] }),
+          translate("term_w_perm_other", { perm: triplets[2], digit: octalDigits[2] }),
         ];
         if (fileTypeChar && fileTypeDesc[fileTypeChar]) {
-          lines.unshift(`文件类型: ${fileTypeDesc[fileTypeChar]}`);
+          lines.unshift(translate("term_w_perm_file_type", { type: fileTypeDesc[fileTypeChar] }));
         }
         return lines.join("\n");
       }
@@ -428,12 +440,22 @@ const FORMATTERS: TextFormatter[] = [
         if (special & 2) specials.push("setgid");
         if (special & 1) specials.push("sticky");
 
+        const symLine = specials.length
+          ? translate("term_w_perm_symbolic_special", {
+              sym: perm,
+              specials: specials.join(translate("term_w_list_sep")),
+            })
+          : translate("term_w_perm_symbolic", { sym: perm });
+
         return [
-          `符号权限: ${perm}${specials.length ? "（" + specials.join("、") + "）" : ""}`,
-          `八进制: ${digits.length === 3 ? "0" + s : s}（chmod ${s} <文件>）`,
-          `拥有者 (User): ${uPerm} (${body[0]})`,
-          `所属组 (Group): ${gPerm} (${body[1]})`,
-          `其他人 (Other): ${oPerm} (${body[2]})`,
+          symLine,
+          translate("term_w_perm_octal", {
+            octal: digits.length === 3 ? "0" + s : s,
+            chmod: s,
+          }),
+          translate("term_w_perm_user", { perm: uPerm, digit: body[0] }),
+          translate("term_w_perm_group", { perm: gPerm, digit: body[1] }),
+          translate("term_w_perm_other", { perm: oPerm, digit: body[2] }),
         ].join("\n");
       }
 
@@ -456,10 +478,10 @@ const FORMATTERS: TextFormatter[] = [
       try {
         const bi = BigInt(s);
         return [
-          `十进制: ${bi.toString(10)}`,
-          `十六进制: 0x${bi.toString(16).toUpperCase()}`,
-          `二进制: 0b${bi.toString(2)}`,
-          `八进制: 0o${bi.toString(8)}`,
+          translate("term_w_base_dec", { val: bi.toString(10) }),
+          translate("term_w_base_hex", { val: bi.toString(16).toUpperCase() }),
+          translate("term_w_base_bin", { val: bi.toString(2) }),
+          translate("term_w_base_oct", { val: bi.toString(8) }),
         ].join("\n");
       } catch {
         return null;
@@ -507,8 +529,8 @@ const FORMATTERS: TextFormatter[] = [
 
         if (urlBase) {
           return [
-            `URL 基础路径: ${urlBase}`,
-            `查询参数 (共 ${entries.length} 个):`,
+            translate("term_w_url_base", { url: urlBase }),
+            translate("term_w_url_params", { count: entries.length }),
             formattedEntries,
           ].join("\n");
         }
@@ -654,9 +676,9 @@ const FORMATTERS: TextFormatter[] = [
       const colon = bytes.join(":");
       const rev = [...bytes].reverse().join(":");
       return [
-        `标准格式 (大端): ${colon}`,
-        `无冒号紧凑:     ${clean.toUpperCase()}`,
-        `小端字节序翻转:   ${rev}`,
+        translate("term_w_mac_be", { mac: colon }),
+        translate("term_w_mac_compact", { mac: clean.toUpperCase() }),
+        translate("term_w_mac_le", { mac: rev }),
       ].join("\n");
     },
   },

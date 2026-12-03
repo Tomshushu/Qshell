@@ -184,7 +184,7 @@ export function TransferPanel() {
       if (!isSingleFileResumable) {
         updateTask(task.id, {
           status: 'failed',
-          error: '该任务不支持断点续传，请重新发起传输',
+          error: t('sftp_ui_resume_unsupported'),
           speedBytesPerSec: 0,
           etaSeconds: undefined,
         })
@@ -297,7 +297,7 @@ export function TransferPanel() {
       resumeTask(task.id)
       void startResumeTransfer()
     },
-    [resumeTask, updateTask],
+    [resumeTask, updateTask, t],
   )
 
   const handleClearAll = useCallback(() => {

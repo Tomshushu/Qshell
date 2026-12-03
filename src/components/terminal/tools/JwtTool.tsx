@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { Copy, Check, ShieldCheck, ShieldAlert, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/i18n";
 
 interface JwtToolProps {
   initialToken?: string;
@@ -30,12 +31,15 @@ function base64UrlDecode(str: string): string {
   return new TextDecoder("utf-8").decode(bytes);
 }
 
-function decodeJwt(token: string): DecodedJwt {
+function decodeJwt(
+  token: string,
+  t: (key: string, params?: Record<string, string | number>) => string
+): DecodedJwt {
   const parts = token.trim().split(".");
   if (parts.length !== 3) {
     return {
       valid: false,
-      error: `JWT 格式错误：需由 2 个点号分割为 3 段 (Header.Payload.Signature)，当前为 ${parts.length} 段`,
+      error: t("dt_jwt_err_parts", { count: parts.length }),
       header: null,
       payload: null,
       signature: "",
@@ -58,7 +62,7 @@ function decodeJwt(token: string): DecodedJwt {
         const now = Date.now();
         const d = new Date(expMs);
         isExpired = now > expMs;
-        expireTimeText = `${d.toLocaleString()} (${isExpired ? "已过期" : "有效"})`;
+        expireTimeText = `${d.toLocaleString()} (${isExpired ? t("dt_jwt_status_expired") : t("dt_jwt_status_valid")})`;
       }
       if (typeof payload.iat === "number") {
         const iatMs = payload.iat * 1000;
@@ -78,7 +82,7 @@ function decodeJwt(token: string): DecodedJwt {
   } catch (e) {
     return {
       valid: false,
-      error: `Base64URL 解码或 JSON 解析失败: ${String(e)}`,
+      error: t("dt_jwt_err_decode", { error: String(e) }),
       header: null,
       payload: null,
       signature: parts[2] || "",
@@ -90,16 +94,13 @@ const SAMPLE_JWT =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFsaWNlIiwiaWF0IjoxNTE2MjM5MDIyLCJleHAiOjE3MzAzNzYwMDAsInJvbGVzIjpbImFkbWluIiwiZGV2b3BzIl19.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
 export function JwtTool({ initialToken = "" }: JwtToolProps) {
+  const { t } = useTranslation();
   const [token, setToken] = useState<string>(initialToken.trim() || SAMPLE_JWT);
-  const [decoded, setDecoded] = useState<DecodedJwt>(() => decodeJwt(token));
+  const decoded = useMemo(() => decodeJwt(token, t), [token, t]);
   const [copiedToken, setCopiedToken] = useState(false);
   const [copiedHeader, setCopiedHeader] = useState(false);
   const [copiedPayload, setCopiedPayload] = useState(false);
   const [secret, setSecret] = useState("my-secret-key");
-
-  useEffect(() => {
-    setDecoded(decodeJwt(token));
-  }, [token]);
 
   const copyText = async (text: string, cb: (v: boolean) => void) => {
     if (!text) return;
@@ -132,23 +133,23 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
             >
               {decoded.isExpired ? (
                 <>
-                  <ShieldAlert className="h-3 w-3" /> Token 已过期
+                  <ShieldAlert className="h-3 w-3" /> {t("dt_jwt_badge_expired")}
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="h-3 w-3" /> Token 有效中
+                  <ShieldCheck className="h-3 w-3" /> {t("dt_jwt_badge_valid")}
                 </>
               )}
             </span>
           ) : (
             <span className="flex items-center gap-1 rounded-full bg-destructive/10 text-destructive border border-destructive/20 px-2.5 py-0.5 text-[11px] font-medium">
-              <ShieldAlert className="h-3 w-3" /> 格式异常
+              <ShieldAlert className="h-3 w-3" /> {t("dt_jwt_badge_invalid")}
             </span>
           )}
 
           {decoded.expireTimeText && (
             <span className="text-[11px] text-muted-foreground">
-              过期时间: <strong className="text-foreground">{decoded.expireTimeText}</strong>
+              {t("dt_jwt_expire_time")} <strong className="text-foreground">{decoded.expireTimeText}</strong>
             </span>
           )}
         </div>
@@ -160,7 +161,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
             className="h-6 text-[11px]"
             onClick={() => setToken(SAMPLE_JWT)}
           >
-            示例 Token
+            {t("dt_jwt_sample_btn")}
           </Button>
           <Button
             variant="ghost"
@@ -168,7 +169,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
             className="h-6 text-[11px]"
             onClick={() => setToken("")}
           >
-            清空
+            {t("dt_clear")}
           </Button>
         </div>
       </div>
@@ -179,7 +180,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
         <div className="lg:col-span-5 space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-medium text-foreground flex items-center gap-1.5 text-xs">
-              <KeyRound className="h-3.5 w-3.5 text-primary/80" /> Token 编码
+              <KeyRound className="h-3.5 w-3.5 text-primary/80" /> {t("dt_jwt_encoded_title")}
             </span>
             <Button
               variant="ghost"
@@ -188,7 +189,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
               onClick={() => copyText(token, setCopiedToken)}
             >
               {copiedToken ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-              {copiedToken ? "已复制" : "复制"}
+              {copiedToken ? t("dt_copied") : t("dt_copy")}
             </Button>
           </div>
 
@@ -196,22 +197,22 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
             <textarea
               value={token}
               onChange={(e) => setToken(e.target.value)}
-              placeholder="在此粘贴 JWT Token (形如 eyJhbGci...)"
+              placeholder={t("dt_jwt_placeholder")}
               className="h-44 w-full resize-none bg-transparent font-mono text-xs text-foreground outline-none leading-relaxed"
             />
 
             {/* 经典三段分色高亮预览区 */}
             {decoded.valid && tokenParts.length === 3 && (
               <div className="rounded-lg bg-background/80 border border-border/50 p-2 font-mono text-[11px] break-all leading-relaxed max-h-32 overflow-y-auto">
-                <span className="text-rose-500 font-semibold" title="头部 (Header)">
+                <span className="text-rose-500 font-semibold" title={t("dt_jwt_part_header_title")}>
                   {headerPart}
                 </span>
                 <span className="text-muted-foreground font-bold">.</span>
-                <span className="text-purple-400 font-semibold" title="载荷 (Payload)">
+                <span className="text-purple-400 font-semibold" title={t("dt_jwt_part_payload_title")}>
                   {payloadPart}
                 </span>
                 <span className="text-muted-foreground font-bold">.</span>
-                <span className="text-sky-400 font-semibold" title="签名 (Signature)">
+                <span className="text-sky-400 font-semibold" title={t("dt_jwt_part_sig_title")}>
                   {signaturePart}
                 </span>
               </div>
@@ -221,7 +222,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
           {/* 密钥设定 */}
           <div className="rounded-lg border border-border/60 bg-card/60 p-3 space-y-1.5">
             <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-              <KeyRound className="h-3 w-3 text-amber-400" /> 签名算法与密钥
+              <KeyRound className="h-3 w-3 text-amber-400" /> {t("dt_jwt_alg_secret_title")}
             </span>
             <div className="flex items-center gap-2">
               <span className="rounded bg-muted px-2 py-1 font-mono text-xs text-foreground shrink-0 border border-border/50">
@@ -231,7 +232,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
                 type="text"
                 value={secret}
                 onChange={(e) => setSecret(e.target.value)}
-                placeholder="校验用对称密钥 (Secret)"
+                placeholder={t("dt_jwt_secret_placeholder")}
                 className="flex-1 rounded-lg border border-border/60 bg-background px-2.5 py-1 text-xs outline-none focus:border-primary/50"
               />
             </div>
@@ -241,7 +242,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
         {/* 右侧：解码卡片区 (7列) */}
         <div className="lg:col-span-7 space-y-3">
           <span className="font-medium text-foreground flex items-center gap-1.5 text-xs">
-            解码结构 (Header & Payload)
+            {t("dt_jwt_decoded_title")}
           </span>
 
           {decoded.valid ? (
@@ -250,7 +251,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
               <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 space-y-1.5">
                 <div className="flex items-center justify-between border-b border-rose-500/20 pb-1">
                   <span className="font-semibold text-rose-500 text-[11px]">
-                    头部 / Header
+                    {t("dt_jwt_header_card")}
                   </span>
                   <Button
                     variant="ghost"
@@ -261,7 +262,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
                     }
                   >
                     {copiedHeader ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    复制
+                    {t("dt_copy")}
                   </Button>
                 </div>
                 <pre className="font-mono text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed max-h-36 overflow-y-auto">
@@ -273,7 +274,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
               <div className="rounded-xl border border-purple-500/20 bg-purple-500/5 p-3 space-y-1.5">
                 <div className="flex items-center justify-between border-b border-purple-500/20 pb-1">
                   <span className="font-semibold text-purple-400 text-[11px]">
-                    载荷 / Payload (Claims)
+                    {t("dt_jwt_payload_card")}
                   </span>
                   <Button
                     variant="ghost"
@@ -284,7 +285,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
                     }
                   >
                     {copiedPayload ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    复制
+                    {t("dt_copy")}
                   </Button>
                 </div>
                 <pre className="font-mono text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
@@ -294,7 +295,7 @@ export function JwtTool({ initialToken = "" }: JwtToolProps) {
             </div>
           ) : (
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-destructive space-y-1">
-              <div className="font-semibold">无法解码当前输入：</div>
+              <div className="font-semibold">{t("dt_jwt_decode_failed_title")}</div>
               <div className="text-[11px] leading-relaxed text-muted-foreground">
                 {decoded.error}
               </div>

@@ -36,6 +36,7 @@ import {
   type AIProvider,
   type AIProtocol,
   type ConfiguredProvider,
+  type ProviderPreset,
 } from '@/types/ai'
 import {
   Sparkles,
@@ -252,12 +253,15 @@ interface ConfigureModalProps {
   ) => void
 }
 
-function getApiKeyPlaceholder(provider: AIProvider): string {
+function getApiKeyPlaceholder(
+  provider: AIProvider,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
   switch (provider) {
     case 'ollama':
-      return 'Ollama 本地无需 API Key'
+      return t('ai_cfg_key_ph_ollama')
     case 'modelscope':
-      return 'ms-... (魔搭 SDK Token)'
+      return t('ai_cfg_key_ph_modelscope')
     case 'gemini':
       return 'AIzaSy... (Google API Key)'
     case 'groq':
@@ -265,12 +269,21 @@ function getApiKeyPlaceholder(provider: AIProvider): string {
     case 'anthropic':
       return 'sk-ant-api03-... (Anthropic Key)'
     case 'glm':
-      return '智谱 API Key (API Key 或 id.secret)'
+      return t('ai_cfg_key_ph_glm')
     case 'custom':
-      return 'API Key / Token (留空则不附加鉴权头)'
+      return t('ai_cfg_key_ph_custom')
     default:
       return 'sk-...'
   }
+}
+
+function getPresetDisplayName(
+  preset: ProviderPreset | undefined,
+  fallback: string,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  if (!preset) return fallback
+  return preset.nameKey ? t(preset.nameKey) : preset.name || fallback
 }
 
 function ConfigureProviderModal({
@@ -344,7 +357,7 @@ function ConfigureProviderModal({
       setProtocol(editingProvider.protocol)
       setMaxTokens(editingProvider.maxTokens ?? 8192)
     } else if (preset) {
-      setName(preset.name)
+      setName(getPresetDisplayName(preset, providerKey, t))
       setBaseUrl(preset.defaultBaseUrl)
       setApiKey('')
       setModel((customModelsMap[providerKey] || [])[0] || '')
@@ -416,7 +429,7 @@ function ConfigureProviderModal({
       {
         id: editingProvider?.id,
         provider: providerKey,
-        name: name.trim() || preset?.name || providerKey,
+        name: name.trim() || getPresetDisplayName(preset, providerKey, t),
         protocol,
         baseUrl: baseUrl.trim(),
         apiKey: apiKey.trim(),
@@ -427,6 +440,8 @@ function ConfigureProviderModal({
     )
     onOpenChange(false)
   }
+
+  const presetDisplayName = getPresetDisplayName(preset, providerKey, t)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -440,8 +455,8 @@ function ConfigureProviderModal({
             <div className="space-y-0.5">
               <DialogTitle className="text-sm font-semibold text-foreground">
                 {editingProvider
-                  ? t('ai_config_dialog_title_edit', { provider: preset?.name || providerKey })
-                  : t('ai_config_dialog_title_create', { provider: preset?.name || providerKey })}
+                  ? t('ai_config_dialog_title_edit', { provider: presetDisplayName })
+                  : t('ai_config_dialog_title_create', { provider: presetDisplayName })}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 {t('ai_config_dialog_subtitle')}
@@ -461,7 +476,7 @@ function ConfigureProviderModal({
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={preset?.name || 'My AI Provider'}
+              placeholder={presetDisplayName || 'My AI Provider'}
               className="h-8 text-xs font-medium"
             />
           </div>
@@ -472,7 +487,7 @@ function ConfigureProviderModal({
               <div className="flex items-center justify-between">
                 <label className="font-medium text-foreground flex items-center gap-1.5">
                   <Sliders className="h-3.5 w-3.5 text-muted-foreground" />
-                  接口协议规范 (API Protocol)
+                  {t('ai_cfg_protocol_label')}
                 </label>
               </div>
               <div className={cn('grid gap-2', providerKey === 'custom' ? 'grid-cols-3' : 'grid-cols-2')}>
@@ -491,7 +506,7 @@ function ConfigureProviderModal({
                       : 'border-border/60 text-muted-foreground hover:bg-muted/40 hover:text-foreground',
                   )}
                 >
-                  <span>OpenAI 兼容</span>
+                  <span>{t('ai_cfg_protocol_openai')}</span>
                 </button>
                 <button
                   type="button"
@@ -577,7 +592,7 @@ function ConfigureProviderModal({
                 type={showApiKey ? 'text' : 'password'}
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder={getApiKeyPlaceholder(providerKey)}
+                placeholder={getApiKeyPlaceholder(providerKey, t)}
                 className="h-8 text-xs font-mono pr-9"
               />
               <button
@@ -607,8 +622,8 @@ function ConfigureProviderModal({
                     )}
                     title={
                       isModelsFromCache
-                        ? '来自本地历史持久化缓存；输入有效 API Key 点击「拉取可用模型」可同步最新'
-                        : '来自云端实时拉取最新列表'
+                        ? t('ai_cfg_models_cached_tip')
+                        : t('ai_cfg_models_live_tip')
                     }
                   >
                     {isModelsFromCache
@@ -668,7 +683,7 @@ function ConfigureProviderModal({
                 <Input
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
-                  placeholder={t('ai_model_input_placeholder') || '输入模型 ID'}
+                  placeholder={t('ai_model_input_placeholder')}
                   className="h-8 text-xs font-mono flex-1"
                 />
                 {fetchedModels.length > 0 && (
@@ -678,10 +693,10 @@ function ConfigureProviderModal({
                     size="sm"
                     onClick={() => setIsManualInput(false)}
                     className="h-8 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground shrink-0"
-                    title="从已拉取列表中选择"
+                    title={t('ai_cfg_select_from_list_title')}
                   >
                     <Layers className="h-3 w-3" />
-                    <span className="hidden sm:inline">选择列表</span>
+                    <span className="hidden sm:inline">{t('ai_cfg_select_from_list_btn')}</span>
                   </Button>
                 )}
               </div>
@@ -702,7 +717,7 @@ function ConfigureProviderModal({
             <div className="flex items-center justify-between">
               <label className="font-medium text-foreground flex items-center gap-1.5">
                 <Cpu className="h-3.5 w-3.5 text-muted-foreground" />
-                单次最大生成 Token (Max Tokens)
+                {t('ai_cfg_max_tokens_label')}
               </label>
               <span className="text-[11px] font-mono text-primary font-semibold">
                 {maxTokens} Tokens
@@ -866,13 +881,13 @@ export function AISettingsPanel() {
         apiKey: item.apiKey,
       })
       if (models.length === 0) {
-        setFetchModelsError(t('ai_fetch_models_failed') || '拉取模型列表失败')
+        setFetchModelsError(t('ai_fetch_models_failed'))
       } else if (!item.model || item.model === 'default') {
         updateConfiguredProviderModel(item.id, models[0])
       }
     } catch (err: unknown) {
       setFetchModelsError(
-        (err as Error)?.message || t('ai_fetch_models_failed') || '拉取模型列表失败',
+        (err as Error)?.message || t('ai_fetch_models_failed'),
       )
     } finally {
       setFetchingModelsFor(null)
@@ -1032,8 +1047,8 @@ export function AISettingsPanel() {
                           ).map((m) => ({ value: m, label: m }))}
                           searchable
                           searchPlaceholder={t('ai_select_model_placeholder')}
-                          placeholder={t('ai_switch_model') || '切换模型'}
-                          ariaLabel={t('ai_switch_model') || '切换模型'}
+                          placeholder={t('ai_switch_model')}
+                          ariaLabel={t('ai_switch_model')}
                           className="h-6 min-w-[180px] max-w-[240px] text-[11px] font-mono"
                           panelClassName="w-[320px] max-h-72"
                         />
@@ -1048,7 +1063,7 @@ export function AISettingsPanel() {
                         data-testid={`ai-refresh-models-${item.provider}`}
                         disabled={fetchingModelsFor === item.provider}
                         onClick={() => void handleRefreshModels(item)}
-                        title={t('ai_fetch_models_btn') || '拉取可用模型'}
+                        title={t('ai_fetch_models_btn')}
                         className="h-7 w-7 shrink-0 rounded border border-border/60 bg-background hover:bg-muted/50 text-muted-foreground hover:text-primary hover:border-primary/40 flex items-center justify-center transition-colors disabled:opacity-60 cursor-pointer"
                       >
                         <RefreshCw
@@ -1068,7 +1083,7 @@ export function AISettingsPanel() {
                         <button
                           type="button"
                           onClick={() => void testConfiguredProvider(item.id)}
-                          title="点击重新检测延迟"
+                          title={t('ai_cfg_retest_latency_tip')}
                           className="h-7 w-[84px] shrink-0 rounded border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-mono flex items-center justify-center gap-1 transition-colors"
                         >
                           <Zap className="h-3 w-3 shrink-0" />
@@ -1078,7 +1093,7 @@ export function AISettingsPanel() {
                         <button
                           type="button"
                           onClick={() => void testConfiguredProvider(item.id)}
-                          title={item.lastTestError || '连接失败，点击重新检测'}
+                          title={item.lastTestError || t('ai_cfg_retest_failed_tip')}
                           className="h-7 w-[84px] shrink-0 rounded border border-destructive/25 bg-destructive/10 hover:bg-destructive/20 text-destructive text-[11px] flex items-center justify-center gap-1 transition-colors"
                         >
                           <AlertCircle className="h-3 w-3 shrink-0" />
@@ -1177,7 +1192,7 @@ export function AISettingsPanel() {
                   </div>
 
                   <span className="min-w-0 truncate text-xs font-medium text-foreground">
-                    {preset.name}
+                    {getPresetDisplayName(preset, key, t)}
                   </span>
                 </div>
 
@@ -1187,11 +1202,10 @@ export function AISettingsPanel() {
                     <span
                       data-testid={`ai-popular-configured-${key}`}
                       className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-medium"
-                      title={t('ai_already_configured_tip') ||
-                        '该厂商已配置，可在上方「已配置」列表中切换模型或编辑'}
+                      title={t('ai_already_configured_tip')}
                     >
                       <Check className="h-3 w-3 shrink-0" />
-                      <span>{t('ai_already_configured') || '已配置'}</span>
+                      <span>{t('ai_already_configured')}</span>
                     </span>
                   ) : (
                     <Button
@@ -1258,14 +1272,13 @@ export function AISettingsPanel() {
           <div className="font-semibold text-xs text-foreground flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
-              <span className="truncate">{t('ai_cmd_guard_title') || 'AI 终端安全执行与只读白名单网关'}</span>
+              <span className="truncate">{t('ai_cmd_guard_title')}</span>
               <HintTooltip
                 label="AI command guard details"
                 content={
                   <div className="space-y-1.5">
                     <p>
-                      {t('ai_cmd_guard_desc') ||
-                        '控制 AI 助手在远程服务器上执行指令的权限。内置严格只读白名单与防深度遍历 I/O 阻塞防护。'}
+                      {t('ai_cmd_guard_desc')}
                     </p>
                     <ul className="space-y-1 list-disc list-inside text-muted-foreground">
                       <li>{t('ai_cmd_guard_hl_whitelist')}</li>
@@ -1298,13 +1311,12 @@ export function AISettingsPanel() {
               <div className="flex items-center gap-1.5 min-w-0">
                 <CheckCircle2 className="h-3.5 w-3.5 text-primary shrink-0" />
                 <span className="text-xs font-medium text-foreground truncate">
-                  {t('ai_exec_mode_ask') || '询问确认模式'}
+                  {t('ai_exec_mode_ask')}
                 </span>
               </div>
               <HintTooltip
                 label="Ask mode details"
-                content={t('ai_exec_mode_ask_desc') ||
-                  'AI 提议只读诊断指令时，在会话中以卡片展示，由您确认后才在终端安全执行并输出诊断分析。'}
+                content={t('ai_exec_mode_ask_desc')}
               />
             </div>
 
@@ -1325,13 +1337,12 @@ export function AISettingsPanel() {
               <div className="flex items-center gap-1.5 min-w-0">
                 <Zap className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                 <span className="text-xs font-medium text-foreground truncate">
-                  {t('ai_exec_mode_auto_readonly') || '安全只读自动执行'}
+                  {t('ai_exec_mode_auto_readonly')}
                 </span>
               </div>
               <HintTooltip
                 label="Auto read-only mode details"
-                content={t('ai_exec_mode_auto_readonly_desc') ||
-                  '通过内核只读白名单与深度限制校验的无风险查询，AI 自动在当前会话执行并直接给出诊断结论。'}
+                content={t('ai_exec_mode_auto_readonly_desc')}
               />
             </div>
 
@@ -1352,13 +1363,12 @@ export function AISettingsPanel() {
               <div className="flex items-center gap-1.5 min-w-0">
                 <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                 <span className="text-xs font-medium text-foreground truncate">
-                  {t('ai_exec_mode_disabled') || '禁止 AI 执行指令'}
+                  {t('ai_exec_mode_disabled')}
                 </span>
               </div>
               <HintTooltip
                 label="Disabled mode details"
-                content={t('ai_exec_mode_disabled_desc') ||
-                  'AI 仅生成排查建议文本，不提供任何在终端执行命令的能力。'}
+                content={t('ai_exec_mode_disabled_desc')}
               />
             </div>
 
@@ -1382,19 +1392,18 @@ export function AISettingsPanel() {
               <div className="flex items-center gap-1.5 min-w-0">
                 <AlertCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
                 <span className="text-xs font-medium text-foreground truncate">
-                  {t('ai_exec_mode_danger') || '危险模式'}
+                  {t('ai_exec_mode_danger')}
                 </span>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 {dangerActive && (
                   <span className="text-[9.5px] px-1.5 py-0.2 rounded bg-destructive/15 text-destructive font-medium whitespace-nowrap">
-                    {t('ai_danger_mode_badge_active') || '已开启'}
+                    {t('ai_danger_mode_badge_active')}
                   </span>
                 )}
                 <HintTooltip
                   label="Danger mode details"
-                  content={t('ai_danger_mode_desc') ||
-                    '手动开启后放开写命令白名单，仅在你手动切换模式或关闭时失效；红线命令仍禁止，执行前置预览并全量审计。'}
+                  content={t('ai_danger_mode_desc')}
                 />
               </div>
             </div>
@@ -1405,12 +1414,11 @@ export function AISettingsPanel() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-foreground">
-                  {t('ai_custom_blacklist_title') || '自定义安全黑名单'}
+                  {t('ai_custom_blacklist_title')}
                 </span>
                 <HintTooltip
                   label="Blacklist usage"
-                  content={t('ai_custom_blacklist_desc') ||
-                    '输入您希望额外严格禁止 AI 执行的关键词、指令或路径，用回车或逗号分隔：'}
+                  content={t('ai_custom_blacklist_desc')}
                 />
               </div>
               <div className="flex items-center gap-1.5 flex-1 max-w-sm">
@@ -1424,10 +1432,7 @@ export function AISettingsPanel() {
                       handleAddCustomBlacklist()
                     }
                   }}
-                  placeholder={
-                    t('ai_custom_blacklist_placeholder') ||
-                    'prod-db, /data/secret, drop'
-                  }
+                  placeholder={t('ai_custom_blacklist_placeholder')}
                   className="h-7 text-xs font-mono flex-1"
                 />
                 <Button
@@ -1439,7 +1444,7 @@ export function AISettingsPanel() {
                   className="h-7 px-2.5 text-xs gap-1 cursor-pointer shrink-0"
                 >
                   <Plus className="h-3 w-3" />
-                  <span>{t('ai_custom_blacklist_add_btn') || '添加'}</span>
+                  <span>{t('ai_custom_blacklist_add_btn')}</span>
                 </Button>
               </div>
             </div>
@@ -1497,11 +1502,11 @@ export function AISettingsPanel() {
           <div className="flex items-center justify-between py-2.5 gap-3">
             <div className="flex items-center gap-1.5">
               <span className="text-xs text-foreground">
-                {t('ai_storage_max_sessions') || '最多保留会话数'}
+                {t('ai_storage_max_sessions')}
               </span>
               <HintTooltip
                 label="Max sessions details"
-                content={t('ai_storage_max_sessions_desc') || '超出此上限后，自动删除最久未活跃的历史会话。'}
+                content={t('ai_storage_max_sessions_desc')}
               />
             </div>
             <div className="flex items-center gap-1">
@@ -1532,11 +1537,11 @@ export function AISettingsPanel() {
           <div className="flex items-center justify-between py-2.5 gap-3">
             <div className="flex items-center gap-1.5">
               <span className="text-xs text-foreground">
-                {t('ai_storage_max_messages') || '单个会话最多保留记录数'}
+                {t('ai_storage_max_messages')}
               </span>
               <HintTooltip
                 label="Max messages details"
-                content={t('ai_storage_max_messages_desc') || '超出此上限后，当前会话以滑动窗口保留最新对话。'}
+                content={t('ai_storage_max_messages_desc')}
               />
             </div>
             <div className="flex items-center gap-1">
@@ -1568,8 +1573,11 @@ export function AISettingsPanel() {
             <div className="flex items-center gap-1.5 text-muted-foreground">
               <HardDrive className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
               <span>
-                已缓存 <span className="font-mono text-foreground font-medium">{storageStats.sessionCount}</span> 个会话 /{' '}
-                <span className="font-mono text-foreground font-medium">{storageStats.messageCount}</span> 条消息（约 {storageStats.approxFormatted}）
+                {t('ai_cfg_storage_stats_summary', {
+                  sessions: storageStats.sessionCount,
+                  messages: storageStats.messageCount,
+                  size: storageStats.approxFormatted,
+                })}
               </span>
             </div>
 
@@ -1583,7 +1591,7 @@ export function AISettingsPanel() {
                 className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10 gap-1 cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" />
-                <span>{t('ai_storage_clear_all_btn') || '清空缓存'}</span>
+                <span>{t('ai_storage_clear_all_btn')}</span>
               </Button>
             )}
           </div>
@@ -1620,8 +1628,8 @@ export function AISettingsPanel() {
       {/* 清空全部历史会话确认弹窗 */}
       <ConfirmDialog
         open={isClearHistoryConfirmOpen}
-        title={t('ai_clear_history') || '清空全部记录'}
-        description={t('ai_clear_history_confirm') || '确定要清空全部 AI 会话历史记录吗？此操作无法撤销。'}
+        title={t('ai_clear_history')}
+        description={t('ai_clear_history_confirm')}
         onConfirm={() => {
           clearAllAssistantSessions()
           setIsClearHistoryConfirmOpen(false)
@@ -1632,11 +1640,10 @@ export function AISettingsPanel() {
       {/* 危险模式二次确认（手动开启，切换模式或关闭时退出） */}
       <ConfirmDialog
         open={dangerConfirm}
-        title={t('ai_danger_mode_title') || '危险模式（手动授权）'}
-        description={t('ai_danger_mode_desc') ||
-          '手动开启后放开写命令白名单，仅在你手动切换模式或关闭时失效；红线命令仍禁止，执行前置预览并全量审计。'}
-        confirmLabel={t('ai_danger_mode_confirm_btn') || '确认开启'}
-        cancelLabel={t('ai_danger_mode_cancel') || '取消'}
+        title={t('ai_danger_mode_title')}
+        description={t('ai_danger_mode_desc')}
+        confirmLabel={t('ai_danger_mode_confirm_btn')}
+        cancelLabel={t('ai_danger_mode_cancel')}
         onConfirm={() => {
           activateDangerMode()
           setDangerConfirm(false)

@@ -47,7 +47,7 @@ export function RoutesDnsTab({
       const res = await sshService.getNetworkRouteGet(serverId, testTarget.trim())
       setRouteGetResult(res)
     } catch (err) {
-      setRouteGetError(err instanceof Error ? err.message : '选路测试失败')
+      setRouteGetError(err instanceof Error ? err.message : t('net_ext_route_test_failed'))
     } finally {
       setTestingRoute(false)
     }
@@ -102,8 +102,8 @@ export function RoutesDnsTab({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
                 <div>
-                  <span className="text-muted-foreground">下一跳网关: </span>
-                  <span className="text-foreground font-semibold">{routeGetResult.gateway || '直连链路'}</span>
+                  <span className="text-muted-foreground">{t('net_ext_next_hop_gw')} </span>
+                  <span className="text-foreground font-semibold">{routeGetResult.gateway || t('net_ext_direct_link')}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">{t('net_route_outbound_dev')}: </span>
@@ -111,7 +111,7 @@ export function RoutesDnsTab({
                 </div>
                 <div>
                   <span className="text-muted-foreground">{t('net_route_src_ip')}: </span>
-                  <span className="text-foreground font-semibold">{routeGetResult.srcIp || '自动'}</span>
+                  <span className="text-foreground font-semibold">{routeGetResult.srcIp || t('net_ext_auto')}</span>
                 </div>
               </div>
             </div>
@@ -232,7 +232,7 @@ export function RoutesDnsTab({
             <CardContent className="p-3 pt-0 space-y-1">
               {neighbors.length === 0 ? (
                 <div className="text-xs text-muted-foreground py-3 text-center">
-                  暂无 ARP / 邻居表记录
+                  {t('net_ext_neigh_empty')}
                 </div>
               ) : (
                 <div className="max-h-56 overflow-auto space-y-1">

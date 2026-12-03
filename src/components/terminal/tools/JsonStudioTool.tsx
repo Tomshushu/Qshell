@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { playSound, SoundType } from "@/lib/sound";
+import { translate, useTranslation } from "@/i18n";
 import { SideBySideDiffViewer } from "./diff/SideBySideDiffViewer";
 import { computeTextDiff } from "./diff/text-diff-engine";
 
@@ -164,7 +165,7 @@ function saveIndentPreference(indent: number) {
  */
 export function tryParseJson(text: string): { success: boolean; data?: unknown; error?: string } {
   const clean = text.trim();
-  if (!clean) return { success: false, error: "内容为空" };
+  if (!clean) return { success: false, error: translate("dt_json_err_empty") };
 
   // 1. 标准严格解析（含外层引号包裹的 JSON 字符串）
   try {
@@ -205,6 +206,7 @@ export function tryParseJson(text: string): { success: boolean; data?: unknown; 
 }
 
 export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
+  const { t, language } = useTranslation();
   // 左侧原始文本：默认留空，仅右键/划词「格式化 JSON」等用户主动入口才会带内容进来
   const [leftText, setLeftText] = useState(() =>
     initialJson && initialJson.trim() ? initialJson.trim() : ""
@@ -252,16 +254,16 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
     if (!leftText.trim()) return { data: null, error: null };
     const res = tryParseJson(leftText);
     if (res.success) return { data: res.data, error: null };
-    return { data: null, error: res.error || "JSON 语法错误" };
-  }, [leftText]);
+    return { data: null, error: res.error || t("dt_json_err_syntax") };
+  }, [leftText, t, language]);
 
   // 解析并校验右侧 JSON (用于语法指示与 Diff)
   const rightParseResult = useMemo(() => {
     if (!rightText.trim()) return { data: null, error: null };
     const res = tryParseJson(rightText);
     if (res.success) return { data: res.data, error: null };
-    return { data: null, error: res.error || "JSON 语法错误" };
-  }, [rightText]);
+    return { data: null, error: res.error || t("dt_json_err_syntax") };
+  }, [rightText, t, language]);
 
   // 计算通用文本与字符串差异列表 (支持普通字符串/日志/配置/JSON)
   const textDiff = useMemo(() => {
@@ -504,32 +506,32 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
 
   // 统计信息
   const leftStats = useMemo(() => {
-    if (!leftText) return "0 行 · 0 B";
+    if (!leftText) return t("dt_json_stats_full", { lines: 0, size: "0 B" });
     const lines = leftText.split("\n").length;
     const bytes = new Blob([leftText]).size;
     const sizeStr = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
-    return `${lines} 行 · ${sizeStr}`;
-  }, [leftText]);
+    return t("dt_json_stats_full", { lines, size: sizeStr });
+  }, [leftText, t]);
 
   const leftStatsCompact = useMemo(() => {
-    if (!leftText) return "0 行";
+    if (!leftText) return t("dt_json_stats_lines", { lines: 0 });
     const lines = leftText.split("\n").length;
-    return `${lines} 行`;
-  }, [leftText]);
+    return t("dt_json_stats_lines", { lines });
+  }, [leftText, t]);
 
   const rightStats = useMemo(() => {
-    if (!rightText) return "0 行 · 0 B";
+    if (!rightText) return t("dt_json_stats_full", { lines: 0, size: "0 B" });
     const lines = rightText.split("\n").length;
     const bytes = new Blob([rightText]).size;
     const sizeStr = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
-    return `${lines} 行 · ${sizeStr}`;
-  }, [rightText]);
+    return t("dt_json_stats_full", { lines, size: sizeStr });
+  }, [rightText, t]);
 
   const rightStatsCompact = useMemo(() => {
-    if (!rightText) return "0 行";
+    if (!rightText) return t("dt_json_stats_lines", { lines: 0 });
     const lines = rightText.split("\n").length;
-    return `${lines} 行`;
-  }, [rightText]);
+    return t("dt_json_stats_lines", { lines });
+  }, [rightText, t]);
 
   return (
     <div className="flex h-full w-full flex-col select-text overflow-hidden bg-background">
@@ -541,10 +543,10 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             size="sm"
             className="h-7 px-2 text-xs gap-1 font-medium active:scale-[0.97] transition-all cursor-pointer shadow-2xs shrink-0"
             onClick={() => void handleFormatButton()}
-            title="格式化左侧和右侧 JSON（左右都为空时由本次点击从剪贴板读取，不会自动写入）"
+            title={t("dt_json_format_title")}
           >
             <Braces className="h-3.5 w-3.5 text-primary-foreground" />
-            <span>格式化</span>
+            <span>{t("dt_json_format")}</span>
           </Button>
 
           <select
@@ -556,8 +558,8 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             }}
             className="h-7 rounded-md border border-input bg-background/80 px-1.5 text-xs text-foreground outline-none cursor-pointer hover:border-primary/40 transition-colors shrink-0"
           >
-            <option value={2}>2 空格</option>
-            <option value={4}>4 空格</option>
+            <option value={2}>{t("dt_json_indent_2")}</option>
+            <option value={4}>{t("dt_json_indent_4")}</option>
           </select>
 
           <div className="h-3.5 w-px bg-border/60 mx-0.5 shrink-0" />
@@ -567,10 +569,10 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             size="sm"
             className="h-7 px-1.5 text-xs gap-1 text-muted-foreground hover:text-foreground active:scale-[0.97] transition-all cursor-pointer shrink-0"
             onClick={() => handleMinify("both")}
-            title="压缩成单行紧凑 JSON"
+            title={t("dt_json_minify_title")}
           >
             <Minimize2 className="h-3 w-3" />
-            <span>压缩</span>
+            <span>{t("dt_json_minify")}</span>
           </Button>
 
           <Button
@@ -578,10 +580,10 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             size="sm"
             className="h-7 px-1.5 text-xs gap-1 text-muted-foreground hover:text-foreground active:scale-[0.97] transition-all cursor-pointer shrink-0"
             onClick={() => handleSortKeys("both")}
-            title="按键名字母升序递归排序 (对比神器)"
+            title={t("dt_json_sort_title")}
           >
             <ArrowUpDown className="h-3 w-3" />
-            <span>排序</span>
+            <span>{t("dt_json_sort")}</span>
           </Button>
 
           <Button
@@ -589,9 +591,9 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             size="sm"
             className="h-7 px-1.5 text-xs text-muted-foreground hover:text-foreground active:scale-[0.97] transition-all cursor-pointer shrink-0"
             onClick={handleEscape}
-            title="将右侧或当前 JSON 转换为反斜杠转义字符串"
+            title={t("dt_json_escape_title")}
           >
-            转义
+            {t("dt_json_escape")}
           </Button>
 
           <Button
@@ -599,9 +601,9 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             size="sm"
             className="h-7 px-1.5 text-xs text-muted-foreground hover:text-foreground active:scale-[0.97] transition-all cursor-pointer shrink-0"
             onClick={handleUnescape}
-            title="去除反斜杠转义还原"
+            title={t("dt_json_unescape_title")}
           >
-            去转义
+            {t("dt_json_unescape")}
           </Button>
 
           <div className="h-3.5 w-px bg-border/60 mx-0.5 shrink-0" />
@@ -616,10 +618,10 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                 : "text-muted-foreground hover:text-foreground"
             )}
             onClick={() => setViewMode((v) => (v === "diff" ? "edit" : "diff"))}
-            title="切换并排差异比对视图 (支持普通字符串/日志/JSON)"
+            title={t("dt_json_diff_toggle_title")}
           >
             <GitCompare className="h-3 w-3" />
-            <span>{viewMode === "diff" ? "编辑" : "对比"}</span>
+            <span>{viewMode === "diff" ? t("dt_json_mode_edit") : t("dt_json_mode_diff")}</span>
             {textDiff && textDiff.diffCount > 0 && (
               <span className="ml-0.5 rounded-full bg-amber-500/20 px-1 py-0.2 text-[10px] font-mono text-amber-600 dark:text-amber-400">
                 {textDiff.diffCount}
@@ -632,10 +634,10 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             size="sm"
             className="h-7 px-1.5 text-xs text-muted-foreground hover:text-foreground active:scale-[0.97] transition-all cursor-pointer shrink-0"
             onClick={handleSwap}
-            title="左右两侧内容互换"
+            title={t("dt_json_swap_title")}
           >
             <ArrowLeftRight className="h-3 w-3" />
-            <span className="hidden 2xl:inline">互换</span>
+            <span className="hidden 2xl:inline">{t("dt_json_swap")}</span>
           </Button>
         </div>
 
@@ -646,22 +648,22 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             textDiff.isIdentical ? (
               <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 shrink-0">
                 <CheckCircle2 className="h-3 w-3 shrink-0" />
-                <span>两边一致</span>
+                <span>{t("dt_json_identical")}</span>
               </span>
             ) : (
               <button
                 type="button"
                 onClick={() => setViewMode("diff")}
                 className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 font-medium px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/15 cursor-pointer transition-colors shrink-0"
-                title="点击展开并排差异比对视图"
+                title={t("dt_json_diff_open_title")}
               >
                 <GitCompare className="h-3 w-3 shrink-0" />
-                <span>{textDiff.diffCount} 处差异</span>
+                <span>{t("dt_json_diff_count", { count: textDiff.diffCount })}</span>
               </button>
             )
           ) : (
             <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground px-1.5 py-0.5 shrink-0">
-              <span>输入中...</span>
+              <span>{t("dt_json_typing")}</span>
             </span>
           )}
 
@@ -672,9 +674,9 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             size="sm"
             className="h-7 px-1.5 text-xs text-muted-foreground hover:text-foreground active:scale-[0.97] transition-all cursor-pointer shrink-0"
             onClick={handleLoadSample}
-            title="载入双栏对比示例数据"
+            title={t("dt_json_sample_title")}
           >
-            示例
+            {t("dt_json_sample")}
           </Button>
 
           <Button
@@ -682,9 +684,9 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             size="sm"
             className="h-7 px-1.5 text-xs text-muted-foreground hover:text-destructive active:scale-[0.97] transition-all cursor-pointer shrink-0"
             onClick={handleClearAll}
-            title="清空左右两侧数据"
+            title={t("dt_json_clear_all_title")}
           >
-            清空
+            {t("dt_clear")}
           </Button>
 
           <Button
@@ -692,10 +694,10 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
             size="sm"
             className="h-7 px-2 text-xs gap-1 active:scale-[0.97] transition-all cursor-pointer shadow-2xs shrink-0"
             onClick={handleCopyRight}
-            title="复制右侧 JSON"
+            title={t("dt_json_copy_right_title")}
           >
             {copiedRight ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3 text-muted-foreground" />}
-            <span>{copiedRight ? "已复制" : "复制"}</span>
+            <span>{copiedRight ? t("dt_copied") : t("dt_copy")}</span>
           </Button>
         </div>
       </div>
@@ -719,7 +721,7 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                 <div className="flex items-center gap-1.5 min-w-0 shrink">
                   <span className="flex items-center gap-1 font-medium text-foreground text-[11px] shrink-0 whitespace-nowrap">
                     <span className="h-1.5 w-1.5 rounded-full bg-sky-500 shrink-0" />
-                    原始文本
+                    {t("dt_json_left_header")}
                   </span>
                   <span className="text-[10px] text-muted-foreground tabular-nums truncate whitespace-nowrap" title={leftStats}>
                     ({leftStatsCompact})
@@ -732,27 +734,27 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                     size="sm"
                     className="h-6 px-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer gap-0.5"
                     onClick={handlePasteLeft}
-                    title="从剪贴板粘贴到左侧"
+                    title={t("dt_json_paste_left_title")}
                   >
                     <ClipboardPaste className="h-3 w-3" />
-                    <span className="hidden xl:inline">粘贴</span>
+                    <span className="hidden xl:inline">{t("dt_json_paste")}</span>
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     className="h-6 px-1.5 text-[11px] text-sky-500 hover:text-sky-600 dark:hover:text-sky-400 cursor-pointer gap-0.5 font-medium whitespace-nowrap"
                     onClick={handleSyncToRight}
-                    title="将左侧格式化并同步到右侧"
+                    title={t("dt_json_format_to_right_title")}
                   >
                     <ArrowRight className="h-3 w-3" />
-                    <span className="whitespace-nowrap">格式化到右</span>
+                    <span className="whitespace-nowrap">{t("dt_json_format_to_right")}</span>
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive cursor-pointer"
                     onClick={() => setLeftText("")}
-                    title="清空左侧"
+                    title={t("dt_json_clear_left_title")}
                   >
                     <Trash2 className="h-3 w-3" />
                   </Button>
@@ -761,7 +763,7 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                     size="sm"
                     className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
                     onClick={handleCopyLeft}
-                    title="复制左侧内容"
+                    title={t("dt_json_copy_left_title")}
                   >
                     {copiedLeft ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
                   </Button>
@@ -773,13 +775,13 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                 <textarea
                   value={leftText}
                   onChange={(e) => setLeftText(e.target.value)}
-                  placeholder="在此粘贴或输入原始文本/日志/JSON (左侧)..."
+                  placeholder={t("dt_json_left_placeholder")}
                   spellCheck={false}
                   className="h-full w-full resize-none p-3 font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/40 bg-transparent outline-none"
                 />
                 {leftParseResult.error && (
                   <div className="absolute bottom-2 left-2 right-2 rounded-md bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-[11px] text-amber-600 dark:text-amber-400 backdrop-blur-md truncate shadow-sm">
-                    ℹ️ 提示: 左侧为非标准 JSON（支持作为普通字符串进行并排比对）
+                    {t("dt_json_left_non_json_hint")}
                   </div>
                 )}
               </div>
@@ -792,7 +794,7 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                 <div className="flex items-center gap-1.5 min-w-0 shrink">
                   <span className="flex items-center gap-1 font-medium text-foreground text-[11px] shrink-0 whitespace-nowrap">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-                    对比目标
+                    {t("dt_json_right_header")}
                   </span>
                   <span className="text-[10px] text-muted-foreground tabular-nums truncate whitespace-nowrap" title={rightStats}>
                     ({rightStatsCompact})
@@ -807,17 +809,17 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                     onClick={() => {
                       setLeftText(rightText);
                     }}
-                    title="将右侧内容覆写到左侧"
+                    title={t("dt_json_sync_to_left_title")}
                   >
                     <ArrowLeft className="h-3 w-3" />
-                    <span className="whitespace-nowrap">同步到左</span>
+                    <span className="whitespace-nowrap">{t("dt_json_sync_to_left")}</span>
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive cursor-pointer"
                     onClick={() => setRightText("")}
-                    title="清空右侧"
+                    title={t("dt_json_clear_right_title")}
                   >
                     <Trash2 className="h-3 w-3" />
                   </Button>
@@ -826,7 +828,7 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                     size="sm"
                     className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
                     onClick={handleCopyRight}
-                    title="复制右侧内容"
+                    title={t("dt_json_copy_right_content_title")}
                   >
                     {copiedRight ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
                   </Button>
@@ -838,7 +840,7 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                 <textarea
                   value={rightText}
                   onChange={(e) => setRightText(e.target.value)}
-                  placeholder="在此粘贴对比文本/日志/JSON (右侧)，或点击上方「格式化」将左侧生成到此处..."
+                  placeholder={t("dt_json_right_placeholder")}
                   spellCheck={false}
                   className="h-full w-full resize-none p-3 font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/40 bg-transparent outline-none"
                 />
@@ -848,8 +850,8 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                         <Braces className="h-4 w-4" />
                       </div>
-                      <span className="text-xs font-medium text-foreground">原始数据已就绪</span>
-                      <span className="text-[11px] text-muted-foreground">已填入左侧，点击格式化到右侧或直接比对</span>
+                      <span className="text-xs font-medium text-foreground">{t("dt_json_ready_title")}</span>
+                      <span className="text-[11px] text-muted-foreground">{t("dt_json_ready_desc")}</span>
                       <div className="flex items-center gap-2 mt-1">
                         <Button
                           size="sm"
@@ -857,7 +859,7 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                           onClick={() => handleFormat("both")}
                         >
                           <Braces className="h-3.5 w-3.5" />
-                          <span>格式化到右侧</span>
+                          <span>{t("dt_json_format_to_right_btn")}</span>
                         </Button>
                         <Button
                           variant="outline"
@@ -866,7 +868,7 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                           onClick={() => setViewMode("diff")}
                         >
                           <GitCompare className="h-3.5 w-3.5 text-primary" />
-                          <span>并排对比</span>
+                          <span>{t("dt_json_side_by_side")}</span>
                         </Button>
                       </div>
                     </div>
@@ -874,7 +876,7 @@ export function JsonStudioTool({ initialJson = "" }: JsonStudioToolProps) {
                 )}
                 {rightParseResult.error && (
                   <div className="absolute bottom-2 left-2 right-2 rounded-md bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-[11px] text-amber-600 dark:text-amber-400 backdrop-blur-md truncate shadow-sm">
-                    ℹ️ 提示: 右侧为非标准 JSON（支持作为普通字符串进行并排比对）
+                    {t("dt_json_right_non_json_hint")}
                   </div>
                 )}
               </div>

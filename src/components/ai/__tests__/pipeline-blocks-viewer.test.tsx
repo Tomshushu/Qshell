@@ -1,7 +1,13 @@
+import React from 'react'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { PipelineBlocksViewer } from '../pipeline-blocks-viewer'
+import { I18nProvider } from '@/i18n/i18n-provider'
 import type { ShellPipelineExplainResult } from '@/types/ai'
+
+function renderWithI18n(ui: React.ReactElement) {
+  return render(<I18nProvider>{ui}</I18nProvider>)
+}
 
 describe('PipelineBlocksViewer Component', () => {
   afterEach(cleanup)
@@ -53,7 +59,7 @@ describe('PipelineBlocksViewer Component', () => {
   }
 
   it('renders pipeline summary, step count, and safety banner', () => {
-    render(<PipelineBlocksViewer data={mockData} />)
+    renderWithI18n(<PipelineBlocksViewer data={mockData} />)
 
     expect(screen.getByText('指令乐高积木式拆解')).toBeDefined()
     expect(screen.getByText('4 个流转步骤')).toBeDefined()
@@ -62,7 +68,7 @@ describe('PipelineBlocksViewer Component', () => {
   })
 
   it('renders each lego step block with correct badges and actions', () => {
-    render(<PipelineBlocksViewer data={mockData} />)
+    renderWithI18n(<PipelineBlocksViewer data={mockData} />)
 
     expect(screen.getByTestId('lego-step-1')).toBeDefined()
     expect(screen.getByTestId('lego-step-2')).toBeDefined()
@@ -88,14 +94,14 @@ describe('PipelineBlocksViewer Component', () => {
         },
       ],
     }
-    render(<PipelineBlocksViewer data={dangerousData} />)
+    renderWithI18n(<PipelineBlocksViewer data={dangerousData} />)
     expect(screen.getByText(/警告：该指令包含写操作\/修改\/删除行为/)).toBeDefined()
     expect(screen.getByText('包含直接删除或修改操作')).toBeDefined()
   })
 
   it('supports terminal injection button callback', () => {
     const onCopyToTerminal = vi.fn()
-    render(<PipelineBlocksViewer data={mockData} onCopyToTerminal={onCopyToTerminal} />)
+    renderWithI18n(<PipelineBlocksViewer data={mockData} onCopyToTerminal={onCopyToTerminal} />)
 
     const injectBtn = screen.getByText('输入至当前终端')
     fireEvent.click(injectBtn)

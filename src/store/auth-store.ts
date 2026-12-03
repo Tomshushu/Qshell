@@ -10,6 +10,7 @@ import {
 } from '@/lib/supabase'
 import { isTauri } from '@/services/api'
 import { useTransferQueueStore } from '@/store/transfer-queue-store'
+import { translate } from '@/i18n'
 
 export interface AuthState {
   user: User | null
@@ -94,7 +95,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signInWithPassword: async (email, password) => {
     const client = getSupabaseClient()
     if (!client) {
-      return { error: '未配置 Supabase 服务，请在设置中配置' }
+      return { error: translate('auth_dlg_supabase_not_configured') }
     }
     set({ isLoading: true })
     try {
@@ -122,7 +123,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signUpWithPassword: async (email, password) => {
     const client = getSupabaseClient()
     if (!client) {
-      return { error: '未配置 Supabase 服务，请在设置中配置' }
+      return { error: translate('auth_dlg_supabase_not_configured') }
     }
     set({ isLoading: true })
     try {
@@ -154,7 +155,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signInWithOtp: async (email) => {
     const client = getSupabaseClient()
     if (!client) {
-      return { error: '未配置 Supabase 服务，请在设置中配置' }
+      return { error: translate('auth_dlg_supabase_not_configured') }
     }
     set({ isLoading: true })
     try {
@@ -180,7 +181,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   verifyOtp: async (email, token, type = 'email') => {
     const client = getSupabaseClient()
     if (!client) {
-      return { error: '未配置 Supabase 服务，请在设置中配置' }
+      return { error: translate('auth_dlg_supabase_not_configured') }
     }
     set({ isLoading: true })
     try {
@@ -209,7 +210,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   resetPasswordForEmail: async (email) => {
     const client = getSupabaseClient()
     if (!client) {
-      return { error: '未配置 Supabase 服务，请在设置中配置' }
+      return { error: translate('auth_dlg_supabase_not_configured') }
     }
     set({ isLoading: true })
     try {
@@ -231,7 +232,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   resendVerificationEmail: async (email) => {
     const client = getSupabaseClient()
     if (!client) {
-      return { error: '未配置 Supabase 服务，请在设置中配置' }
+      return { error: translate('auth_dlg_supabase_not_configured') }
     }
     set({ isLoading: true })
     try {
@@ -253,7 +254,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signInWithGitHub: async () => {
     const client = getSupabaseClient()
     if (!client) {
-      return { error: '未配置 Supabase 服务，请在设置中配置' }
+      return { error: translate('auth_dlg_supabase_not_configured') }
     }
     set({ isLoading: true })
     try {
@@ -281,7 +282,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             }
             const oauthWin = new WebviewWindow('qshell-oauth', {
               url: data.url,
-              title: 'GitHub 账号授权登录',
+              title: translate('auth_dlg_github_oauth_title'),
               width: 520,
               height: 720,
               center: true,
@@ -308,7 +309,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setSessionFromToken: async (tokenPayload: string) => {
     const client = getSupabaseClient()
     if (!client) {
-      return { error: '未配置 Supabase 服务，请在设置中配置' }
+      return { error: translate('auth_dlg_supabase_not_configured') }
     }
     set({ isLoading: true })
     try {
@@ -339,7 +340,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       if (!accessToken) {
         set({ isLoading: false })
-        return { error: '未检测到有效的访问令牌 (access_token)' }
+        return { error: translate('auth_dlg_invalid_access_token') }
       }
 
       const { data, error } = await client.auth.setSession({
@@ -367,7 +368,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   updatePassword: async (newPassword: string) => {
     const client = getSupabaseClient()
     if (!client) {
-      return { error: '未配置 Supabase 服务，请在设置中配置' }
+      return { error: translate('auth_dlg_supabase_not_configured') }
     }
     set({ isLoading: true })
     try {

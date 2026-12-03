@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User, type Session } from '@supabase/supabase-js'
+import { translate } from '@/i18n'
 
 export const CUSTOM_SUPABASE_URL_KEY = 'qshell_custom_supabase_url'
 export const CUSTOM_SUPABASE_ANON_KEY = 'qshell_custom_supabase_anon_key'
@@ -136,7 +137,7 @@ export async function testSupabaseConnection(
     const trimmedUrl = normalizeSupabaseUrl(url)
     const trimmedKey = anonKey.trim()
     if (!trimmedUrl || !trimmedKey) {
-      return { success: false, error: 'URL 或 API Key 不能为空' }
+      return { success: false, error: translate('auth_dlg_err_empty_url_key') }
     }
     new URL(trimmedUrl)
 
@@ -165,7 +166,7 @@ export async function testSupabaseConnection(
  * 将 Supabase Auth 返回的英文错误信息转换为友好的中文化错误提示
  */
 export function formatAuthError(err: unknown): string {
-  if (!err) return '未知认证错误'
+  if (!err) return translate('auth_dlg_err_unknown')
   const message =
     typeof err === 'string'
       ? err
@@ -173,50 +174,50 @@ export function formatAuthError(err: unknown): string {
   const lower = message.toLowerCase()
 
   if (lower.includes('invalid login credentials')) {
-    return '邮箱或密码不正确，请重新输入'
+    return translate('auth_dlg_err_invalid_credentials')
   }
   if (lower.includes('email not confirmed')) {
-    return '该邮箱尚未完成验证，请查收邮件完成激活，或使用验证码登录'
+    return translate('auth_dlg_err_email_not_confirmed')
   }
   if (lower.includes('user already registered')) {
-    return '该邮箱已被注册，请直接登录或找回密码'
+    return translate('auth_dlg_err_already_registered')
   }
   if (lower.includes('password should be at least')) {
-    return '密码长度不能少于 6 位'
+    return translate('auth_dlg_err_pwd_min_length')
   }
   if (lower.includes('signup requires a valid password')) {
-    return '请设置有效的密码（至少 6 个字符）'
+    return translate('auth_dlg_err_pwd_valid')
   }
   if (lower.includes('token has expired') || lower.includes('otp expired')) {
-    return '验证码已过期，请重新获取'
+    return translate('auth_dlg_err_otp_expired')
   }
   if (lower.includes('invalid token') || lower.includes('token is invalid')) {
-    return '验证码不正确，请仔细核对后重新输入'
+    return translate('auth_dlg_err_otp_invalid')
   }
   if (lower.includes('email link is invalid or has expired')) {
-    return '登录链接已失效或过期，请重新申请'
+    return translate('auth_dlg_err_link_expired')
   }
   if (lower.includes('error sending') || lower.includes('smtp')) {
-    return '邮件发送服务暂时不可用，请稍后再试或检查 Supabase 邮件设置'
+    return translate('auth_dlg_err_email_service')
   }
   if (
     lower.includes('rate limit') ||
     lower.includes('over_email_send_rate_limit') ||
     lower.includes('only request this once every')
   ) {
-    return '请求过于频繁，请稍候 60 秒后再试'
+    return translate('auth_dlg_err_rate_limit')
   }
   if (lower.includes('user not found')) {
-    return '未找到该邮箱对应的账号，请先注册'
+    return translate('auth_dlg_err_user_not_found')
   }
   if (lower.includes('signups not allowed')) {
-    return '当前服务暂未开放新用户注册'
+    return translate('auth_dlg_err_signups_disabled')
   }
   if (lower.includes('network') || lower.includes('failed to fetch')) {
-    return '网络连接失败，请检查网络或 Supabase 服务的可用性'
+    return translate('auth_dlg_err_network')
   }
   if (lower.includes('unable to validate email address')) {
-    return '邮箱格式不正确，请输入有效的邮箱地址'
+    return translate('auth_dlg_err_invalid_email')
   }
 
   return message

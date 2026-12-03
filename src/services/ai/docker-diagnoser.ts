@@ -10,6 +10,8 @@
  * 4. 离线即时归因生成器：在离线或无 API Key 场景下一秒直出专业归因报告与调优命令。
  */
 
+import { translate } from '@/i18n'
+
 export interface DockerDiagnosisParams {
   serverId: string
   containerId: string
@@ -70,7 +72,7 @@ export function parseContainerExitCode(
  */
 export function formatMemoryLimit(bytes?: number): string {
   if (!bytes || bytes <= 0 || bytes > 1024 * 1024 * 1024 * 1024 * 1024) {
-    return '未设置上限 (使用宿主机全部内存)'
+    return translate('ai_svc_docker_mem_unlimited')
   }
   const GB = 1024 * 1024 * 1024
   const MB = 1024 * 1024
@@ -99,10 +101,12 @@ export function getExitCodeHeuristics(
       return {
         code: 137,
         signalName: 'SIGKILL (9)',
-        title: 'Linux 内核 OOM Killer 强杀',
-        rootCause: `容器内存消耗超出限制${memoryLimit ? ` (${formatMemoryLimit(memoryLimit)})` : ''}，触发系统 OOM Killer 强制发送 SIGKILL 终止进程`,
+        title: translate('ai_svc_docker_oom_null_title'),
+        rootCause: memoryLimit
+          ? translate('ai_svc_docker_oom_null_root_limit', { limit: formatMemoryLimit(memoryLimit) })
+          : translate('ai_svc_docker_oom_null_root_nolimit'),
         isOom: true,
-        suggestion: '调大容器的内存配额 (limits.memory)，或排查容器内部进程是否存在内存泄漏、JVM 堆配置过高等问题。',
+        suggestion: translate('ai_svc_docker_oom_null_suggestion'),
         recommendedCommands: [
           'dmesg -T | grep -E -i "oom|killed process" | tail -n 20',
           'docker inspect {{CONTAINER_ID}} --format \'{{.State.OOMKilled}}\'',
@@ -118,12 +122,12 @@ export function getExitCodeHeuristics(
       return {
         code: 137,
         signalName: 'SIGKILL (9)',
-        title: '强制杀掉 (SIGKILL 137)',
+        title: translate('ai_svc_docker_137_title'),
         rootCause: oomKilled
-          ? `容器超出设置的内存配额 (${formatMemoryLimit(memoryLimit)})，被 Linux 内核 OOM Killer 强制杀掉`
-          : `容器超出内存配额被 Linux 内核 OOM Killer 强制杀掉，或者在执行 docker stop 时超过优雅停止宽限期 (默认 10s) 被系统强杀`,
+          ? translate('ai_svc_docker_137_root_oom', { limit: formatMemoryLimit(memoryLimit) })
+          : translate('ai_svc_docker_137_root_other'),
         isOom: true,
-        suggestion: '优先检查容器与宿主机内存使用情况，调大 limits.memory 配额，或排查应用内存泄漏。',
+        suggestion: translate('ai_svc_docker_137_suggestion'),
         recommendedCommands: [
           'dmesg -T | grep -E -i "oom|killed process" | tail -n 20',
           'docker inspect {{CONTAINER_ID}} --format \'OOMKilled: {{.State.OOMKilled}}, ExitCode: {{.State.ExitCode}}\'',
@@ -135,10 +139,10 @@ export function getExitCodeHeuristics(
       return {
         code: 127,
         signalName: 'Command Not Found',
-        title: '命令或启动文件不存在 (127)',
-        rootCause: '容器启动入口 (ENTRYPOINT / CMD) 指定的可执行文件或脚本在镜像内部不存在 (No such file or directory)。',
+        title: translate('ai_svc_docker_127_title'),
+        rootCause: translate('ai_svc_docker_127_root'),
         isOom: false,
-        suggestion: '检查 Dockerfile 中的 ENTRYPOINT/CMD 路径拼写是否正确，或注意 Alpine 等轻量镜像默认不带 bash (仅 /bin/sh) 且缺少 glibc。',
+        suggestion: translate('ai_svc_docker_127_suggestion'),
         recommendedCommands: [
           'docker inspect {{CONTAINER_ID}} --format \'Path: {{.Path}}, Args: {{.Args}}\'',
           'docker run --rm -it {{IMAGE}} sh',
@@ -149,10 +153,10 @@ export function getExitCodeHeuristics(
       return {
         code: 126,
         signalName: 'Permission Denied / Exec Format Error',
-        title: '权限不足或架构不兼容 (126)',
-        rootCause: '启动脚本缺少可执行权限 (+x)，或镜像的 CPU 架构与宿主机不兼容 (如在 ARM64 机器上运行纯 x86_64 二进制)。',
+        title: translate('ai_svc_docker_126_title'),
+        rootCause: translate('ai_svc_docker_126_root'),
         isOom: false,
-        suggestion: '给入口脚本增加执行权限 (chmod +x entrypoint.sh)，或在构建/拉取镜像时指定平台架构 (--platform linux/amd64)。',
+        suggestion: translate('ai_svc_docker_126_suggestion'),
         recommendedCommands: [
           'docker inspect {{CONTAINER_ID}} --format \'Platform: {{.Platform}}, Architecture: {{.Image}}\'',
         ],
@@ -162,10 +166,10 @@ export function getExitCodeHeuristics(
       return {
         code: 1,
         signalName: 'Application Error',
-        title: '应用自身致命异常 (1)',
-        rootCause: '应用程序抛出未捕获的严重运行时异常 (Runtime Exception)、配置文件解析失败或依赖的外部服务连通超时退出。',
+        title: translate('ai_svc_docker_1_title'),
+        rootCause: translate('ai_svc_docker_1_root'),
         isOom: false,
-        suggestion: '查看容器退出前的最后 30 行日志堆栈，定位首个报错 Traceback 或配置文件语法错误。',
+        suggestion: translate('ai_svc_docker_1_suggestion'),
         recommendedCommands: [
           'docker logs --tail 50 {{CONTAINER_ID}}',
         ],
@@ -175,10 +179,10 @@ export function getExitCodeHeuristics(
       return {
         code: 139,
         signalName: 'SIGSEGV (11)',
-        title: '内存段错误 (SIGSEGV 139)',
-        rootCause: '应用程序触发段错误 (Segmentation Fault / Core Dump)，通常由 C/C++ 底层依赖库非法访问内存指针或堆栈溢出引起。',
+        title: translate('ai_svc_docker_139_title'),
+        rootCause: translate('ai_svc_docker_139_root'),
         isOom: false,
-        suggestion: '检查容器内 Native 模块、第三方扩展库 (如 libssl, glibc) 的兼容性与核心转储文件。',
+        suggestion: translate('ai_svc_docker_139_suggestion'),
         recommendedCommands: [
           'docker logs --tail 50 {{CONTAINER_ID}}',
         ],
@@ -188,10 +192,10 @@ export function getExitCodeHeuristics(
       return {
         code: 143,
         signalName: 'SIGTERM (15)',
-        title: '优雅终止信号 (SIGTERM 143)',
-        rootCause: '容器接收到系统的正常终止信号并优雅停止退出 (通常是人为执行 docker stop 或编排系统缩容调度触发)。',
+        title: translate('ai_svc_docker_143_title'),
+        rootCause: translate('ai_svc_docker_143_root'),
         isOom: false,
-        suggestion: '此退出码一般代表正常停止，若属非预期停止，请检查宿主机重启记录或外部自动化重启脚本。',
+        suggestion: translate('ai_svc_docker_143_suggestion'),
         recommendedCommands: [
           'docker inspect {{CONTAINER_ID}} --format \'FinishedAt: {{.State.FinishedAt}}\'',
         ],
@@ -201,10 +205,10 @@ export function getExitCodeHeuristics(
       return {
         code: 2,
         signalName: 'Misuse of Shell Builtins',
-        title: 'Shell 语法或参数错误 (2)',
-        rootCause: '启动命令中包含不合法的 Shell 参数或内置关键字调用错误。',
+        title: translate('ai_svc_docker_2_title'),
+        rootCause: translate('ai_svc_docker_2_root'),
         isOom: false,
-        suggestion: '检查容器启动参数与环境变量传参，避免未转义的特殊字符。',
+        suggestion: translate('ai_svc_docker_2_suggestion'),
         recommendedCommands: [
           'docker inspect {{CONTAINER_ID}} --format \'Args: {{.Args}}\'',
         ],
@@ -214,10 +218,10 @@ export function getExitCodeHeuristics(
       return {
         code: exitCode,
         signalName: `Exit Code ${exitCode}`,
-        title: `异常退出码 (${exitCode})`,
-        rootCause: `容器异常退出，退出码为 ${exitCode}。`,
+        title: translate('ai_svc_docker_default_title', { code: exitCode }),
+        rootCause: translate('ai_svc_docker_default_root', { code: exitCode }),
         isOom: false,
-        suggestion: '结合容器最后 30 行日志与退出码定位具体异常原因。',
+        suggestion: translate('ai_svc_docker_default_suggestion'),
         recommendedCommands: [
           'docker logs --tail 50 {{CONTAINER_ID}}',
         ],
@@ -233,34 +237,34 @@ export function buildDockerDiagnosisPrompt(params: DockerDiagnosisParams): strin
   const code = params.exitCode ?? exitCodeInfo.exitCode
   const heuristic = getExitCodeHeuristics(code, params.oomKilled, params.memoryLimit)
 
-  let prompt = `请帮我诊断 Docker 容器【${params.containerName}】的异常退出根因与处置方案：\n`
-  prompt += `- 容器 ID: \`${params.containerId.slice(0, 12)}\`\n`
-  prompt += `- 容器镜像: \`${params.image}\`\n`
-  prompt += `- 当前状态: **${params.status}**`
+  let prompt = translate('ai_svc_docker_prompt_intro', { name: params.containerName }) + '\n'
+  prompt += translate('ai_svc_docker_prompt_id', { id: params.containerId.slice(0, 12) }) + '\n'
+  prompt += translate('ai_svc_docker_prompt_image', { image: params.image }) + '\n'
+  prompt += translate('ai_svc_docker_prompt_status', { status: params.status })
   if (code !== null && code !== undefined) {
-    prompt += ` (退出码: \`${code}\`)`
+    prompt += translate('ai_svc_docker_prompt_exit_code', { code })
   }
   prompt += '\n'
 
   if (params.oomKilled) {
-    prompt += `- 内核 OOM 标记: **OOMKilled: true (已被内核强杀)**\n`
+    prompt += translate('ai_svc_docker_prompt_oom') + '\n'
   }
   if (params.memoryLimit && params.memoryLimit > 0) {
-    prompt += `- 内存配额限制: **${formatMemoryLimit(params.memoryLimit)}**\n`
+    prompt += translate('ai_svc_docker_prompt_mem_limit', { limit: formatMemoryLimit(params.memoryLimit) }) + '\n'
   }
 
   if (heuristic) {
-    prompt += `- 退出码特征: **${heuristic.title}**（${heuristic.rootCause}）\n`
+    prompt += translate('ai_svc_docker_prompt_heuristic', { title: heuristic.title, rootCause: heuristic.rootCause }) + '\n'
   }
 
-  prompt += '\n【最后 30 行容器日志切片】：\n'
+  prompt += '\n' + translate('ai_svc_docker_prompt_logs_header') + '\n'
   if (params.logsSnippet && params.logsSnippet.trim()) {
     prompt += '```log\n' + params.logsSnippet.trim() + '\n```\n'
   } else {
-    prompt += '*(未截取到标准输出日志，通常为启动瞬死或日志已清空)*\n'
+    prompt += translate('ai_svc_docker_prompt_no_logs') + '\n'
   }
 
-  prompt += '\n请在回答的正文第一行直接给出清晰明确的【退出根因归因结论】，并给出安全有效的修复调优建议与命令。'
+  prompt += '\n' + translate('ai_svc_docker_prompt_footer')
   return prompt
 }
 
@@ -276,25 +280,28 @@ export function generateOfflineDockerDiagnosis(params: DockerDiagnosisParams): s
   const memStr = formatMemoryLimit(params.memoryLimit)
 
   if (code === 137 || params.oomKilled) {
-    const memClause = params.memoryLimit && params.memoryLimit > 0
-      ? `超出 **${memStr}** 内存限额`
-      : '内存超限'
+    const intro = params.memoryLimit && params.memoryLimit > 0
+      ? translate('ai_svc_docker_offline_137_intro_limit', { name: params.containerName, limit: memStr })
+      : translate('ai_svc_docker_offline_137_intro_nolimit', { name: params.containerName })
+    const trigger = params.oomKilled
+      ? translate('ai_svc_docker_offline_137_trigger_oom')
+      : translate('ai_svc_docker_offline_137_trigger_cgroup')
     return (
-      `经现场即时归因诊断，容器 **【${params.containerName}】** 因${memClause}被 Linux 内核 **SIGKILL (137)** 强制杀掉，建议调大 limits.memory 配额。\n\n` +
-      `### 🔍 根因溯源分析\n` +
-      `- **异常退出码**：\`137\`（\`128 + 9\`，即操作系统内核向进程下发了不可被捕获的强制杀绝信号 \`SIGKILL\`）；\n` +
-      `- **触发机制**：${params.oomKilled ? 'Docker 守护进程明确标记了 `OOMKilled: true`。' : '容器瞬间物理内存 (RSS) 飙升击穿了 Cgroup 配额。'}\n` +
-      `- **配置现状**：当前容器内存上限为 \`${memStr}\`。\n\n` +
-      `### 🛡️ 处置建议与调优指令\n` +
-      `1. **查看内核 OOM 真实拦截记录**：\n` +
+      `${intro}\n\n` +
+      `${translate('ai_svc_docker_offline_heading_root')}\n` +
+      `${translate('ai_svc_docker_offline_137_exit_code')}\n` +
+      `${translate('ai_svc_docker_offline_trigger_line', { trigger })}\n` +
+      `${translate('ai_svc_docker_offline_137_mem_cfg', { limit: memStr })}\n\n` +
+      `${translate('ai_svc_docker_offline_heading_actions')}\n` +
+      `${translate('ai_svc_docker_offline_137_step1')}\n` +
       `\`\`\`bash\n` +
       `dmesg -T | grep -E -i "oom|killed process" | tail -n 20\n` +
       `\`\`\`\n` +
-      `2. **动态在线调大容器内存配额**（无需删除容器）：\n` +
+      `${translate('ai_svc_docker_offline_137_step2')}\n` +
       `\`\`\`bash\n` +
       `docker update -m 1G --memory-swap 2G ${params.containerName}\n` +
       `\`\`\`\n` +
-      `3. **重新启动容器并持续观察**：\n` +
+      `${translate('ai_svc_docker_offline_137_step3')}\n` +
       `\`\`\`bash\n` +
       `docker start ${params.containerName}\n` +
       `\`\`\``
@@ -303,16 +310,16 @@ export function generateOfflineDockerDiagnosis(params: DockerDiagnosisParams): s
 
   if (code === 127) {
     return (
-      `经现场即时归因诊断，容器 **【${params.containerName}】** 因启动命令未找到被系统以 **127 (Command Not Found)** 终止退出。\n\n` +
-      `### 🔍 根因溯源分析\n` +
-      `- **异常退出码**：\`127\`；\n` +
-      `- **触发机制**：镜像内部找不到 ENTRYPOINT 或 CMD 指定的可执行文件或脚本路径（常见于路径写错、文件未拷贝或轻量镜像缺失运行环境）。\n\n` +
-      `### 🛡️ 处置建议与调试指令\n` +
-      `1. **临时以交互模式进入基础镜像排查**：\n` +
+      `${translate('ai_svc_docker_offline_127_intro', { name: params.containerName })}\n\n` +
+      `${translate('ai_svc_docker_offline_heading_root')}\n` +
+      `- **${translate('ai_svc_docker_offline_exit_code_label')}**：\`127\`；\n` +
+      `${translate('ai_svc_docker_offline_127_trigger')}\n\n` +
+      `${translate('ai_svc_docker_offline_heading_debug')}\n` +
+      `${translate('ai_svc_docker_offline_127_step1')}\n` +
       `\`\`\`bash\n` +
       `docker run --rm -it ${params.image} sh\n` +
       `\`\`\`\n` +
-      `2. **检查启动参数与文件路径**：\n` +
+      `${translate('ai_svc_docker_offline_127_step2')}\n` +
       `\`\`\`bash\n` +
       `docker inspect ${shortId} --format 'Entrypoint: {{.Path}}, Args: {{.Args}}'\n` +
       `\`\`\``
@@ -321,21 +328,21 @@ export function generateOfflineDockerDiagnosis(params: DockerDiagnosisParams): s
 
   if (code === 126) {
     return (
-      `经现场即时归因诊断，容器 **【${params.containerName}】** 因启动文件缺少执行权限或架构不兼容被系统以 **126 (Permission Denied)** 终止退出。\n\n` +
-      `### 🔍 根因溯源分析\n` +
-      `- **异常退出码**：\`126\`；\n` +
-      `- **触发机制**：目标启动脚本没有 \`+x\` 执行权限，或宿主机 CPU 架构（如 ARM vs x86）与镜像二进制架构不匹配。\n\n` +
-      `### 🛡️ 处置建议\n` +
-      `1. 检查构建镜像时的脚本权限：\`chmod +x /entrypoint.sh\`；\n` +
-      `2. 若架构跨平台，运行/构建时显式指定：\`--platform linux/amd64\`。`
+      `${translate('ai_svc_docker_offline_126_intro', { name: params.containerName })}\n\n` +
+      `${translate('ai_svc_docker_offline_heading_root')}\n` +
+      `- **${translate('ai_svc_docker_offline_exit_code_label')}**：\`126\`；\n` +
+      `${translate('ai_svc_docker_offline_126_trigger')}\n\n` +
+      `${translate('ai_svc_docker_offline_heading_advice')}\n` +
+      `${translate('ai_svc_docker_offline_126_step1')}\n` +
+      `${translate('ai_svc_docker_offline_126_step2')}`
     )
   }
 
   if (code === 1) {
     return (
-      `经现场即时归因诊断，容器 **【${params.containerName}】** 触发未捕获的严重运行时异常以 **Exit Code 1** 崩溃退出。\n\n` +
-      `### 🔍 根因排查指引\n` +
-      `结合退出前截获的日志，程序已抛出 Fatal Error 或配置文件解析异常。建议执行下方命令抓取完整异常堆栈：\n` +
+      `${translate('ai_svc_docker_offline_1_intro', { name: params.containerName })}\n\n` +
+      `${translate('ai_svc_docker_offline_heading_guide')}\n` +
+      `${translate('ai_svc_docker_offline_1_body')}\n` +
       `\`\`\`bash\n` +
       `docker logs --tail 100 ${params.containerName}\n` +
       `\`\`\``
@@ -343,11 +350,14 @@ export function generateOfflineDockerDiagnosis(params: DockerDiagnosisParams): s
   }
 
   // 通用兜底
+  const intro = code !== null
+    ? translate('ai_svc_docker_offline_fallback_intro_code', { name: params.containerName, status: params.status, code })
+    : translate('ai_svc_docker_offline_fallback_intro_nocode', { name: params.containerName, status: params.status })
   return (
-    `经现场即时归因诊断，容器 **【${params.containerName}】** 状态为 **${params.status}**${code !== null ? `（退出码：\`${code}\`）` : ''}。\n\n` +
-    `> 💡 **核心提示**：${heuristic?.rootCause || '容器发生非正常停机退出。'}\n` +
-    `> 🛡️ **排查建议**：${heuristic?.suggestion || '请检查容器最后输出日志与系统状态。'}\n\n` +
-    `建议运行只读命令查看详情：\n` +
+    `${intro}\n\n` +
+    `${translate('ai_svc_docker_offline_fallback_tip', { rootCause: heuristic?.rootCause || translate('ai_svc_docker_offline_fallback_default_root') })}\n` +
+    `${translate('ai_svc_docker_offline_fallback_advice', { suggestion: heuristic?.suggestion || translate('ai_svc_docker_offline_fallback_default_suggestion') })}\n\n` +
+    `${translate('ai_svc_docker_offline_fallback_cmd_label')}\n` +
     `\`\`\`bash\n` +
     `docker logs --tail 50 ${params.containerName}\n` +
     `\`\`\``

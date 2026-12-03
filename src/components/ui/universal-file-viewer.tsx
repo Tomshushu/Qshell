@@ -31,6 +31,7 @@ import { LogViewer } from '@/components/ui/log-viewer'
 import { ArchiveViewer } from '@/components/ui/archive-viewer'
 import { HexViewer } from '@/components/ui/hex-viewer'
 import { useAppStore } from '@/store'
+import { useTranslation } from '@/i18n'
 
 export interface UniversalFileViewerProps {
   /** 文件原始数据或访问地址 (支持 Uint8Array, ArrayBuffer, Blob, 字符串 data URL) */
@@ -130,6 +131,7 @@ export function UniversalFileViewer({
   onLoadRange,
   hideModeSwitcher = false,
 }: UniversalFileViewerProps) {
+  const { t } = useTranslation()
   // 暗黑/明亮主题精准同步：优先继承应用全局主题，确保工具栏与视口背景随系统或设置实时响应
   const appTheme = useAppStore((s) => s.theme)
   const resolvedTheme: 'light' | 'dark' = useMemo(() => {
@@ -304,7 +306,7 @@ export function UniversalFileViewer({
   if (!hasData) {
     return (
       <div className={cn('w-full h-full flex items-center justify-center text-muted-foreground text-sm', className)}>
-        暂无可预览的文件数据
+        {t('viewer_no_preview_data')}
       </div>
     )
   }
@@ -343,7 +345,7 @@ export function UniversalFileViewer({
     if (!fileSource) {
       return (
         <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm">
-          暂无可预览的文件数据
+          {t('viewer_no_preview_data')}
         </div>
       )
     }
@@ -379,7 +381,7 @@ export function UniversalFileViewer({
           <div
             className="inline-flex items-center rounded-md border border-border/60 bg-background p-0.5 shrink-0"
             role="group"
-            aria-label="预览模式切换"
+            aria-label={t('viewer_preview_mode_switch')}
           >
             <button
               type="button"
@@ -393,7 +395,7 @@ export function UniversalFileViewer({
               )}
             >
               <Eye className="h-3 w-3" />
-              <span>预览</span>
+              <span>{t('viewer_preview')}</span>
             </button>
             <button
               type="button"
