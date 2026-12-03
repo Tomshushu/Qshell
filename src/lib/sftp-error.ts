@@ -122,54 +122,54 @@ function deduplicateError(msg: string): string {
 function translateErrorPatterns(msg: string): string {
   const translations: Array<[RegExp, string]> = [
     // 权限相关
-    [/Permission denied/gi, '权限不足'],
-    [/Operation not permitted/gi, '操作不允许'],
-    [/Access denied/gi, '访问被拒绝'],
-    [/Auth(?:entication)?(?:\s+)?failed/gi, '认证失败'],
+    [/Permission denied/gi, 'sftp_ui_err_permission_denied'],
+    [/Operation not permitted/gi, 'sftp_ui_err_op_not_permitted'],
+    [/Access denied/gi, 'sftp_ui_err_access_denied'],
+    [/Auth(?:entication)?(?:\s+)?failed/gi, 'sftp_ui_err_auth_failed'],
 
     // 文件/目录相关
-    [/No such file(?:\s+or\s+directory)?/gi, '文件或目录不存在'],
-    [/File (?:already\s+)?exists/gi, '文件已存在'],
-    [/Directory not empty/gi, '目录不为空'],
-    [/Not a directory/gi, '不是目录'],
-    [/Not a regular file/gi, '不是普通文件'],
-    [/File name too long/gi, '文件名过长'],
-    [/Read-only file system/gi, '文件系统为只读'],
+    [/No such file(?:\s+or\s+directory)?/gi, 'sftp_ui_err_no_such_file'],
+    [/File (?:already\s+)?exists/gi, 'sftp_ui_err_file_exists'],
+    [/Directory not empty/gi, 'sftp_ui_err_dir_not_empty'],
+    [/Not a directory/gi, 'sftp_ui_err_not_directory'],
+    [/Not a regular file/gi, 'sftp_ui_err_not_regular_file'],
+    [/File name too long/gi, 'sftp_ui_err_name_too_long'],
+    [/Read-only file system/gi, 'sftp_ui_err_read_only_fs'],
 
     // 连接相关
-    [/Connection\s+reset(?:\s+by\s+peer)?/gi, '连接被重置'],
-    [/Connection\s+(?:closed|refused)/gi, '连接被拒绝'],
-    [/Disconnected/gi, '连接已断开'],
-    [/(?:Connection\s+)?[Tt]imed?\s*out/gi, '连接超时'],
-    [/Network unreachable/gi, '网络不可达'],
-    [/Host key mismatch/gi, '主机密钥不匹配'],
+    [/Connection\s+reset(?:\s+by\s+peer)?/gi, 'sftp_ui_err_conn_reset'],
+    [/Connection\s+(?:closed|refused)/gi, 'sftp_ui_err_conn_refused'],
+    [/Disconnected/gi, 'sftp_ui_err_disconnected'],
+    [/(?:Connection\s+)?[Tt]imed?\s*out/gi, 'sftp_ui_err_conn_timeout'],
+    [/Network unreachable/gi, 'sftp_ui_err_net_unreachable'],
+    [/Host key mismatch/gi, 'sftp_ui_err_host_key_mismatch'],
 
     // 磁盘/资源相关
-    [/No space left on device/gi, '磁盘空间不足'],
-    [/Quota exceeded/gi, '磁盘配额已满'],
-    [/Too many (?:open files|links)/gi, '打开文件过多'],
+    [/No space left on device/gi, 'sftp_ui_err_no_space'],
+    [/Quota exceeded/gi, 'sftp_ui_err_quota_exceeded'],
+    [/Too many (?:open files|links)/gi, 'sftp_ui_err_too_many_files'],
 
     // 解压相关
-    [/ZIP extraction requires unzip, bsdtar, or python3/gi, '服务器缺少 ZIP 解压工具（unzip、bsdtar 或 python3）'],
-    [/TAR extraction requires tar, bsdtar, or python3/gi, '服务器缺少 TAR 解压工具（tar、bsdtar 或 python3）'],
-    [/7z extraction requires 7z, 7zz, or bsdtar/gi, '服务器缺少 7z 解压工具（7z、7zz 或 bsdtar）'],
-    [/RAR extraction requires unrar, 7z, 7zz, or bsdtar/gi, '服务器缺少 RAR 解压工具（unrar、7z、7zz 或 bsdtar）'],
-    [/(?:Required extraction tool is unavailable|Archive validation failed)/gi, '压缩包校验失败或服务器缺少解压工具'],
-    [/Extraction failed/gi, '解压失败'],
-    [/DAV file is not a standard ZIP archive; it may be a device-specific firmware container/gi, '该 DAV 文件不是标准 ZIP 压缩包，可能是设备厂商的专有固件格式，无法使用普通 ZIP 工具解压'],
-    [/Archive extension does not match the actual file format/gi, '文件扩展名与实际压缩格式不匹配'],
-    [/Administrator privileges are required to install extraction tools/gi, '安装解压工具需要管理员权限；请使用 root 登录或为当前用户配置免密 sudo'],
-    [/No supported package manager was found/gi, '未找到支持的包管理器，无法自动安装解压工具'],
-    [/Tool installation failed/gi, '解压工具安装失败'],
+    [/ZIP extraction requires unzip, bsdtar, or python3/gi, 'sftp_ui_err_missing_zip_tool'],
+    [/TAR extraction requires tar, bsdtar, or python3/gi, 'sftp_ui_err_missing_tar_tool'],
+    [/7z extraction requires 7z, 7zz, or bsdtar/gi, 'sftp_ui_err_missing_7z_tool'],
+    [/RAR extraction requires unrar, 7z, 7zz, or bsdtar/gi, 'sftp_ui_err_missing_rar_tool'],
+    [/(?:Required extraction tool is unavailable|Archive validation failed)/gi, 'sftp_ui_err_archive_validation'],
+    [/Extraction failed/gi, 'sftp_ui_err_extraction_failed'],
+    [/DAV file is not a standard ZIP archive; it may be a device-specific firmware container/gi, 'sftp_ui_err_dav_not_zip'],
+    [/Archive extension does not match the actual file format/gi, 'sftp_ui_err_archive_ext_mismatch'],
+    [/Administrator privileges are required to install extraction tools/gi, 'sftp_ui_err_install_tool_admin'],
+    [/No supported package manager was found/gi, 'sftp_ui_err_no_pkg_manager'],
+    [/Tool installation failed/gi, 'sftp_ui_err_tool_install_failed'],
 
     // 通用
-    [/\bFailure\b/gi, '操作失败'],
-    [/Invalid argument/gi, '参数无效'],
+    [/\bFailure\b/gi, 'sftp_ui_err_failure'],
+    [/Invalid argument/gi, 'sftp_ui_err_invalid_arg'],
   ]
 
   let result = msg
-  for (const [pattern, replacement] of translations) {
-    result = result.replace(pattern, replacement)
+  for (const [pattern, key] of translations) {
+    result = result.replace(pattern, () => translate(key))
   }
 
   return result

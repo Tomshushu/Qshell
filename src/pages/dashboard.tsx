@@ -608,7 +608,7 @@ export function Dashboard() {
     if (!renamingServerId || !renameValue.trim()) return
     const newName = renameValue.trim()
     if (newName.length > 100) {
-      toast.error('服务器名称不能超过 100 个字符')
+      toast.error(t('shell_ui_server_name_too_long'))
       return
     }
     try {
@@ -751,11 +751,11 @@ export function Dashboard() {
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('command-palette:open'))}
-            title={`快捷入口 (${isMac ? '⌘K' : 'Ctrl K'})`}
+            title={`${t('shell_ui_quick_entry')} (${isMac ? '⌘K' : 'Ctrl K'})`}
             className="group/row w-full flex items-center gap-1 h-6 pl-1 pr-1.5 rounded-md text-[11px] transition-colors duration-150 cursor-pointer select-none text-muted-foreground hover:bg-accent/40 hover:text-foreground font-medium"
           >
             <Command className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground/60" />
-            <span className="truncate flex-1 text-left">快捷入口</span>
+            <span className="truncate flex-1 text-left">{t('shell_ui_quick_entry')}</span>
             <kbd className="ml-auto flex-shrink-0 text-[10px] px-1 py-0.5 rounded-md font-mono tabular-nums bg-transparent text-muted-foreground/50 group-hover/row:bg-muted/70 group-hover/row:text-foreground">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
           </button>
           <button
@@ -1408,7 +1408,7 @@ function ServerContextMenu({ children, server, selected, selectedCount, selected
             {isModuleAvailable(server.targetType, 'terminal') && (
               <ContextMenuItem onClick={() => {
                 if (isWindowsTarget(server) && (!server.port || server.port <= 0)) {
-                  toast.warning(t('server_no_ssh_port') || '未配置 SSH 端口')
+                  toast.warning(t('server_no_ssh_port'))
                   return
                 }
                 openTab(server.id, server.name, 'terminal')
@@ -1421,7 +1421,7 @@ function ServerContextMenu({ children, server, selected, selectedCount, selected
               <>
                 <ContextMenuItem onClick={() => {
                   if (isWindowsTarget(server) && (!server.port || server.port <= 0)) {
-                    toast.warning(t('server_no_ssh_port') || '未配置 SSH 端口')
+                    toast.warning(t('server_no_ssh_port'))
                     return
                   }
                   openSftpWithServers([server.id])
@@ -1431,7 +1431,7 @@ function ServerContextMenu({ children, server, selected, selectedCount, selected
                 </ContextMenuItem>
                 <ContextMenuItem onClick={() => {
                   if (isWindowsTarget(server) && (!server.port || server.port <= 0)) {
-                    toast.warning(t('server_no_ssh_port') || '未配置 SSH 端口')
+                    toast.warning(t('server_no_ssh_port'))
                     return
                   }
                   openTab(server.id, server.name, 'files')
@@ -1444,13 +1444,13 @@ function ServerContextMenu({ children, server, selected, selectedCount, selected
             {isModuleAvailable(server.targetType, 'bmc') && (
               <ContextMenuItem onClick={() => openTab(server.id, server.name, 'bmc')}>
                 <ServerCog className="h-4 w-4" />
-                {isBmcTarget(server) ? (t('dash_open_bmc') || '打开带外管理') : t(deviceModuleLabelKey(server.targetType))}
+                {isBmcTarget(server) ? t('dash_open_bmc') : t(deviceModuleLabelKey(server.targetType))}
               </ContextMenuItem>
             )}
             {isWindowsTarget(server) && (
               <ContextMenuItem onClick={async () => {
                 if (!server.rdpPort || server.rdpPort <= 0) {
-                  toast.warning(t('server_no_rdp_port') || '未配置 RDP 端口')
+                  toast.warning(t('server_no_rdp_port'))
                   return
                 }
                 if (backend) {
@@ -1461,19 +1461,19 @@ function ServerContextMenu({ children, server, selected, selectedCount, selected
                 }
               }}>
                 <Monitor className="h-4 w-4" />
-                {t('dash_open_rdp') || '打开远程桌面'}
+                {t('dash_open_rdp')}
               </ContextMenuItem>
             )}
             {getServerProtocols(server).includes('vnc') && (
               <ContextMenuItem onClick={() => openTab(server.id, server.name, 'vnc')}>
                 <Monitor className="h-4 w-4" />
-                {t('dash_open_vnc') || '打开 VNC 桌面'}
+                {t('dash_open_vnc')}
               </ContextMenuItem>
             )}
             {isModuleAvailable(server.targetType, 'overview') && (
               <ContextMenuItem onClick={() => {
                 if (isWindowsTarget(server) && (!server.port || server.port <= 0)) {
-                  toast.warning(t('server_no_ssh_port') || '未配置 SSH 端口')
+                  toast.warning(t('server_no_ssh_port'))
                   return
                 }
                 openTab(server.id, server.name, 'overview')
@@ -1645,7 +1645,7 @@ const ServerListView = memo(function ServerListView({ servers, groupDisplayByGro
         }
       })()
     } else {
-      toast.warning(t('server_no_port') || '未配置连接端口')
+      toast.warning(t('server_no_port'))
     }
   }, [openTab, toast, t])
 
@@ -1750,7 +1750,7 @@ const ServerListView = memo(function ServerListView({ servers, groupDisplayByGro
                           e.stopPropagation()
                           openTab(server.id, server.name, 'vnc')
                         }}
-                        title={t('dash_open_vnc') || '打开 VNC 桌面'}
+                        title={t('dash_open_vnc')}
                       >
                         <Monitor className="h-3 w-3" />
                         VNC

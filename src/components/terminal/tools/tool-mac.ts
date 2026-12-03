@@ -1,3 +1,5 @@
+import { translate } from "@/i18n";
+
 /**
  * MAC 地址与大小端格式化转换算法
  */
@@ -34,18 +36,25 @@ export interface MacParseResult {
   };
 }
 
+const WELL_KNOWN_OUI_KEYS: Record<string, string> = {
+  "52:54:00": "dt_mac_vendor_qemu",
+  "02:42:AC": "dt_mac_vendor_docker",
+  "00:1A:11": "dt_mac_vendor_gcp",
+  "06:00:AC": "dt_mac_vendor_aws",
+  "EE:FF:FF": "dt_mac_vendor_aliyun",
+  "E4:AA:5D": "dt_mac_vendor_huawei",
+  "00:E0:FC": "dt_mac_vendor_huawei",
+  "70:7B:E8": "dt_mac_vendor_xiaomi",
+  "64:09:80": "dt_mac_vendor_xiaomi",
+};
+
 /** 常见典型 OUI 厂商数据库（常见网络与云环境设备） */
 const WELL_KNOWN_OUIS: Record<string, string> = {
   "00:05:69": "VMware",
   "00:0C:29": "VMware ESXi",
   "00:50:56": "VMware Workstation",
   "08:00:27": "Oracle VirtualBox",
-  "52:54:00": "QEMU / KVM 虚拟网卡",
-  "02:42:AC": "Docker 容器虚拟网桥",
   "00:15:5D": "Microsoft Hyper-V",
-  "00:1A:11": "Google Cloud 虚拟机",
-  "06:00:AC": "AWS EC2 虚拟弹性网卡",
-  "EE:FF:FF": "Aliyun 阿里云 ECS",
   "AC:DE:48": "Apple",
   "F0:18:98": "Apple",
   "3C:06:30": "Apple",
@@ -56,10 +65,6 @@ const WELL_KNOWN_OUIS: Record<string, string> = {
   "18:66:DA": "Dell",
   "00:25:B5": "Cisco",
   "00:1E:7A": "Cisco",
-  "E4:AA:5D": "Huawei 华为",
-  "00:E0:FC": "Huawei 华为",
-  "70:7B:E8": "Xiaomi 小米",
-  "64:09:80": "Xiaomi 小米",
 };
 
 /**
@@ -150,7 +155,7 @@ export function parseMacAddress(input: string, uppercase: boolean = true): MacPa
   if (!hex) {
     return {
       valid: false,
-      error: "请输入合法的 48 位 MAC 地址 (12 位十六进制，例如 00:1A:2B:3C:4D:5E 或 001A2B3C4D5E)",
+      error: translate("dt_mac_err_invalid"),
       raw: trimmed,
       cleanHex: "",
       bigEndian: { colon: "", hyphen: "", dot: "", none: "", cArray: "", integer: "", eui64: "" },
@@ -166,7 +171,9 @@ export function parseMacAddress(input: string, uppercase: boolean = true): MacPa
   const isMulticast = (firstByte & 0x01) === 0x01;
   const isLocalAdmin = (firstByte & 0x02) === 0x02;
   const oui = `${hex.slice(0, 2)}:${hex.slice(2, 4)}:${hex.slice(4, 6)}`;
-  const vendorName = WELL_KNOWN_OUIS[oui] || undefined;
+  const vendorName = WELL_KNOWN_OUI_KEYS[oui]
+    ? translate(WELL_KNOWN_OUI_KEYS[oui])
+    : WELL_KNOWN_OUIS[oui] || undefined;
 
   // C 数组
   const toCArray = (h: string) => {

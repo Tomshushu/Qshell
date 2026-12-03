@@ -1501,11 +1501,11 @@ export function WorkspacePage({
                 role="button"
                 tabIndex={0}
                 aria-expanded={showFilesPanel}
-                aria-label={showFilesPanel ? "收起文件面板" : "展开文件面板"}
+                aria-label={showFilesPanel ? t("shell_ui_collapse_files_panel") : t("shell_ui_expand_files_panel")}
                 title={
                   showFilesPanel
-                    ? "点击收起文件面板；上下拖动调节高度；双击恢复默认高度"
-                    : "点击展开文件面板"
+                    ? t("shell_ui_collapse_files_panel_title")
+                    : t("shell_ui_expand_files_panel_title")
                 }
               >
                 {/* 图标缩到 8px 后默认 stroke 会等比降到 0.67px，需显式加粗才看得清 */}

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { isLogFileName } from '@/components/workspace/modules/local-file-picker-utils'
+import { useTranslation } from '@/i18n'
 
 export interface LogViewerProps {
   data: string | Uint8Array | ArrayBuffer | Blob | null
@@ -33,6 +34,9 @@ export function LogViewer({
   initialScrollToBottom = true,
   hideTitle = false,
 }: LogViewerProps) {
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
   const isLog = useMemo(() => isLogFileName(fileName), [fileName])
   const [text, setText] = useState<string>('')
   const [loading, setLoading] = useState<boolean>(true)
@@ -85,7 +89,7 @@ export function LogViewer({
         }
       } catch (err) {
         console.error('Failed to decode log text:', err)
-        if (active) setText('解码日志文件失败')
+        if (active) setText(tRef.current('viewer_log_decode_failed'))
       } finally {
         if (active) setLoading(false)
       }
@@ -224,10 +228,10 @@ export function LogViewer({
             </>
           )}
           <span className="text-muted-foreground/80 text-[11px] shrink-0 font-mono">
-            {lines.length.toLocaleString()} 行 · {displaySize}
+            {t('viewer_log_lines_size', { lines: lines.length.toLocaleString(), size: displaySize })}
           </span>
           <span className="px-1.5 py-0.5 rounded text-[10px] bg-primary/10 text-primary font-medium shrink-0">
-            虚拟滚动 100% 全量
+            {t('viewer_log_virtual_scroll')}
           </span>
         </div>
 
@@ -238,7 +242,7 @@ export function LogViewer({
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={isLog ? "搜索日志..." : "搜索内容..."}
+              placeholder={isLog ? t('viewer_log_search_log') : t('viewer_log_search_content')}
               className="h-7 w-36 sm:w-48 pl-7 pr-14 text-xs font-mono"
             />
             {searchQuery && (
@@ -264,7 +268,7 @@ export function LogViewer({
                 size="icon"
                 className="h-7 w-7"
                 onClick={() => jumpToMatch('prev')}
-                title="上一个匹配 (Shift+F3)"
+                title={t('viewer_log_prev_match')}
               >
                 <ArrowUp className="h-3.5 w-3.5" />
               </Button>
@@ -273,7 +277,7 @@ export function LogViewer({
                 size="icon"
                 className="h-7 w-7"
                 onClick={() => jumpToMatch('next')}
-                title="下一个匹配 (F3)"
+                title={t('viewer_log_next_match')}
               >
                 <ArrowDown className="h-3.5 w-3.5" />
               </Button>
@@ -285,10 +289,10 @@ export function LogViewer({
             size="sm"
             className="h-7 px-2 text-xs"
             onClick={() => setIsWrapped(!isWrapped)}
-            title={isWrapped ? "切换为不自动换行" : "切换为自动换行"}
+            title={isWrapped ? t('viewer_log_unwrap_tip') : t('viewer_log_wrap_tip')}
           >
             <WrapText className="h-3.5 w-3.5 mr-1" />
-            {isWrapped ? "换行" : "单行"}
+            {isWrapped ? t('viewer_wrap') : t('viewer_log_single_line')}
           </Button>
 
           {(fileName.toLowerCase().endsWith('.json') || (text && (text.trim().startsWith('{') || text.trim().startsWith('[')))) && (
@@ -297,10 +301,10 @@ export function LogViewer({
               size="sm"
               className="h-7 px-2 text-xs"
               onClick={handleToggleFormatJson}
-              title="格式化 JSON (缩进排版 / 紧凑排版)"
+              title={t('viewer_format_json_tip')}
             >
               <Braces className="h-3.5 w-3.5 mr-1 text-primary" />
-              格式化
+              {t('viewer_format')}
             </Button>
           )}
 
@@ -309,10 +313,10 @@ export function LogViewer({
             size="sm"
             className="h-7 px-2 text-xs"
             onClick={scrollToTop}
-            title={isLog ? "跳转到日志开头" : "跳转到开头"}
+            title={isLog ? t('viewer_log_jump_top_log') : t('viewer_log_jump_top')}
           >
             <ArrowUp className="h-3.5 w-3.5 mr-1" />
-            顶部
+            {t('viewer_log_top')}
           </Button>
 
           <Button
@@ -320,10 +324,10 @@ export function LogViewer({
             size="sm"
             className="h-7 px-2 text-xs"
             onClick={scrollToBottom}
-            title={isLog ? "跳转到末尾最新日志 (Tail)" : "跳转到末尾"}
+            title={isLog ? t('viewer_log_jump_tail_log') : t('viewer_log_jump_bottom')}
           >
             <ArrowDown className="h-3.5 w-3.5 mr-1" />
-            末尾
+            {t('viewer_log_bottom')}
           </Button>
 
           <Button
@@ -331,10 +335,10 @@ export function LogViewer({
             size="sm"
             className="h-7 px-2 text-xs"
             onClick={handleCopyAll}
-            title={isLog ? "复制完整日志文本" : "复制全文"}
+            title={isLog ? t('viewer_log_copy_all_log') : t('viewer_log_copy_all')}
           >
             {copied ? <Check className="h-3.5 w-3.5 mr-1 text-emerald-500" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
-            {copied ? "已复制" : "复制"}
+            {copied ? t('viewer_copied') : t('viewer_copy')}
           </Button>
         </div>
       </div>
@@ -347,11 +351,11 @@ export function LogViewer({
       >
         {loading ? (
           <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-            {isLog ? '正在加载日志内容...' : '正在加载文件内容...'}
+            {isLog ? t('viewer_log_loading_log') : t('viewer_log_loading_file')}
           </div>
         ) : lines.length === 0 ? (
           <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-            {isLog ? '日志文件为空' : '文件内容为空'}
+            {isLog ? t('viewer_log_empty_log') : t('viewer_log_empty_file')}
           </div>
         ) : (
           <div

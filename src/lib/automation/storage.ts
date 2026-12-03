@@ -1,4 +1,5 @@
 import type { SerialSequenceItem } from "@/components/workspace/modules/serial-sequence-dialog";
+import { translate } from "@/i18n";
 import type {
   AutomationScriptItem,
   MacroSequence,
@@ -220,7 +221,7 @@ export function loadMacroSequences(): MacroSequence[] {
     const now = Date.now();
     const migrated: MacroSequence = {
       id: "macro-serial-migrated",
-      name: "串口快捷发送序列",
+      name: translate("serial_ui_migrated_macro_name"),
       scope: "serial",
       loopCount: 1,
       steps: legacySerial

@@ -9,6 +9,8 @@
  * 4. 查询历史备份快照版本（基于 Git Commit 历史）。
  */
 
+import { translate } from '@/i18n'
+
 export interface GiteeUser {
   id: number
   login: string
@@ -52,7 +54,7 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
     return res
   } catch (err: unknown) {
     if ((err as Error)?.name === 'AbortError') {
-      throw new Error('Gitee 请求超时，请检查国内网络连接', { cause: err })
+      throw new Error(translate('sync_err_gitee_timeout'), { cause: err })
     }
     throw err
   } finally {
@@ -66,17 +68,17 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
 export async function verifyGiteeToken(token: string): Promise<{ success: boolean; user?: GiteeUser; error?: string }> {
   const trimmed = token.trim()
   if (!trimmed) {
-    return { success: false, error: '请输入有效的 Gitee 私人令牌' }
+    return { success: false, error: translate('sync_err_gitee_empty_token') }
   }
 
   try {
     const res = await fetchWithTimeout(`${GITEE_API_BASE}/user?access_token=${encodeURIComponent(trimmed)}`)
     if (res.status === 401) {
-      return { success: false, error: '令牌无效或已过期，请核对后重试' }
+      return { success: false, error: translate('sync_err_gitee_invalid_token') }
     }
     if (!res.ok) {
       const errText = await res.text().catch(() => '')
-      return { success: false, error: `Gitee 接口返回错误 (${res.status}): ${errText}` }
+      return { success: false, error: translate('sync_err_gitee_api', { status: res.status, error: errText }) }
     }
 
     const data = await res.json()
@@ -91,7 +93,7 @@ export async function verifyGiteeToken(token: string): Promise<{ success: boolea
       },
     }
   } catch (err: unknown) {
-    return { success: false, error: (err as Error)?.message || '网络连接失败' }
+    return { success: false, error: (err as Error)?.message || translate('sync_err_network_failed') }
   }
 }
 
@@ -120,7 +122,7 @@ export async function ensureBackupRepo(
         body: JSON.stringify({
           access_token: token,
           name: repoName,
-          description: 'Qshell 端到端加密多端同步专用仓库 (请保持私有)',
+          description: translate('sync_err_gitee_repo_desc'),
           private: true,
           auto_init: true, // 自动生成默认分支
         }),
@@ -128,16 +130,16 @@ export async function ensureBackupRepo(
 
       if (!createRes.ok) {
         const errText = await createRes.text().catch(() => '')
-        return { success: false, defaultBranch: 'master', error: `创建私有备份仓库失败 (${createRes.status}): ${errText}` }
+        return { success: false, defaultBranch: 'master', error: translate('sync_err_gitee_create_repo', { status: createRes.status, error: errText }) }
       }
 
       const newRepo = await createRes.json()
       return { success: true, defaultBranch: newRepo.default_branch || 'master' }
     }
 
-    return { success: false, defaultBranch: 'master', error: `查询仓库状态异常: HTTP ${checkRes.status}` }
+    return { success: false, defaultBranch: 'master', error: translate('sync_err_gitee_check_repo', { status: checkRes.status }) }
   } catch (err: unknown) {
-    return { success: false, defaultBranch: 'master', error: (err as Error)?.message || '网络异常' }
+    return { success: false, defaultBranch: 'master', error: (err as Error)?.message || translate('sync_err_network_error') }
   }
 }
 
@@ -191,13 +193,13 @@ export async function uploadBackupFile(
 
     if (!uploadRes.ok) {
       const errText = await uploadRes.text().catch(() => '')
-      return { success: false, error: `写入文件失败 (${uploadRes.status}): ${errText}` }
+      return { success: false, error: translate('sync_err_gitee_upload_write', { status: uploadRes.status, error: errText }) }
     }
 
     const result = await uploadRes.json()
     return { success: true, sha: result.content?.sha }
   } catch (err: unknown) {
-    return { success: false, error: (err as Error)?.message || '上传失败' }
+    return { success: false, error: (err as Error)?.message || translate('sync_err_upload_generic_failed') }
   }
 }
 
@@ -218,15 +220,15 @@ export async function downloadBackupFile(
 
     const res = await fetchWithTimeout(url)
     if (res.status === 404) {
-      return { success: false, error: '云端暂未发现备份文件，请先在源设备上执行一次备份' }
+      return { success: false, error: translate('sync_err_gitee_not_found') }
     }
     if (!res.ok) {
-      return { success: false, error: `拉取备份文件失败 (HTTP ${res.status})` }
+      return { success: false, error: translate('sync_err_download_http', { status: res.status }) }
     }
 
     const data = await res.json()
     if (!data.content) {
-      return { success: false, error: '备份文件内容为空' }
+      return { success: false, error: translate('sync_err_empty_backup') }
     }
 
     // Base64 解码为 UTF-8
@@ -234,7 +236,7 @@ export async function downloadBackupFile(
     const decoded = decodeURIComponent(escape(atob(cleaned)))
     return { success: true, content: decoded }
   } catch (err: unknown) {
-    return { success: false, error: (err as Error)?.message || '拉取异常' }
+    return { success: false, error: (err as Error)?.message || translate('sync_err_download_error') }
   }
 }
 
@@ -252,7 +254,7 @@ export async function getBackupHistory(
     const url = `${GITEE_API_BASE}/repos/${owner}/${repoName}/commits?path=${filePath}&page=1&per_page=${limit}&access_token=${encodeURIComponent(token)}`
     const res = await fetchWithTimeout(url)
     if (!res.ok) {
-      return { success: false, error: `查询历史提交失败: ${res.status}` }
+      return { success: false, error: translate('sync_err_history_http', { status: res.status }) }
     }
 
     const commits = await res.json()
@@ -262,12 +264,12 @@ export async function getBackupHistory(
 
     const list: BackupCommitInfo[] = commits.map((c) => ({
       sha: c.sha,
-      message: c.commit?.message || '备份快照',
+      message: c.commit?.message || translate('sync_err_backup_snapshot'),
       date: c.commit?.author?.date || '',
     }))
 
     return { success: true, history: list }
   } catch (err: unknown) {
-    return { success: false, error: (err as Error)?.message || '查询失败' }
+    return { success: false, error: (err as Error)?.message || translate('sync_err_history_failed') }
   }
 }

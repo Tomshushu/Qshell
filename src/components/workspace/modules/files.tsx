@@ -91,7 +91,7 @@ import {
   normalizeEol,
   bytesToBase64,
   base64ToBytes,
-  SUPPORTED_ENCODINGS,
+  getSupportedEncodings,
   eolLabel,
   type TextEol,
 } from '@/utils/text-file-codec'
@@ -238,6 +238,8 @@ export function FilesModule({
   subscribeTerminalCwd,
 }: FilesModuleProps) {
   const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
   const { toast } = useToast()
   // ToastProvider 在消息列表变化时会重建 toast 对象。异步文件操作统一通过 ref
   // 读取最新实例，避免 callback 依赖频繁变化导致原生拖拽监听反复注册。
@@ -1036,9 +1038,18 @@ export function FilesModule({
       if (!isActiveRef.current || data.serverId !== serverId) return
       if (!data.failures || data.failures.length === 0) return
       const first = data.failures[0]
-      const detail = first ? `（${first.path}: ${friendlyError(first.error).message}）` : ''
       toastRef.current.error(
-        `部分完成：成功 ${data.succeeded}，失败 ${data.failures.length}${detail}`,
+        first
+          ? tRef.current('files_ui_partial_complete_detail', {
+              succeeded: data.succeeded,
+              failed: data.failures.length,
+              path: first.path,
+              error: friendlyError(first.error).message,
+            })
+          : tRef.current('files_ui_partial_complete', {
+              succeeded: data.succeeded,
+              failed: data.failures.length,
+            }),
         6000,
       )
     })
@@ -1083,10 +1094,10 @@ export function FilesModule({
           setError(`${t('fs_err_upload')}: ${failed.map((r) => r.fileName).join(', ')}`)
         } else if (successCount === 0) {
           // 空目录没有任何文件条目，不能报“上传完成”
-          toastRef.current.warning('未上传任何文件（目标可能是空目录）')
+          toastRef.current.warning(t('files_ui_upload_empty'))
         } else {
           // E6: 上传完成 toast 提示
-          toastRef.current.success(`上传完成,共 ${successCount} 个文件`)
+          toastRef.current.success(t('files_ui_upload_complete_count', { count: successCount }))
         }
         fetchFiles(currentPath, { isRefresh: true })
         if (expandedPaths.has(currentPath)) {
@@ -1347,7 +1358,7 @@ export function FilesModule({
     let editable = kind === 'text' && isEditableFile(file)
     if (file.permissions?.startsWith('l')) {
       if (mode === 'edit') {
-        toastRef.current.warning('不支持编辑符号链接')
+        toastRef.current.warning(t('files_ui_edit_symlink_unsupported'))
         return
       }
       editable = false
@@ -1357,7 +1368,7 @@ export function FilesModule({
       toastRef.current.warning(
         file.size > INLINE_EDIT_MAX_BYTES
           ? `${t('fs_err_file_too_large')} (${formatSize(file.size)})`
-          : '不支持编辑此类型文件',
+          : t('files_ui_edit_type_unsupported'),
       )
       mode = 'preview'
     }
@@ -1396,7 +1407,7 @@ export function FilesModule({
         if (isBinaryContent(decoded.text)) {
           // 文本扩展名但实际是二进制内容：降级为预览态并切入 Hex 视图
           if (mode === 'edit') {
-            toastRef.current.warning('检测到文件包含二进制内容，仅支持预览')
+            toastRef.current.warning(t('files_ui_binary_preview_only'))
           }
           setViewerEditable(false)
           setViewerMode('preview')
@@ -1440,12 +1451,12 @@ export function FilesModule({
       if (maxBytes > 0 && typeof file.size === 'number' && file.size > maxBytes) {
         const sizeMb = (file.size / (1024 * 1024)).toFixed(2)
         toastRef.current.warning(
-          `文件过大（${sizeMb} MB），外部编辑器仅支持打开不超过 ${externalEditMaxSizeMb} MB 的远程文件`,
+          t('sftp_ui_ext_edit_file_too_large', { sizeMb, maxMb: externalEditMaxSizeMb }),
         )
         return
       }
       try {
-        toastRef.current.info('正在启动外部程序...')
+        toastRef.current.info(t('sftp_ui_ext_edit_starting'))
         const session = await sshService.startExternalEdit(
           serverId,
           file.path,
@@ -1453,14 +1464,14 @@ export function FilesModule({
           maxBytes,
         )
         toastRef.current.success(
-          `已在外部编辑器打开 ${session.fileName}，正在监听保存并自动回传`,
+          t('sftp_ui_ext_edit_opened', { fileName: session.fileName }),
         )
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
-        toastRef.current.error(`启动外部编辑失败: ${msg}`)
+        toastRef.current.error(t('sftp_ui_ext_edit_start_failed', { error: msg }))
       }
     },
-    [serverId, externalEditMaxSizeMb],
+    [serverId, externalEditMaxSizeMb, t],
   )
 
   // 监听外部编辑器保存同步事件：自动刷新当前目录
@@ -1468,7 +1479,7 @@ export function FilesModule({
     if (!isActive || !backend?.files?.onExternalFileSynced) return
     const unlisten = backend.files.onExternalFileSynced((payload) => {
       if (payload.serverId !== serverId) return
-      toastRef.current.success(`✨ 文件 ${payload.fileName} 已自动同步保存至服务器`)
+      toastRef.current.success(tRef.current('sftp_ui_ext_edit_synced', { fileName: payload.fileName }))
       const activeDir = currentPathRef.current
       if (activeDir) {
         void fetchFiles(activeDir, { isRefresh: true })
@@ -1546,10 +1557,10 @@ export function FilesModule({
     try {
       await backend?.files?.stopExternalEdit(sessionId)
       setActiveExternalEdits((prev) => prev.filter((s) => s.sessionId !== sessionId))
-      toastRef.current.info('已停止外部编辑监听')
+      toastRef.current.info(tRef.current('sftp_ui_ext_edit_stopped'))
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      toastRef.current.error(`停止外部编辑失败: ${msg}`)
+      toastRef.current.error(tRef.current('files_ui_ext_edit_stop_failed', { error: msg }))
     }
   }, [])
 
@@ -1680,7 +1691,7 @@ export function FilesModule({
 
   const diffCandidates = useMemo<FileDiffCandidate[] | undefined>(() => {
     if (!diffPair || diffPair.candidates.length < 2) return undefined
-    const sourceTag = t('sftp_remote') || '远程'
+    const sourceTag = t('sftp_remote')
     return diffPair.candidates.map((file) => {
       const exceedChunked = file.size > CHUNKED_HEX_THRESHOLD_BYTES
       return {
@@ -1766,7 +1777,7 @@ export function FilesModule({
       const bytes = base64ToBytes(base64)
       const decoded = decodeTextWithEncoding(bytes, encoding)
       if (isBinaryContent(decoded.text)) {
-        toastRef.current.warning('该编码下文件包含二进制内容，请选择其他编码')
+        toastRef.current.warning(t('files_ui_encoding_binary_warning'))
         return
       }
       // 用户显式指定的编码是可信的，保存时无需再确认
@@ -2115,7 +2126,7 @@ export function FilesModule({
   const handleDownload = async (file: FileEntry) => {
     setTransferLoading(file.path)
     // E6: 下载开始 toast 提示
-    toastRef.current.info(`开始下载 ${file.name}...`)
+    toastRef.current.info(t('files_ui_download_starting', { fileName: file.name }))
     sshService.beginBusyOperation()
     recordPendingTransferMeta(file.name, {
       serverId,
@@ -2133,7 +2144,7 @@ export function FilesModule({
         setError(`${t('fs_err_download')}: ${result.error || t('common_unknown_error')}`)
       } else if (result.success) {
         // E6: 下载完成 toast 提示
-        toastRef.current.success(`下载完成: ${file.name}`)
+        toastRef.current.success(t('sftp_ui_download_complete', { fileName: file.name }))
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('fs_err_download'))
@@ -2147,8 +2158,7 @@ export function FilesModule({
     try {
       const selected = await openDialog({
         directory: true,
-        // B3: 批量下载对话框标题应使用"选择下载目录",该 i18n key 不存在故用内联中文
-        title: '选择下载目录',
+        title: t('files_ui_select_download_dir'),
       })
       if (!selected) return
 
@@ -2157,12 +2167,12 @@ export function FilesModule({
 
       setTransferLoading('download')
       // E6: 批量下载开始 toast 提示
-      toastRef.current.info(`开始下载 ${paths.length} 个文件...`)
+      toastRef.current.info(t('files_ui_download_multi_starting', { count: paths.length }))
 
       const selectedFileEntries = files.filter(f => paths.includes(f.path))
       if (selectedFileEntries.length === 0) {
         // 选中集与当前目录列表不一致（列表已刷新）：不能静默跳过还提示成功
-        toastRef.current.warning('未找到可下载的文件，请刷新后重试')
+        toastRef.current.warning(t('files_ui_download_none_found'))
         setTransferLoading(null)
         return
       }
@@ -2198,10 +2208,10 @@ export function FilesModule({
       if (failed.length > 0) {
         setError(`${t('fs_err_download')}: ${failed.map(r => r.error || t('common_unknown_error')).join(', ')}`)
       } else if (succeeded === 0) {
-        toastRef.current.warning('没有文件被下载')
+        toastRef.current.warning(t('files_ui_download_none'))
       } else {
         // E6: 批量下载完成 toast 提示（按实际成功数，而非选中数）
-        toastRef.current.success(`下载完成,共 ${succeeded} 个文件`)
+        toastRef.current.success(t('files_ui_download_complete_count', { count: succeeded }))
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('fs_err_download'))
@@ -2214,7 +2224,7 @@ export function FilesModule({
 
   const handleDownloadArchive = async (file: FileEntry, format: string = 'tar.gz') => {
     if (isFtpBackend) {
-      toastRef.current.warning('FTP/FTPS 不支持打包下载')
+      toastRef.current.warning(t('files_ui_ftp_pack_unsupported'))
       return
     }
     const archiveTransferId = `dl-archive-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -2229,14 +2239,14 @@ export function FilesModule({
     activeArchivePackingCountRef.current += 1
     setTransferLoading(file.path)
     // E6: 打包下载开始 toast 提示
-    toastRef.current.info(`开始打包下载 ${file.name} (${format})...`)
+    toastRef.current.info(t('files_ui_archive_download_starting', { fileName: file.name, format }))
     try {
       const result = await sshService.downloadArchive(serverId, file.path, format, archiveTransferId)
       if (!result.success && !isUserCanceledError(result.error)) {
         setError(`${t('fs_err_pack')}: ${result.error || t('common_unknown_error')}`)
       } else if (result.success) {
         // E6: 打包下载完成 toast 提示
-        toastRef.current.success(`打包下载完成: ${file.name}`)
+        toastRef.current.success(t('files_ui_archive_download_complete', { fileName: file.name }))
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('fs_err_pack'))
@@ -2250,24 +2260,24 @@ export function FilesModule({
   // 解压归档文件并自动刷新目录
   const handleExtractArchive = async (file: FileEntry) => {
     if (isFtpBackend) {
-      toastRef.current.warning('FTP/FTPS 不支持远程解压')
+      toastRef.current.warning(t('files_ui_ftp_extract_unsupported'))
       return
     }
     if (extractingFile) return
     setExtractingFile(file.path)
-    toastRef.current.info(`${t('fs_extract_archive') || t('sftp_extract_archive') || '解压'}: ${file.name}...`)
+    toastRef.current.info(`${t('fs_extract_archive')}: ${file.name}...`)
     try {
       const result = await sshService.extractArchive(serverId, file.path)
       if (result.success) {
-        toastRef.current.success(result.message || t('sftp_extract_success') || '解压完成')
+        toastRef.current.success(result.message || t('sftp_extract_success'))
         handleRefresh()
       } else {
-        const errMsg = result.error || result.message || t('sftp_extract_failed') || '解压失败'
+        const errMsg = result.error || result.message || t('sftp_extract_failed')
         toastRef.current.error(errMsg)
         setError(errMsg)
       }
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : t('sftp_extract_failed') || '解压失败'
+      const errMsg = err instanceof Error ? err.message : t('sftp_extract_failed')
       toastRef.current.error(errMsg)
       setError(errMsg)
     } finally {
@@ -2298,14 +2308,14 @@ export function FilesModule({
   // 书签操作（委托给 useFileExplorerPreferences 统一处理）
   const handleAddBookmark = useCallback((path: string) => {
     filePrefs.addBookmark(path, {
-      maxLimitMsg: t('sftp_bookmarks_max_limit') || '书签数量已达上限 50',
-      successMsg: t('sftp_bookmark_added') || '已添加书签',
+      maxLimitMsg: t('sftp_bookmarks_max_limit'),
+      successMsg: t('sftp_bookmark_added'),
     })
   }, [filePrefs, t])
 
   const handleRemoveBookmark = useCallback((path: string) => {
     filePrefs.removeBookmark(path, {
-      infoMsg: t('sftp_bookmark_removed') || '已移除书签',
+      infoMsg: t('sftp_bookmark_removed'),
     })
   }, [filePrefs, t])
 
@@ -2313,9 +2323,9 @@ export function FilesModule({
     const target = path || currentPath
     if (!target) return
     filePrefs.toggleBookmark(target, {
-      maxLimitMsg: t('sftp_bookmarks_max_limit') || '书签数量已达上限 50',
-      successMsg: t('sftp_bookmark_added') || '已添加书签',
-      infoMsg: t('sftp_bookmark_removed') || '已移除书签',
+      maxLimitMsg: t('sftp_bookmarks_max_limit'),
+      successMsg: t('sftp_bookmark_added'),
+      infoMsg: t('sftp_bookmark_removed'),
     })
   }, [filePrefs, currentPath, t])
 
@@ -2417,10 +2427,10 @@ export function FilesModule({
       <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
         <FolderOpen className="h-16 w-16 mb-4 opacity-30" />
         <p className="text-base font-medium mb-1">
-          {isTelnet ? "Telnet 设备不支持文件管理" : "网络设备不支持文件管理"}
+          {isTelnet ? t('files_ui_telnet_unsupported') : t('files_ui_network_unsupported')}
         </p>
         <p className="text-xs text-muted-foreground/70">
-          当前设备主要通过 CLI 命令行交互，无 SFTP 文件传输子系统。
+          {t('files_ui_cli_device_desc')}
         </p>
       </div>
     )
@@ -2531,8 +2541,8 @@ export function FilesModule({
           {!effectiveConnected && files.length === 0 && !loading ? (
             <div className="flex flex-col items-center justify-center py-20 text-muted-foreground select-none">
               <FolderOpen className="h-12 w-12 mb-3 opacity-20" />
-              <p className="text-sm font-medium">{t('ws_not_connected') || '未连接服务器'}</p>
-              <p className="text-xs mt-1 text-muted-foreground/70">{t('ws_not_connected_desc') || '连接服务器后即可浏览与传输远程文件'}</p>
+              <p className="text-sm font-medium">{t('ws_not_connected')}</p>
+              <p className="text-xs mt-1 text-muted-foreground/70">{t('ws_not_connected_desc')}</p>
             </div>
           ) : loading && files.length === 0 ? (
             <div className="p-3">
@@ -2970,10 +2980,10 @@ export function FilesModule({
               ? t('fs_confirm_delete_desc').replace('{name}', `"${pendingDelete[0]}"`)
               // E2: 批量删除显示前 5 个文件名 + "等 N 个文件",让用户清楚删的是什么
               : (() => {
-                  const names = pendingDelete.slice(0, 5).map(p => `"${p.split('/').pop() || p}"`).join('、')
+                  const names = pendingDelete.slice(0, 5).map(p => `"${p.split('/').pop() || p}"`).join(t('files_ui_list_sep'))
                   const suffix = pendingDelete.length > 5
-                    ? ` 等共 ${pendingDelete.length} 个文件`
-                    : ` 共 ${pendingDelete.length} 个文件`
+                    ? t('files_ui_delete_batch_more', { count: pendingDelete.length })
+                    : t('files_ui_delete_batch_total', { count: pendingDelete.length })
                   return `${names}${suffix}`
                 })()
             ) + (pendingDelete.some(p => isDangerousPath(p))
@@ -2988,10 +2998,10 @@ export function FilesModule({
       {/* 切换编码确认对话框（dirty 时）：重读磁盘会丢弃未保存的修改 */}
       <ConfirmDialog
         open={pendingEncodingChange !== null}
-        title="切换编码"
-        description="当前文件有未保存的修改。切换编码将从磁盘重新读取文件，未保存的内容将丢失。是否继续？"
-        confirmLabel="重新读取"
-        cancelLabel="取消"
+        title={t('sftp_ui_switch_encoding_title')}
+        description={t('sftp_ui_switch_encoding_desc')}
+        confirmLabel={t('sftp_ui_switch_encoding_confirm')}
+        cancelLabel={t('sftp_ui_cancel')}
         variant="destructive"
         onConfirm={() => {
           const enc = pendingEncodingChange
@@ -3004,10 +3014,10 @@ export function FilesModule({
       {/* 自动检测编码保存确认：GB18030 兜底检测不可靠，避免“打开即保存”把原文件不可逆转码 */}
       <ConfirmDialog
         open={pendingEncodingSave}
-        title="按自动检测的编码保存？"
-        description={`当前文件编码为自动检测结果（${editFileEncoding}），可能并不准确。按此编码写回会导致非该编码的文件内容损坏。建议先在上方编码下拉框中选择正确编码并确认内容正常后再保存。`}
-        confirmLabel="仍然保存"
-        cancelLabel="取消"
+        title={t('files_ui_save_autodetect_title')}
+        description={t('files_ui_save_autodetect_desc', { encoding: editFileEncoding })}
+        confirmLabel={t('files_ui_save_autodetect_confirm')}
+        cancelLabel={t('sftp_ui_cancel')}
         variant="destructive"
         onConfirm={() => {
           setPendingEncodingSave(false)
@@ -3052,9 +3062,9 @@ export function FilesModule({
                       void reopenWithEncoding(enc)
                     }}
                     className="h-7 rounded-md border border-input bg-background px-1.5 text-xs text-foreground cursor-pointer"
-                    title="编码 / Encoding"
+                    title={t('sftp_ui_encoding_title')}
                   >
-                    {SUPPORTED_ENCODINGS.map((e) => (
+                    {getSupportedEncodings(t).map((e) => (
                       <option key={e.value} value={e.value}>
                         {e.label}
                       </option>
@@ -3062,7 +3072,7 @@ export function FilesModule({
                   </select>
                   <span
                     className="rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground select-none"
-                    title="换行符"
+                    title={t('sftp_ui_eol_title')}
                   >
                     {eolLabel(editFileEol)}
                   </span>
@@ -3079,15 +3089,15 @@ export function FilesModule({
                       const parsed = JSON.parse(editContent)
                       const isMultiLine = editContent.includes('\n')
                       handleEditContentChange(isMultiLine ? JSON.stringify(parsed) : JSON.stringify(parsed, null, 2))
-                      toastRef.current.success(isMultiLine ? 'JSON 已压缩（单行）' : 'JSON 已格式化')
+                      toastRef.current.success(isMultiLine ? t('sftp_ui_json_minified') : t('sftp_ui_json_formatted'))
                     } catch (err) {
-                      toastRef.current.error('JSON 语法错误，无法格式化: ' + (err instanceof Error ? err.message : String(err)))
+                      toastRef.current.error(t('sftp_ui_json_syntax_error', { error: err instanceof Error ? err.message : String(err) }))
                     }
                   }}
-                  title="格式化 JSON (缩进排版 / 紧凑排版)"
+                  title={t('viewer_format_json_tip')}
                 >
                   <Braces className="h-3.5 w-3.5 mr-1 text-primary" />
-                  <span>格式化</span>
+                  <span>{t('viewer_format')}</span>
                 </Button>
               )}
               {isJson && ready && viewerMode === 'preview' && previewRawBytes && (
@@ -3102,15 +3112,15 @@ export function FilesModule({
                       const isMultiLine = text.includes('\n')
                       const formatted = isMultiLine ? JSON.stringify(parsed) : JSON.stringify(parsed, null, 2)
                       setPreviewRawBytes(new TextEncoder().encode(formatted))
-                      toastRef.current.success(isMultiLine ? 'JSON 已压缩（单行）' : 'JSON 已格式化')
+                      toastRef.current.success(isMultiLine ? t('sftp_ui_json_minified') : t('sftp_ui_json_formatted'))
                     } catch (err) {
-                      toastRef.current.error('JSON 语法错误，无法格式化: ' + (err instanceof Error ? err.message : String(err)))
+                      toastRef.current.error(t('sftp_ui_json_syntax_error', { error: err instanceof Error ? err.message : String(err) }))
                     }
                   }}
-                  title="格式化 JSON (缩进排版 / 紧凑排版)"
+                  title={t('viewer_format_json_tip')}
                 >
                   <Braces className="h-3.5 w-3.5 mr-1 text-primary" />
-                  <span>格式化</span>
+                  <span>{t('viewer_format')}</span>
                 </Button>
               )}
               {/* 使用外部编辑器打开 */}
@@ -3121,16 +3131,16 @@ export function FilesModule({
                       variant="ghost"
                       size="sm"
                       className="h-7 px-2 text-xs gap-1"
-                      title="使用外部编辑器打开"
+                      title={t('files_ui_open_external_editor')}
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
-                      <span>外部编辑</span>
+                      <span>{t('files_ui_ext_edit_label')}</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" style={{ zIndex: Z_LAYER.POPUP }}>
                     <DropdownMenuItem onClick={() => handleStartExternalEdit(previewFile, 'default')}>
                       <ExternalLink className="h-3.5 w-3.5 mr-2" />
-                      <span>系统默认关联程序</span>
+                      <span>{t('sftp_ui_system_default_app')}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => handleStartExternalEdit(previewFile, 'code')}>
                       <Code className="h-3.5 w-3.5 mr-2" />

@@ -120,171 +120,171 @@ const TERMINAL_ENCODINGS: EncodingOption[] = [
   {
     value: "default",
     label: "Default Language",
-    group: "常用",
+    group: "common",
     aliases: "默认 UTF-8",
   },
   {
     value: "utf-8",
     label: "Unicode (UTF-8)",
-    group: "常用",
+    group: "common",
     aliases: "UTF8 Unicode",
   },
   {
     value: "gbk",
     label: "Chinese Simplified (GBK)",
-    group: "中文",
+    group: "chinese",
     aliases: "简体中文 CP936",
   },
   {
     value: "gb18030",
     label: "Chinese Simplified (GB18030)",
-    group: "中文",
+    group: "chinese",
     aliases: "简体中文",
   },
   {
     value: "gb2312",
     label: "Chinese Simplified (GB2312)",
-    group: "中文",
+    group: "chinese",
     aliases: "简体中文",
   },
   {
     value: "big5",
     label: "Chinese Traditional (Big5)",
-    group: "中文",
+    group: "chinese",
     aliases: "繁体中文 CP950",
   },
   {
     value: "euc-jp",
     label: "Japanese (EUC)",
-    group: "东亚",
+    group: "east_asia",
     aliases: "日文 EUC-JP",
   },
   {
     value: "shift_jis",
     label: "Japanese (Shift-JIS)",
-    group: "东亚",
+    group: "east_asia",
     aliases: "日文 SJIS CP932",
   },
   {
     value: "euc-kr",
     label: "Korean (EUC)",
-    group: "东亚",
+    group: "east_asia",
     aliases: "韩文 CP949",
   },
-  { value: "cp864", label: "Arabic (DOS)", group: "中东", aliases: "阿拉伯" },
+  { value: "cp864", label: "Arabic (DOS)", group: "middle_east", aliases: "阿拉伯" },
   {
     value: "iso-8859-6",
     label: "Arabic (ISO)",
-    group: "中东",
+    group: "middle_east",
     aliases: "阿拉伯",
   },
   {
     value: "windows-1256",
     label: "Arabic (Windows)",
-    group: "中东",
+    group: "middle_east",
     aliases: "阿拉伯",
   },
-  { value: "cp862", label: "Hebrew (DOS)", group: "中东", aliases: "希伯来" },
+  { value: "cp862", label: "Hebrew (DOS)", group: "middle_east", aliases: "希伯来" },
   {
     value: "iso-8859-8",
     label: "Hebrew (ISO-Visual)",
-    group: "中东",
+    group: "middle_east",
     aliases: "希伯来",
   },
   {
     value: "iso-8859-8-i",
     label: "Hebrew (ISO-Logical)",
-    group: "中东",
+    group: "middle_east",
     aliases: "希伯来",
   },
   {
     value: "windows-1255",
     label: "Hebrew (Windows)",
-    group: "中东",
+    group: "middle_east",
     aliases: "希伯来",
   },
-  { value: "iso-8859-2", label: "Central European (ISO)", group: "欧洲" },
-  { value: "windows-1250", label: "Central European (Windows)", group: "欧洲" },
+  { value: "iso-8859-2", label: "Central European (ISO)", group: "europe" },
+  { value: "windows-1250", label: "Central European (Windows)", group: "europe" },
   {
     value: "iso-8859-5",
     label: "Cyrillic (ISO)",
-    group: "欧洲",
+    group: "europe",
     aliases: "西里尔",
   },
   {
     value: "koi8-r",
     label: "Cyrillic (KOI8-R)",
-    group: "欧洲",
+    group: "europe",
     aliases: "俄语",
   },
   {
     value: "koi8-u",
     label: "Cyrillic (KOI8-U)",
-    group: "欧洲",
+    group: "europe",
     aliases: "乌克兰语",
   },
   {
     value: "windows-1251",
     label: "Cyrillic (Windows)",
-    group: "欧洲",
+    group: "europe",
     aliases: "西里尔",
   },
   {
     value: "ibm866",
     label: "Cyrillic (IBM-866)",
-    group: "欧洲",
+    group: "europe",
     aliases: "西里尔 DOS",
   },
-  { value: "cp855", label: "Cyrillic (DOS)", group: "欧洲", aliases: "西里尔" },
-  { value: "iso-8859-7", label: "Greek (ISO)", group: "欧洲", aliases: "希腊" },
+  { value: "cp855", label: "Cyrillic (DOS)", group: "europe", aliases: "西里尔" },
+  { value: "iso-8859-7", label: "Greek (ISO)", group: "europe", aliases: "希腊" },
   {
     value: "windows-1253",
     label: "Greek (Windows)",
-    group: "欧洲",
+    group: "europe",
     aliases: "希腊",
   },
-  { value: "cp869", label: "Greek (DOS)", group: "欧洲", aliases: "希腊" },
+  { value: "cp869", label: "Greek (DOS)", group: "europe", aliases: "希腊" },
   {
     value: "windows-874",
     label: "Thai (Windows)",
-    group: "其他",
+    group: "other",
     aliases: "泰文",
   },
   {
     value: "iso-8859-9",
     label: "Turkish (ISO)",
-    group: "其他",
+    group: "other",
     aliases: "土耳其",
   },
   {
     value: "windows-1254",
     label: "Turkish (Windows)",
-    group: "其他",
+    group: "other",
     aliases: "土耳其",
   },
-  { value: "cp857", label: "Turkish (DOS)", group: "其他", aliases: "土耳其" },
+  { value: "cp857", label: "Turkish (DOS)", group: "other", aliases: "土耳其" },
   {
     value: "windows-1258",
     label: "Vietnamese (Windows)",
-    group: "其他",
+    group: "other",
     aliases: "越南",
   },
   {
     value: "windows-1252",
     label: "Western European (Windows)",
-    group: "其他",
+    group: "other",
     aliases: "西欧",
   },
   {
     value: "cp437",
     label: "Western European (DOS)",
-    group: "其他",
+    group: "other",
     aliases: "西欧",
   },
   {
     value: "iso-8859-1",
     label: "Western European (ISO)",
-    group: "其他",
+    group: "other",
     aliases: "西欧 Latin1",
   },
 ];
@@ -312,17 +312,9 @@ function TerminalEncodingSelect({
     "europe",
     "other",
   ];
-  const groupKey: Record<string, string> = {
-    常用: "common",
-    中文: "chinese",
-    东亚: "east_asia",
-    中东: "middle_east",
-    欧洲: "europe",
-    其他: "other",
-  };
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const filtered = TERMINAL_ENCODINGS.filter((item) => {
-    if (group !== "all" && groupKey[item.group] !== group) return false;
+    if (group !== "all" && item.group !== group) return false;
     if (!normalizedQuery) return true;
     return `${item.label} ${item.value} ${item.aliases ?? ""}`
       .toLocaleLowerCase()
@@ -522,6 +514,7 @@ function SettingLabelWithHint({
   desc?: string | null;
   className?: string;
 }) {
+  const { t } = useTranslation();
   if (!desc) {
     return (
       <span className={cn("font-medium text-foreground", className)}>
@@ -543,7 +536,7 @@ function SettingLabelWithHint({
             tabIndex={0}
             role="button"
             className="inline-flex items-center justify-center text-muted-foreground/50 hover:text-foreground cursor-help transition-colors rounded-full focus:outline-none"
-            aria-label={typeof label === "string" ? label : "提示说明"}
+            aria-label={typeof label === "string" ? label : t("set_ext_hint_aria")}
           >
             <HelpCircle className="h-3.5 w-3.5" />
           </span>
@@ -1657,11 +1650,8 @@ function SettingsPanel({
               <CardContent className="p-5 flex flex-col gap-4 text-xs">
                 <div className="flex items-center justify-between">
                   <SettingLabelWithHint
-                    label={t("app_lock_title") || "应用锁"}
-                    desc={
-                      t("app_lock_desc") ||
-                      "离开工位时锁定整个应用，保护所有服务器资产与连接。远端任务后台持续运行。"
-                    }
+                    label={t("app_lock_title")}
+                    desc={t("app_lock_desc")}
                     className="text-xs font-bold text-foreground"
                   />
                   <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -1674,11 +1664,8 @@ function SettingsPanel({
                   {/* 启用应用锁开关 */}
                   <div className="flex items-center justify-between pb-3">
                     <SettingLabelWithHint
-                      label={t("app_lock_enable_switch") || "启用应用锁"}
-                      desc={
-                        t("app_lock_enable_hint") ||
-                        "开启后可通过标题栏锁图标或快捷键 (Ctrl+Alt+L) 随时锁定应用"
-                      }
+                      label={t("app_lock_enable_switch")}
+                      desc={t("app_lock_enable_hint")}
                     />
                     <Switch
                       checked={Boolean(appLockEnabled && appLockPasswordHash)}
@@ -1706,8 +1693,8 @@ function SettingsPanel({
                       <div className="flex items-center justify-between py-3">
                         <span className="font-medium text-foreground">
                           {appLockType === "pattern"
-                            ? t("app_lock_type_pattern") || "九点图案锁"
-                            : t("app_lock_change_pwd_label") || "解锁密码 / PIN"}
+                            ? t("app_lock_type_pattern")
+                            : t("app_lock_change_pwd_label")}
                         </span>
                         <Button
                           variant="outline"
@@ -1727,27 +1714,24 @@ function SettingsPanel({
                             <KeyRound className="h-3.5 w-3.5" />
                           )}
                           {appLockType === "pattern"
-                            ? t("app_lock_change_pattern_btn") || "修改图案"
-                            : t("app_lock_change_pwd_btn") || "修改密码"}
+                            ? t("app_lock_change_pattern_btn")
+                            : t("app_lock_change_pwd_btn")}
                         </Button>
                       </div>
 
                       {/* 空闲自动锁定 */}
                       <div className="flex items-center justify-between pt-3">
                         <SettingLabelWithHint
-                          label={t("app_lock_idle_timeout") || "空闲自动锁定"}
-                          desc={
-                            t("app_lock_idle_desc") ||
-                            "一段时间无键盘与鼠标操作时，自动锁定整个应用界面"
-                          }
+                          label={t("app_lock_idle_timeout")}
+                          desc={t("app_lock_idle_desc")}
                         />
                         <div className="flex items-center gap-1.5">
                           {[
-                            { val: 0, label: t("app_lock_idle_never") || "从不" },
-                            { val: 5, label: t("app_lock_idle_5m") || "5分钟" },
-                            { val: 10, label: t("app_lock_idle_10m") || "10分钟" },
-                            { val: 15, label: t("app_lock_idle_15m") || "15分钟" },
-                            { val: 30, label: t("app_lock_idle_30m") || "30分钟" },
+                            { val: 0, label: t("app_lock_idle_never") },
+                            { val: 5, label: t("app_lock_idle_5m") },
+                            { val: 10, label: t("app_lock_idle_10m") },
+                            { val: 15, label: t("app_lock_idle_15m") },
+                            { val: 30, label: t("app_lock_idle_30m") },
                           ].map((opt) => (
                             <button
                               key={opt.val}
@@ -1843,7 +1827,7 @@ function SettingsPanel({
                           {[
                             {
                               id: "null",
-                              short: "\\0 (NUL 静默)",
+                              short: t("set_ext_anti_idle_null_short"),
                               label: t("term_anti_idle_mode_null"),
                             },
                             {
@@ -1945,11 +1929,8 @@ function SettingsPanel({
                 {/* Bracketed Paste Mode */}
                 <div className="flex items-center justify-between">
                   <SettingLabelWithHint
-                    label={t("term_bracketed_paste_title") || "括号粘贴模式 (Bracketed Paste)"}
-                    desc={
-                      t("term_bracketed_paste_desc") ||
-                      "多行代码/脚本精确保护，关闭可避免 Bash 5.1+ 粘贴时触发灰底反显选中"
-                    }
+                    label={t("term_bracketed_paste_title")}
+                    desc={t("term_bracketed_paste_desc")}
                   />
                   <Switch
                     checked={terminalBracketedPaste ?? false}
@@ -2095,16 +2076,13 @@ function SettingsPanel({
                   </div>
                   <div className="flex items-center justify-between gap-3 py-2.5">
                     <SettingLabelWithHint
-                      label={t("term_type_title") || "终端类型 (TERM)"}
-                      desc={
-                        t("term_type_desc") ||
-                        "SSH PTY 与 Telnet 协商使用的终端仿真标识，老旧网络设备可选 vt100 / ansi"
-                      }
+                      label={t("term_type_title")}
+                      desc={t("term_type_desc")}
                     />
                     <select
                       value={terminalType}
                       onChange={(e) => setTerminalType(e.target.value)}
-                      aria-label={t("term_type_title") || "终端类型 (TERM)"}
+                      aria-label={t("term_type_title")}
                       className="h-7 w-56 rounded-md border border-border bg-background px-2 text-xs font-mono outline-none focus:ring-1 focus:ring-primary"
                     >
                       <option value="xterm-256color">{t("term_type_recommended")}</option>
@@ -2590,7 +2568,7 @@ function SettingsPanel({
                     />
                     {globalLogonScriptsConfig?.enabled && (
                       <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400 shrink-0">
-                        {language === "en" ? "Enabled" : "已启用"}
+                        {t("set_ext_enabled")}
                       </span>
                     )}
                   </div>
@@ -2602,8 +2580,8 @@ function SettingsPanel({
                     onClick={() => setShowGlobalLogonTemplate((v) => !v)}
                   >
                     {showGlobalLogonTemplate
-                      ? (language === "en" ? "Collapse" : "收起")
-                      : (language === "en" ? "Configure" : "配置模板")}
+                      ? t("set_ext_collapse")
+                      : t("set_ext_configure_template")}
                   </Button>
                 </div>
                 {showGlobalLogonTemplate && (

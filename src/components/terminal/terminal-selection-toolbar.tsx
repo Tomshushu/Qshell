@@ -176,11 +176,11 @@ export const TerminalSelectionToolbar = memo(function TerminalSelectionToolbar({
             ? "text-slate-700 hover:bg-slate-900/[0.06] hover:text-slate-900"
             : "text-slate-300 hover:bg-white/[0.08] hover:text-slate-100",
         )}
-        title={t("tm_copy") || "复制"}
+        title={t("tm_copy")}
       >
         <Copy className="h-3.5 w-3.5 text-sky-400 shrink-0" />
         <span className="truncate tracking-tight font-sans text-[11.5px]">
-          {t("tm_copy") || "复制"}
+          {t("tm_copy")}
         </span>
       </button>
 
@@ -194,11 +194,11 @@ export const TerminalSelectionToolbar = memo(function TerminalSelectionToolbar({
             ? "text-slate-700 hover:bg-slate-900/[0.06] hover:text-slate-900"
             : "text-slate-300 hover:bg-white/[0.08] hover:text-slate-100",
         )}
-        title={t("tm_paste_selection_hint") || "将选中内容直接粘贴到命令行"}
+        title={t("tm_paste_selection_hint")}
       >
         <ClipboardPaste className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
         <span className="truncate tracking-tight font-sans text-[11.5px]">
-          {t("tm_paste_to_shell") || "粘贴至终端"}
+          {t("tm_paste_to_shell")}
         </span>
       </button>
 
@@ -216,14 +216,14 @@ export const TerminalSelectionToolbar = memo(function TerminalSelectionToolbar({
         title={
           primaryFormatter
             ? t("fmt_format_tooltip", { type: t(primaryFormatter.labelKey) })
-            : "在开发者工具箱中识别并转换"
+            : t("term_w_sel_devtools_tooltip")
         }
       >
         <Braces className="h-3.5 w-3.5 text-sky-400 shrink-0" />
         <span className="truncate tracking-tight font-sans text-[11.5px]">
           {primaryFormatter
             ? t("fmt_format_action", { type: t(primaryFormatter.labelKey) })
-            : "工具箱识别转换"}
+            : t("term_w_sel_devtools_action")}
         </span>
       </button>
 
@@ -259,11 +259,11 @@ export const TerminalSelectionToolbar = memo(function TerminalSelectionToolbar({
               ? "text-sky-700 hover:bg-sky-50 hover:text-sky-900"
               : "text-sky-300 hover:bg-sky-500/15 hover:text-sky-200",
           )}
-          title={t("tm_ai_explain_shell_tooltip") || "将选中指令进行乐高积木式拆解与管道流转分析"}
+          title={t("tm_ai_explain_shell_tooltip")}
         >
           <Layers className="h-3.5 w-3.5 text-sky-400 shrink-0" />
           <span className="truncate tracking-tight font-sans text-[11.5px] font-medium text-sky-600 dark:text-sky-400">
-            {t("tm_ai_explain_shell") || "拆解指令 (Explain)"}
+            {t("tm_ai_explain_shell")}
           </span>
         </button>
       )}

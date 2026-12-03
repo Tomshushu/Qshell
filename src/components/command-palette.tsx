@@ -27,6 +27,7 @@ import { ServerFormDialog } from '@/components/server/server-form-dialog'
 import { useSettingsDialogStore } from '@/store/settings-dialog-store'
 import { useShortcutStore } from '@/store/shortcut-store'
 import { Kbd } from '@/components/ui/kbd'
+import { useTranslation } from '@/i18n'
 
 interface CommandItem {
   id: string
@@ -50,6 +51,7 @@ interface CommandItem {
  * 分组跳转 / 导入通过 window 自定义事件桥接到 Dashboard。
  */
 export function CommandPalette() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
@@ -101,44 +103,44 @@ export function CommandPalette() {
     // 操作
     items.push({
       id: 'add-server',
-      group: '操作',
-      label: '新建服务器',
+      group: t('cmd_pal_group_actions'),
+      label: t('cmd_pal_add_server'),
       icon: <Plus className="h-4 w-4" />,
       run: () => setShowServerForm(true),
     })
     items.push({
       id: 'import',
-      group: '操作',
-      label: '导入服务器',
+      group: t('cmd_pal_group_actions'),
+      label: t('cmd_pal_import_servers'),
       icon: <Upload className="h-4 w-4" />,
       run: () => window.dispatchEvent(new CustomEvent('command-palette:import')),
     })
     items.push({
       id: 'settings',
-      group: '操作',
-      label: '打开设置',
+      group: t('cmd_pal_group_actions'),
+      label: t('cmd_pal_open_settings'),
       icon: <SettingsIcon className="h-4 w-4" />,
       run: () => openSettings(),
     })
     items.push({
       id: 'sftp',
-      group: '操作',
-      label: '打开 SFTP 传输面板',
+      group: t('cmd_pal_group_actions'),
+      label: t('cmd_pal_open_sftp'),
       icon: <FolderTree className="h-4 w-4" />,
       run: () => openSftpWithServers([]),
     })
     items.push({
       id: 'local-terminal',
-      group: '操作',
-      label: '打开本地终端',
+      group: t('cmd_pal_group_actions'),
+      label: t('cmd_pal_open_local_terminal'),
       keywords: 'local shell terminal powershell cmd bash zsh 本地终端',
       icon: <Terminal className="h-4 w-4 text-emerald-500" />,
       run: () => openLocalTab(),
     })
     items.push({
       id: 'serial-monitor',
-      group: '操作',
-      label: '打开串口调试',
+      group: t('cmd_pal_group_actions'),
+      label: t('cmd_pal_open_serial'),
       keywords: 'serial com uart baud port 串口调试 串口工具',
       icon: <Cpu className="h-4 w-4 text-amber-500" />,
       run: () => openSerialTab(),
@@ -146,22 +148,22 @@ export function CommandPalette() {
     // 外观 - 主题
     items.push({
       id: 'theme-light',
-      group: '外观',
-      label: '切换主题：浅色',
+      group: t('cmd_pal_group_appearance'),
+      label: t('cmd_pal_theme_light'),
       icon: <Sun className="h-4 w-4" />,
       run: () => setTheme('light'),
     })
     items.push({
       id: 'theme-dark',
-      group: '外观',
-      label: '切换主题：深色',
+      group: t('cmd_pal_group_appearance'),
+      label: t('cmd_pal_theme_dark'),
       icon: <Moon className="h-4 w-4" />,
       run: () => setTheme('dark'),
     })
     items.push({
       id: 'theme-system',
-      group: '外观',
-      label: '切换主题：跟随系统',
+      group: t('cmd_pal_group_appearance'),
+      label: t('cmd_pal_theme_system'),
       icon: <Monitor className="h-4 w-4" />,
       run: () => setTheme('system'),
     })
@@ -169,8 +171,8 @@ export function CommandPalette() {
     for (const style of UI_STYLES) {
       items.push({
         id: `uistyle-${style.id}`,
-        group: '外观',
-        label: `切换界面风格：${style.id}`,
+        group: t('cmd_pal_group_appearance'),
+        label: t('cmd_pal_ui_style', { style: style.id }),
         keywords: `${style.id} ${style.nameKey}`,
         icon: <Palette className="h-4 w-4" />,
         run: () => setUiStyle(style.id),
@@ -180,8 +182,8 @@ export function CommandPalette() {
     for (const s of servers) {
       items.push({
         id: `conn-${s.id}`,
-        group: '连接服务器',
-        label: `连接 ${s.name}`,
+        group: t('cmd_pal_group_connect'),
+        label: t('cmd_pal_connect_server', { name: s.name }),
         keywords: `${s.host} ${s.username} ${(s.tags || []).join(' ')}`,
         icon: <Terminal className="h-4 w-4" />,
         run: () => openTab(s.id, s.name, 'terminal'),
@@ -191,8 +193,8 @@ export function CommandPalette() {
     for (const g of serverGroups) {
       items.push({
         id: `group-${g.id}`,
-        group: '跳转分组',
-        label: `跳转到分组：${g.name}`,
+        group: t('cmd_pal_group_groups'),
+        label: t('cmd_pal_goto_group', { name: g.name }),
         keywords: g.name,
         icon: <FolderTree className="h-4 w-4" />,
         run: () =>
@@ -202,7 +204,7 @@ export function CommandPalette() {
       })
     }
     return items
-  }, [servers, serverGroups, openTab, openLocalTab, openSerialTab, openSftpWithServers, setTheme, setUiStyle, openSettings])
+  }, [servers, serverGroups, openTab, openLocalTab, openSerialTab, openSftpWithServers, setTheme, setUiStyle, openSettings, t])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -254,7 +256,7 @@ export function CommandPalette() {
             }}
           >
             <DialogPrimitive.Title className="sr-only">
-              命令面板
+              {t('cmd_pal_title')}
             </DialogPrimitive.Title>
             <div className="flex items-center gap-2 border-b border-border/60 px-4">
               <Search className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -266,7 +268,7 @@ export function CommandPalette() {
                   setActiveIndex(0)
                 }}
                 onKeyDown={onInputKeyDown}
-                placeholder="搜索命令、服务器、分组…"
+                placeholder={t('cmd_pal_search_placeholder')}
                 className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
               <Kbd size="xs" className="hidden sm:inline-flex">ESC</Kbd>
@@ -274,7 +276,7 @@ export function CommandPalette() {
             <div className="max-h-80 overflow-y-auto p-2">
               {filtered.length === 0 && (
                 <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  没有匹配的结果
+                  {t('cmd_pal_no_results')}
                 </div>
               )}
               {filtered.map((item, i) => {

@@ -74,7 +74,7 @@ interface FileContextMenuProps {
   bookmarks?: string[]
   onAddBookmark?: (path: string) => void
   onRemoveBookmark?: (path: string) => void
-  t: (key: string) => string
+  t: (key: string, params?: Record<string, string | number>) => string
 }
 
 const itemClass =
@@ -463,10 +463,10 @@ export function FileContextMenu({
                   }}
                 >
                   <GitCompare className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <span>对比选中文件</span>
+                  <span>{t('files_ui_compare_selected')}</span>
                   {compareFileCount >= 3 ? (
                     <span className="ml-auto pl-2 text-[10px] text-muted-foreground shrink-0">
-                      已选 {compareFileCount} 个 · 可切换
+                      {t('files_ui_compare_selected_count', { count: compareFileCount })}
                     </span>
                   ) : comparePairLabel ? (
                     <span
@@ -568,7 +568,7 @@ export function FileContextMenu({
                           }}
                         >
                           <ExternalLink className="mr-2 h-4 w-4 shrink-0 text-primary" />
-                          <span>使用外部编辑器打开</span>
+                          <span>{t('files_ui_open_external_editor')}</span>
                           <ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
                         </button>
                       }
@@ -581,7 +581,7 @@ export function FileContextMenu({
                         }}
                       >
                         <ExternalLink className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span>系统默认关联程序</span>
+                        <span>{t('files_ui_system_default_app')}</span>
                       </button>
                       <button
                         className={itemClass}

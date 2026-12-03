@@ -16,6 +16,7 @@ import type {
   AIAssistantMode,
 } from '@/types/ai'
 import { sanitizeLogContent } from './dlp-sanitizer'
+import { translate } from '@/i18n'
 import { buildSystemPrompt } from './system-prompt'
 import { evaluateCommandRisk } from './risk-evaluator'
 import {
@@ -143,10 +144,10 @@ async function callModelApi(
   const baseUrl = normalizeBaseUrl(settings.baseUrl)
 
   if (!baseUrl) {
-    throw new Error('未配置接口地址 (Base URL)')
+    throw new Error(translate('ai_svc_client_missing_base_url'))
   }
   if (!settings.model) {
-    throw new Error('未选择或填写模型名称 (Model)')
+    throw new Error(translate('ai_svc_client_missing_model'))
   }
 
   // 1. Anthropic Claude 协议适配
@@ -185,7 +186,7 @@ async function callModelApi(
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '')
-      throw new Error(`Claude API 错误 (${res.status}): ${errText || res.statusText}`)
+      throw new Error(translate('ai_svc_client_claude_api_err', { status: res.status, detail: errText || res.statusText }))
     }
 
     const data = await res.json()
@@ -222,7 +223,7 @@ async function callModelApi(
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '')
-      throw new Error(`Gemini API 错误 (${res.status}): ${errText || res.statusText}`)
+      throw new Error(translate('ai_svc_client_gemini_api_err', { status: res.status, detail: errText || res.statusText }))
     }
 
     const data = await res.json()
@@ -253,7 +254,7 @@ async function callModelApi(
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '')
-    throw new Error(`模型调用异常 (${res.status}): ${errText || res.statusText}`)
+    throw new Error(translate('ai_svc_client_model_call_err', { status: res.status, detail: errText || res.statusText }))
   }
 
   const data = await res.json()
@@ -281,10 +282,10 @@ async function callModelApiStream(
   const baseUrl = normalizeBaseUrl(settings.baseUrl)
 
   if (!baseUrl) {
-    throw new Error('未配置接口地址 (Base URL)')
+    throw new Error(translate('ai_svc_client_missing_base_url'))
   }
   if (!settings.model) {
-    throw new Error('未选择或填写模型名称 (Model)')
+    throw new Error(translate('ai_svc_client_missing_model'))
   }
 
   // 1. Anthropic Claude 协议流式适配
@@ -325,7 +326,7 @@ async function callModelApiStream(
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '')
-      throw new Error(`Claude API 错误 (${res.status}): ${errText || res.statusText}`)
+      throw new Error(translate('ai_svc_client_claude_api_err', { status: res.status, detail: errText || res.statusText }))
     }
 
     const reader = res.body?.getReader()
@@ -408,7 +409,7 @@ async function callModelApiStream(
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '')
-      throw new Error(`Gemini API 错误 (${res.status}): ${errText || res.statusText}`)
+      throw new Error(translate('ai_svc_client_gemini_api_err', { status: res.status, detail: errText || res.statusText }))
     }
 
     const reader = res.body?.getReader()
@@ -509,7 +510,7 @@ async function callModelApiStream(
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '')
-    throw new Error(`模型调用异常 (${res.status}): ${errText || res.statusText}`)
+    throw new Error(translate('ai_svc_client_model_call_err', { status: res.status, detail: errText || res.statusText }))
   }
 
   const reader = res.body?.getReader()
@@ -655,7 +656,7 @@ export async function testConnection(
     const latencyMs = Date.now() - startTime
     return { success: true, latencyMs }
   } catch (err: unknown) {
-    const errorMsg = (err as Error)?.message || '连接失败'
+    const errorMsg = (err as Error)?.message || translate('ai_svc_client_conn_failed')
     return { success: false, error: errorMsg }
   }
 }
@@ -667,7 +668,7 @@ export async function fetchProviderModels(settings: AISettings): Promise<string[
   const protocol = settings.protocol || 'openai'
   const baseUrl = normalizeBaseUrl(settings.baseUrl)
   if (!baseUrl) {
-    throw new Error('请先填写或选择 API 接口地址 (Base URL)')
+    throw new Error(translate('ai_svc_client_enter_base_url'))
   }
 
   // 1. Ollama 专有兼容探针（优先探测 /api/tags，兼容 /v1/models）
@@ -695,7 +696,7 @@ export async function fetchProviderModels(settings: AISettings): Promise<string[
   if (protocol === 'gemini') {
     const key = settings.apiKey?.trim() || ''
     if (!key) {
-      throw new Error('获取 Gemini 模型列表需要填写 API Key')
+      throw new Error(translate('ai_svc_client_gemini_need_key'))
     }
     const baseEndpoint = buildModelsEndpoint(baseUrl, 'gemini')
     const allModels: string[] = []
@@ -718,7 +719,7 @@ export async function fetchProviderModels(settings: AISettings): Promise<string[
       })
       if (!res.ok) {
         const errText = await res.text().catch(() => '')
-        throw new Error(`Gemini 模型拉取失败 (${res.status}): ${errText || res.statusText}`)
+        throw new Error(translate('ai_svc_client_gemini_fetch_err', { status: res.status, detail: errText || res.statusText }))
       }
       const data = await res.json()
       if (Array.isArray(data.models)) {
@@ -741,7 +742,7 @@ export async function fetchProviderModels(settings: AISettings): Promise<string[
   if (protocol === 'anthropic') {
     const cleanKey = settings.apiKey?.trim().replace(/^["']|["']$/g, '') || ''
     if (!cleanKey) {
-      throw new Error('获取 Claude 模型列表需要填写 API Key')
+      throw new Error(translate('ai_svc_client_claude_need_key'))
     }
     const baseEndpoint = buildModelsEndpoint(baseUrl, 'anthropic')
     const allModels: string[] = []
@@ -783,7 +784,7 @@ export async function fetchProviderModels(settings: AISettings): Promise<string[
 
       if (!res.ok) {
         const errText = await res.text().catch(() => '')
-        throw new Error(`Claude 模型拉取失败 (${res.status}): ${errText || res.statusText}`)
+        throw new Error(translate('ai_svc_client_claude_fetch_err', { status: res.status, detail: errText || res.statusText }))
       }
       const data = await res.json()
       if (Array.isArray(data.data)) {
@@ -827,7 +828,7 @@ export async function fetchProviderModels(settings: AISettings): Promise<string[
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '')
-    throw new Error(`模型列表拉取失败 (${res.status}): ${errText || res.statusText}`)
+    throw new Error(translate('ai_svc_client_models_fetch_err', { status: res.status, detail: errText || res.statusText }))
   }
 
   const allRawList: unknown[] = []
@@ -994,7 +995,7 @@ export async function generateCommand(
     // 兜底提取第一行作为命令
     const lines = rawOutput.trim().split('\n')
     command = lines[0].replace(/^[$#]\s*/, '').trim()
-    explanation = lines.slice(1).join('\n').trim() || 'AI 生成命令'
+    explanation = lines.slice(1).join('\n').trim() || translate('ai_svc_client_ai_generated_cmd')
   }
 
   const risk = evaluateCommandRisk(command)
@@ -1071,9 +1072,9 @@ ${cleanErrorSnippet.slice(-3000)}
     parsed = JSON.parse(cleaned)
   } catch {
     parsed = {
-      rootCause: '未能结构化解析模型诊断结果',
+      rootCause: translate('ai_svc_client_diag_parse_failed'),
       explanation: rawOutput,
-      suggestions: ['请检查终端错误详情并谨慎执行命令'],
+      suggestions: [translate('ai_svc_client_diag_fallback_suggestion')],
       recommendedCommands: [],
     }
   }
@@ -1087,7 +1088,7 @@ ${cleanErrorSnippet.slice(-3000)}
     : []
 
   return {
-    rootCause: parsed.rootCause || '分析完成',
+    rootCause: parsed.rootCause || translate('ai_svc_client_diag_done'),
     explanation: parsed.explanation || '',
     suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
     recommendedCommands,
@@ -1390,7 +1391,7 @@ export async function sendAssistantChat(
         .trim()
 
       if (!contentWithoutThink && stepText.includes('<think>')) {
-        stepText += '\n\n> 💡 **提示**：模型针对多台主机的深度推导较长。上方已为您完整保留思考演进过程；如需进一步研判，可追问或在 AI 设置中进一步调大 Max Tokens。'
+        stepText += '\n\n' + translate('ai_svc_client_think_only_hint')
       }
 
       finalAssistantContent = accumulatedPrefix + stepText
@@ -1435,21 +1436,36 @@ export async function sendAssistantChat(
 
       let toolNotice = ''
       if (isExternalMcp) {
-        const pluginLabel = mcpMeta?.pluginName || '外部 MCP 插件'
+        const pluginLabel = mcpMeta?.pluginName || translate('ai_svc_client_external_mcp_plugin')
         const toolLabel = mcpMeta?.toolName || normCallName
-        toolNotice = `> 🔌 **Agent 调用扩展插件 [${pluginLabel}] (第 ${currentStepIndex} 步)：${toolLabel}...**\n\n`
+        toolNotice =
+          translate('ai_svc_client_tool_notice_mcp', {
+            plugin: pluginLabel,
+            step: currentStepIndex,
+            tool: toolLabel,
+          }) + '\n\n'
       } else {
         const toolDisplayDesc = isCmd
-          ? `只读排障指令【${parsedArgs.command || ''}】`
+          ? translate('ai_svc_client_tool_desc_cmd', { command: String(parsedArgs.command || '') })
           : isSftp
-            ? `SFTP 只读取证【${parsedArgs.remotePath || ''}】`
-            : `安全探测【${parsedArgs.metric || '系统'}】指标`
-        toolNotice = `> 🤖 **Agent 智能决策调用 (第 ${currentStepIndex} 步)：${toolDisplayDesc}...**\n\n`
+            ? translate('ai_svc_client_tool_desc_sftp', { path: String(parsedArgs.remotePath || '') })
+            : translate('ai_svc_client_tool_desc_probe', {
+                metric: String(parsedArgs.metric || translate('ai_svc_client_default_metric')),
+              })
+        toolNotice =
+          translate('ai_svc_client_tool_notice_builtin', {
+            step: currentStepIndex,
+            desc: toolDisplayDesc,
+          }) + '\n\n'
       }
       // 危险模式：在真正下发前先向对话流输出完整命令预览与审计提示
       if (executionMode === 'danger') {
         const previewCmd = String(parsedArgs.command || parsedArgs.remotePath || normCallName)
-        toolNotice = `> ⚠️ **危险模式执行预览 (第 ${currentStepIndex} 步)**：\`${previewCmd}\`\n> 即将执行 · 已写入全量审计 · 红线命令仍会被拦截\n\n`
+        toolNotice =
+          translate('ai_svc_client_tool_notice_danger', {
+            step: currentStepIndex,
+            command: previewCmd,
+          }) + '\n\n'
       }
       accumulatedPrefix += toolNotice
       onChunk?.(toolNotice, accumulatedPrefix)
@@ -1485,7 +1501,7 @@ export async function sendAssistantChat(
       if (sanitizedToolOutput.length > 2500) {
         const head = sanitizedToolOutput.slice(0, 1500)
         const tail = sanitizedToolOutput.slice(-800)
-        sanitizedToolOutput = `${head}\n\n[...⚠️ 该主机输出过长，已智能保留核心指标首尾段落...]\n\n${tail}`
+        sanitizedToolOutput = `${head}\n\n${translate('ai_svc_client_output_truncated')}\n\n${tail}`
       }
 
       messages.push({

@@ -555,7 +555,7 @@ export function ComposeBar({
 
     const targets = getResolvedTargets();
     if (targets.length === 0) {
-      toast.warning(t("compose_target_active") + ": 没有可用的活跃终端会话");
+      toast.warning(t("compose_ext_no_active_session", { target: t("compose_target_active") }));
       return;
     }
 
@@ -563,7 +563,7 @@ export function ComposeBar({
 
     // 硬阻断（rm -rf / 等）
     if (risk.isBlocked) {
-      toast.error(risk.reasons[0] || "检测到危险指令，已被安全护栏硬阻断！");
+      toast.error(risk.reasons[0] || t("compose_ext_risk_blocked"));
       return;
     }
 
@@ -739,7 +739,7 @@ export function ComposeBar({
             onMouseDown={handleResizeStart}
             onDoubleClick={() => setHeight(160)}
             className="flex h-1.5 w-full cursor-ns-resize items-center justify-center hover:bg-primary/20 transition-colors"
-            title="上下拖动调节撰写窗口高度 (双击恢复默认高度)"
+            title={t("compose_ext_resize_title")}
           >
             <div className="h-1 w-12 rounded-full bg-border/80 hover:bg-primary" />
           </div>
@@ -752,12 +752,15 @@ export function ComposeBar({
               <PenSquare className="h-3.5 w-3.5 text-sky-500 shrink-0" />
               <span className="text-[11.5px] font-sans font-semibold tracking-tight">
                 {target === "active"
-                  ? "撰写: 仅将文本发送到当前会话"
+                  ? t("compose_ext_header_active")
                   : target === "split"
-                  ? `撰写: 发送到当前可见窗口 (${resolvedTargets.length}台)`
+                  ? t("compose_ext_header_split", { count: resolvedTargets.length })
                   : target.startsWith("color:")
-                  ? `撰写: 发送到${activeColorInfo ? t(activeColorInfo.nameKey) : ""}标签 (${resolvedTargets.length}台)`
-                  : `撰写: 发送到全部已连接会话 (${resolvedTargets.length}台)`}
+                  ? t("compose_ext_header_color", {
+                      color: activeColorInfo ? t(activeColorInfo.nameKey) : "",
+                      count: resolvedTargets.length,
+                    })
+                  : t("compose_ext_header_all", { count: resolvedTargets.length })}
               </span>
             </div>
 
@@ -767,7 +770,7 @@ export function ComposeBar({
                 type="button"
                 onClick={() => setExpanded(false)}
                 className="h-5 w-5 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
-                title={t("compose_btn_collapse") || "收起为单行撰写栏"}
+                title={t("compose_btn_collapse")}
               >
                 <Minimize2 className="h-3 w-3" />
               </button>
@@ -775,7 +778,7 @@ export function ComposeBar({
                 type="button"
                 onClick={() => setHeight(height > 250 ? 160 : 340)}
                 className="h-5 w-5 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
-                title="切换窗口高度 (160px / 340px)"
+                title={t("compose_ext_toggle_height")}
               >
                 <Maximize2 className="h-3 w-3" />
               </button>
@@ -786,7 +789,7 @@ export function ComposeBar({
                   returnFocus();
                 }}
                 className="h-5 w-5 flex items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-                title="关闭撰写窗口 (Esc)"
+                title={t("compose_ext_close_window")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -814,15 +817,18 @@ export function ComposeBar({
                           ? "text-amber-500 bg-amber-500/10 hover:bg-amber-500/20"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted"
                       )}
-                      title={`分发目标: ${
-                        target === "active"
-                          ? t("compose_target_active")
-                          : target === "split"
-                          ? t("compose_target_split")
-                          : target.startsWith("color:")
-                          ? `${activeColorInfo ? t(activeColorInfo.nameKey) : ""}标签`
-                          : t("compose_target_all")
-                      }`}
+                      title={t("compose_ext_dispatch_target_title", {
+                        target:
+                          target === "active"
+                            ? t("compose_target_active")
+                            : target === "split"
+                            ? t("compose_target_split")
+                            : target.startsWith("color:")
+                            ? t("compose_ext_color_tag", {
+                                color: activeColorInfo ? t(activeColorInfo.nameKey) : "",
+                              })
+                            : t("compose_target_all"),
+                      })}
                     >
                       {target === "active" ? (
                         <TerminalIcon className="h-3.5 w-3.5" />
@@ -840,7 +846,7 @@ export function ComposeBar({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="w-56 text-xs">
                     <DropdownMenuLabel className="text-[11px] font-semibold text-muted-foreground">
-                      发送目标会话
+                      {t("compose_ext_target_menu_label")}
                     </DropdownMenuLabel>
                     <DropdownMenuItem
                       onClick={() => setTarget("active")}
@@ -889,7 +895,7 @@ export function ComposeBar({
                                 <span>{t(c.nameKey)}</span>
                                 {count > 0 && (
                                   <span className="text-[10px] text-muted-foreground font-mono">
-                                    ({count}台)
+                                    {t("compose_ext_count_hosts", { count })}
                                   </span>
                                 )}
                               </div>
@@ -920,7 +926,7 @@ export function ComposeBar({
                   disabled={undoStack.length === 0}
                   onClick={handleUndo}
                   className="h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30 transition-colors cursor-pointer"
-                  title="撤销 (Ctrl+Z)"
+                  title={t("compose_ext_undo")}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -931,7 +937,7 @@ export function ComposeBar({
                   disabled={redoStack.length === 0}
                   onClick={handleRedo}
                   className="h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30 transition-colors cursor-pointer"
-                  title="重做 (Ctrl+Y)"
+                  title={t("compose_ext_redo")}
                 >
                   <RotateCw className="h-3.5 w-3.5" />
                 </button>
@@ -992,7 +998,7 @@ export function ComposeBar({
                         onChange={(e) => setTarget(e.target.checked ? "split" : "active")}
                         className="h-3.5 w-3.5 rounded border-border text-primary focus:ring-0 cursor-pointer"
                       />
-                      <span>发送文本到当前可见窗口</span>
+                      <span>{t("compose_ext_broadcast_split_chk")}</span>
                     </label>
                   ) : canBroadcastToAll ? (
                     <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-foreground/80 hover:text-foreground select-none">
@@ -1002,7 +1008,7 @@ export function ComposeBar({
                         onChange={(e) => setTarget(e.target.checked ? "all" : "active")}
                         className="h-3.5 w-3.5 rounded border-border text-primary focus:ring-0 cursor-pointer"
                       />
-                      <span>广播到全部已连接会话</span>
+                      <span>{t("compose_ext_broadcast_all_chk")}</span>
                     </label>
                   ) : null}
 
@@ -1024,19 +1030,22 @@ export function ComposeBar({
                     )}
                     <span>
                       {target === "active"
-                        ? "当前会话"
+                        ? t("compose_ext_pill_active")
                         : target === "split"
-                        ? `当前可见窗口 (${resolvedTargets.length}台)`
+                        ? t("compose_ext_pill_split", { count: resolvedTargets.length })
                         : target.startsWith("color:")
-                        ? `${activeColorInfo ? t(activeColorInfo.nameKey) : "颜色"}标签 (${resolvedTargets.length}台)`
-                        : `全部会话 (${resolvedTargets.length}台)`}
+                        ? t("compose_ext_pill_color", {
+                            color: activeColorInfo ? t(activeColorInfo.nameKey) : t("compose_ext_color_fallback"),
+                            count: resolvedTargets.length,
+                          })
+                        : t("compose_ext_pill_all", { count: resolvedTargets.length })}
                     </span>
                   </span>
 
                   <span className="hidden lg:inline-block text-muted-foreground/60 text-[10px]">
                     {sendMode === "enter"
-                      ? "Enter 发送 · Shift+Enter 换行"
-                      : "Ctrl+Enter 发送 · Enter 换行"}
+                      ? t("compose_ext_hint_enter_send")
+                      : t("compose_ext_hint_ctrl_enter_send")}
                   </span>
                 </div>
 
@@ -1048,15 +1057,15 @@ export function ComposeBar({
                         variant="ghost"
                         size="sm"
                         className="h-6 px-1.5 text-xs text-muted-foreground hover:text-foreground gap-1"
-                        title="分发设置"
+                        title={t("compose_ext_dispatch_settings_title")}
                       >
                         <Settings2 className="h-3.5 w-3.5" />
-                        <span className="text-[11px]">设置</span>
+                        <span className="text-[11px]">{t("compose_ext_settings")}</span>
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-56 text-xs">
                       <DropdownMenuLabel className="text-[11px] font-semibold text-muted-foreground">
-                        发送策略
+                        {t("compose_ext_send_policy")}
                       </DropdownMenuLabel>
                       <DropdownMenuItem
                         onClick={() => setSendMode("enter")}
@@ -1105,7 +1114,7 @@ export function ComposeBar({
                       className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive"
                       onClick={() => setText("")}
                     >
-                      清空
+                      {t("compose_ext_clear")}
                     </Button>
                   )}
 
@@ -1144,7 +1153,7 @@ export function ComposeBar({
                       ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25"
                       : "border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground hover:bg-muted"
                   )}
-                  title="切换分发目标"
+                  title={t("compose_ext_switch_target_title")}
                 >
                   {target === "active" ? (
                     <TerminalIcon className="h-3 w-3 text-primary" />
@@ -1160,19 +1169,22 @@ export function ComposeBar({
                   )}
                   <span className="hidden sm:inline-block max-w-[90px] truncate">
                     {target === "active"
-                      ? "当前会话"
+                      ? t("compose_ext_pill_active")
                       : target === "split"
-                      ? `可见窗口(${resolvedTargets.length})`
+                      ? t("compose_ext_compact_split", { count: resolvedTargets.length })
                       : target.startsWith("color:")
-                      ? `${activeColorInfo ? t(activeColorInfo.nameKey) : "颜色"}(${resolvedTargets.length})`
-                      : `全会话(${resolvedTargets.length})`}
+                      ? t("compose_ext_compact_color", {
+                          color: activeColorInfo ? t(activeColorInfo.nameKey) : t("compose_ext_color_fallback"),
+                          count: resolvedTargets.length,
+                        })
+                      : t("compose_ext_compact_all", { count: resolvedTargets.length })}
                   </span>
                   <ChevronDown className="h-3 w-3 opacity-60" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56 text-xs">
                 <DropdownMenuLabel className="text-[11px] font-semibold text-muted-foreground">
-                  发送目标会话
+                  {t("compose_ext_target_menu_label")}
                 </DropdownMenuLabel>
                 <DropdownMenuItem
                   onClick={() => setTarget("active")}
@@ -1221,7 +1233,7 @@ export function ComposeBar({
                             <span>{t(c.nameKey)}</span>
                             {count > 0 && (
                               <span className="text-[10px] text-muted-foreground font-mono">
-                                ({count}台)
+                                {t("compose_ext_count_hosts", { count })}
                               </span>
                             )}
                           </div>
@@ -1287,14 +1299,14 @@ export function ComposeBar({
                   <button
                     type="button"
                     className="h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-                    title="设置"
+                    title={t("compose_ext_settings")}
                   >
                     <Settings2 className="h-3.5 w-3.5" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56 text-xs">
                   <DropdownMenuLabel className="text-[11px] font-semibold text-muted-foreground">
-                    发送策略
+                    {t("compose_ext_send_policy")}
                   </DropdownMenuLabel>
                   <DropdownMenuItem
                     onClick={() => setSendMode("enter")}
@@ -1352,7 +1364,7 @@ export function ComposeBar({
                   returnFocus();
                 }}
                 className="h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-                title="关闭撰写栏 (Esc)"
+                title={t("compose_ext_close_bar")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1384,7 +1396,7 @@ export function ComposeBar({
           {/* 目标服务器清单 */}
           <div className="space-y-1">
             <span className="text-[11px] font-medium text-muted-foreground">
-              受影响的目标终端列表 ({pendingTargets.length}台)：
+              {t("compose_ext_affected_targets", { count: pendingTargets.length })}
             </span>
             <div className="max-h-28 overflow-y-auto rounded border border-border/60 bg-muted/20 p-2 space-y-1 text-xs">
               {pendingTargets.map((item, idx) => (
@@ -1407,7 +1419,7 @@ export function ComposeBar({
                 setPendingCommand(null);
               }}
             >
-              取消
+              {t("common_cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -1442,7 +1454,7 @@ export function ComposeBar({
             );
             setSaveFavOpen(false);
             setFavToCreate(null);
-            toast.success("已成功存为快捷命令！");
+            toast.success(t("compose_ext_saved_fav_toast"));
           }}
         />
       )}

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Copy, Check, Network, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useTranslation } from "@/i18n";
 import { calculateCidr, type CidrResult } from "./tool-cidr";
 
 interface DevopsCidrToolProps {
@@ -9,13 +10,14 @@ interface DevopsCidrToolProps {
 }
 
 export function DevopsCidrTool({ initialCidr = "192.168.1.1/24" }: DevopsCidrToolProps) {
+  const { t, language } = useTranslation();
   const [input, setInput] = useState(initialCidr);
   const [result, setResult] = useState<CidrResult>(() => calculateCidr(input));
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     setResult(calculateCidr(input));
-  }, [input]);
+  }, [input, language]);
 
   const copyText = async (text: string, key: string) => {
     if (!text) return;
@@ -33,14 +35,14 @@ export function DevopsCidrTool({ initialCidr = "192.168.1.1/24" }: DevopsCidrToo
       {/* 预设子网 */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-black/5 dark:border-white/10 pb-2">
         <span className="text-[11px] font-medium text-muted-foreground/80 mr-1 font-mono">
-          预设:
+          {t("dt_presets_label")}
         </span>
         {[
-          { label: "Class C (/24 - 254台)", val: "192.168.1.1/24" },
-          { label: "Class B (/16 - 65,534台)", val: "172.16.0.1/16" },
-          { label: "Class A (/8 - 1,600万台)", val: "10.0.0.1/8" },
-          { label: "小型子网 (/28 - 14台)", val: "192.168.10.1/28" },
-          { label: "点对点直连 (/30 - 2台)", val: "10.1.1.1/30" },
+          { label: t("dt_cidr_preset_c"), val: "192.168.1.1/24" },
+          { label: t("dt_cidr_preset_b"), val: "172.16.0.1/16" },
+          { label: t("dt_cidr_preset_a"), val: "10.0.0.1/8" },
+          { label: t("dt_cidr_preset_small"), val: "192.168.10.1/28" },
+          { label: t("dt_cidr_preset_p2p"), val: "10.1.1.1/30" },
         ].map((item) => (
           <button
             key={item.val}
@@ -56,12 +58,12 @@ export function DevopsCidrTool({ initialCidr = "192.168.1.1/24" }: DevopsCidrToo
       {/* 输入框 */}
       <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-3 space-y-2">
         <label className="font-medium text-foreground flex items-center gap-1.5 text-xs">
-          <Network className="h-3.5 w-3.5 text-primary/80" /> IP 与 CIDR 掩码输入
+          <Network className="h-3.5 w-3.5 text-primary/80" /> {t("dt_cidr_input_label")}
         </label>
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="例如 192.168.1.1/24 或 10.0.0.1/16"
+          placeholder={t("dt_cidr_placeholder")}
           className="font-mono text-sm tracking-wide font-semibold text-foreground border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03]"
         />
       </div>
@@ -71,31 +73,31 @@ export function DevopsCidrTool({ initialCidr = "192.168.1.1/24" }: DevopsCidrToo
           {/* 核心指标 4 宫格 */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 font-mono">
             <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-2.5 space-y-1">
-              <span className="text-[10px] text-muted-foreground/80 font-sans">网络地址 (Network)</span>
+              <span className="text-[10px] text-muted-foreground/80 font-sans">{t("dt_cidr_network_addr")}</span>
               <div className="text-sm font-semibold text-primary truncate select-all tabular-nums">{result.networkAddress}</div>
             </div>
             <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-2.5 space-y-1">
-              <span className="text-[10px] text-muted-foreground/80 font-sans">子网掩码 (Netmask)</span>
+              <span className="text-[10px] text-muted-foreground/80 font-sans">{t("dt_cidr_netmask")}</span>
               <div className="text-sm font-semibold text-foreground truncate select-all tabular-nums">{result.netmask}</div>
             </div>
             <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-2.5 space-y-1">
-              <span className="text-[10px] text-muted-foreground/80 font-sans">广播地址 (Broadcast)</span>
+              <span className="text-[10px] text-muted-foreground/80 font-sans">{t("dt_cidr_broadcast")}</span>
               <div className="text-sm font-semibold text-foreground/90 truncate select-all tabular-nums">{result.broadcastAddress}</div>
             </div>
             <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-2.5 space-y-1">
-              <span className="text-[10px] text-muted-foreground/80 font-sans">可用主机总数 (Hosts)</span>
+              <span className="text-[10px] text-muted-foreground/80 font-sans">{t("dt_cidr_usable_hosts")}</span>
               <div className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 truncate select-all tabular-nums">
-                {result.usableHosts.toLocaleString()} 台
+                {t("dt_cidr_hosts_unit", { count: result.usableHosts.toLocaleString() })}
               </div>
             </div>
           </div>
 
           {/* 详细参数表格 */}
           <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-3 space-y-2">
-            <span className="font-medium text-foreground text-xs">子网明细属性</span>
+            <span className="font-medium text-foreground text-xs">{t("dt_cidr_details_title")}</span>
             <div className="divide-y divide-black/5 dark:divide-white/[0.06] rounded-lg border border-black/5 dark:border-white/10 font-mono text-xs overflow-hidden">
               <div className="flex items-center justify-between p-2 hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                <span className="text-muted-foreground/80 font-sans">可用 IP 起始范围:</span>
+                <span className="text-muted-foreground/80 font-sans">{t("dt_cidr_usable_range")}</span>
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-foreground select-all tabular-nums">
                     {result.firstUsableIp} ~ {result.lastUsableIp}
@@ -112,24 +114,24 @@ export function DevopsCidrTool({ initialCidr = "192.168.1.1/24" }: DevopsCidrToo
               </div>
 
               <div className="flex items-center justify-between p-2.5 hover:bg-muted/30">
-                <span className="text-muted-foreground font-sans">网络类型:</span>
+                <span className="text-muted-foreground font-sans">{t("dt_cidr_ip_type")}</span>
                 <span className="rounded bg-sky-500/10 px-2 py-0.5 text-xs text-sky-400 font-sans font-medium border border-sky-500/20">
                   {result.ipType}
                 </span>
               </div>
 
               <div className="flex items-center justify-between p-2.5 hover:bg-muted/30">
-                <span className="text-muted-foreground font-sans">反掩码 (Wildcard):</span>
+                <span className="text-muted-foreground font-sans">{t("dt_cidr_wildcard")}</span>
                 <span className="text-foreground select-all">{result.wildcardMask}</span>
               </div>
 
               <div className="flex items-center justify-between p-2.5 hover:bg-muted/30">
-                <span className="text-muted-foreground font-sans">IP 二进制视图:</span>
+                <span className="text-muted-foreground font-sans">{t("dt_cidr_ip_bin")}</span>
                 <span className="text-muted-foreground/90 text-[11px] select-all">{result.ipBinary}</span>
               </div>
 
               <div className="flex items-center justify-between p-2.5 hover:bg-muted/30">
-                <span className="text-muted-foreground font-sans">掩码二进制视图:</span>
+                <span className="text-muted-foreground font-sans">{t("dt_cidr_mask_bin")}</span>
                 <span className="text-muted-foreground/90 text-[11px] select-all">{result.maskBinary}</span>
               </div>
             </div>
@@ -138,7 +140,7 @@ export function DevopsCidrTool({ initialCidr = "192.168.1.1/24" }: DevopsCidrToo
       ) : (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-destructive space-y-1">
           <div className="flex items-center gap-1.5 font-semibold">
-            <AlertCircle className="h-4 w-4" /> CIDR 输入有误
+            <AlertCircle className="h-4 w-4" /> {t("dt_cidr_invalid_title")}
           </div>
           <p className="text-[11px] text-muted-foreground">{result.error}</p>
         </div>

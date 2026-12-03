@@ -2,20 +2,21 @@ import { useState, useEffect } from "react";
 import { Copy, Check, Play, Pause, RefreshCw, Zap, Clock, ListFilter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useTranslation } from "@/i18n";
 import { formatTimestamp } from "../text-formatters";
 
 interface TimestampToolProps {
   initialText?: string;
 }
 
-const COMMON_TIMEZONES = [
-  { label: "本地时区 (Local)", value: "Local" },
-  { label: "北京时间 (Asia/Shanghai, UTC+8)", value: "Asia/Shanghai" },
-  { label: "世界协调时 (UTC / GMT)", value: "UTC" },
-  { label: "东京时间 (Asia/Tokyo, UTC+9)", value: "Asia/Tokyo" },
-  { label: "伦敦时间 (Europe/London, UTC+0/+1)", value: "Europe/London" },
-  { label: "美东时间 (America/New_York, UTC-5/-4)", value: "America/New_York" },
-  { label: "美西时间 (America/Los_Angeles, UTC-8/-7)", value: "America/Los_Angeles" },
+const COMMON_TIMEZONE_KEYS = [
+  { labelKey: "dt_ts_tz_local", value: "Local" },
+  { labelKey: "dt_ts_tz_shanghai", value: "Asia/Shanghai" },
+  { labelKey: "dt_ts_tz_utc", value: "UTC" },
+  { labelKey: "dt_ts_tz_tokyo", value: "Asia/Tokyo" },
+  { labelKey: "dt_ts_tz_london", value: "Europe/London" },
+  { labelKey: "dt_ts_tz_new_york", value: "America/New_York" },
+  { labelKey: "dt_ts_tz_los_angeles", value: "America/Los_Angeles" },
 ];
 
 function formatDateWithTimezone(date: Date, tz: string): string {
@@ -51,6 +52,7 @@ function formatDateWithTimezone(date: Date, tz: string): string {
 }
 
 export function TimestampTool({ initialText = "" }: TimestampToolProps) {
+  const { t, language } = useTranslation();
   // 顶部实时时钟
   const [isPaused, setIsPaused] = useState(false);
   const [curUnit, setCurUnit] = useState<"ms" | "s">("ms");
@@ -98,18 +100,18 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
   const handleConvertTsToDate = () => {
     const trimmed = tsInput.trim();
     if (!trimmed) {
-      setTsResult("请输入合法的时间戳");
+      setTsResult(t("dt_ts_err_empty_ts"));
       return;
     }
     const num = parseInt(trimmed, 10);
     if (isNaN(num)) {
-      setTsResult("无效的数值");
+      setTsResult(t("dt_ts_err_invalid_num"));
       return;
     }
     const ms = tsUnit === "s" ? num * 1000 : num;
     const date = new Date(ms);
     if (isNaN(date.getTime())) {
-      setTsResult("超出合法时间范围");
+      setTsResult(t("dt_ts_err_out_of_range"));
       return;
     }
     setTsResult(formatDateWithTimezone(date, tsTimezone));
@@ -124,12 +126,12 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
   const handleConvertDateToTs = () => {
     const trimmed = dateInput.trim();
     if (!trimmed) {
-      setDateResult("请输入日期时间");
+      setDateResult(t("dt_ts_err_empty_date"));
       return;
     }
     const parsed = Date.parse(trimmed.replace(/-/g, "/"));
     if (isNaN(parsed)) {
-      setDateResult("日期格式解析失败，请使用 YYYY-MM-DD HH:mm:ss 格式");
+      setDateResult(t("dt_ts_err_invalid_date_fmt"));
       return;
     }
     const target = dateResultUnit === "s" ? Math.floor(parsed / 1000) : parsed;
@@ -147,14 +149,14 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
       return;
     }
     const res = formatTimestamp(batchInput);
-    setBatchResult(res || "未在文本中检测到合法时间戳 (支持 10位/13位/16位/19位)");
+    setBatchResult(res || t("dt_ts_batch_none_found"));
   };
 
   useEffect(() => {
     if (batchInput.trim()) {
       handleBatchExtract();
     }
-  }, [batchInput]);
+  }, [batchInput, language]);
 
   const liveDisplayValue =
     curUnit === "ms" ? liveTimestamp : Math.floor(liveTimestamp / 1000);
@@ -177,14 +179,14 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
             <span className="text-[11px] font-medium text-muted-foreground/80 flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-primary/80" /> 当前 UNIX 时间戳
+              <Clock className="h-3.5 w-3.5 text-primary/80" /> {t("dt_ts_current_unix")}
             </span>
             <div className="flex items-baseline gap-2">
               <span className="font-mono text-2xl font-bold tracking-tight text-foreground select-all tabular-nums">
                 {liveDisplayValue}
               </span>
               <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono">
-                {curUnit === "ms" ? "ms (毫秒)" : "s (秒)"}
+                {curUnit === "ms" ? t("dt_ts_unit_ms_badge") : t("dt_ts_unit_s_badge")}
               </span>
             </div>
           </div>
@@ -197,7 +199,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
               onClick={() => setCurUnit((u) => (u === "ms" ? "s" : "ms"))}
             >
               <RefreshCw className="h-3 w-3" />
-              切换单位
+              {t("dt_ts_switch_unit")}
             </Button>
 
             <Button
@@ -207,7 +209,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
               onClick={() => copyText(String(liveDisplayValue), setCopiedLive)}
             >
               {copiedLive ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-              {copiedLive ? "已复制" : "复制"}
+              {copiedLive ? t("dt_copied") : t("dt_copy")}
             </Button>
 
             <Button
@@ -217,7 +219,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
               onClick={() => setIsPaused((p) => !p)}
             >
               {isPaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-              {isPaused ? "继续" : "暂停"}
+              {isPaused ? t("dt_ts_resume") : t("dt_ts_pause")}
             </Button>
           </div>
         </div>
@@ -234,7 +236,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
               : "text-muted-foreground hover:text-foreground hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
           }`}
         >
-          <Clock className="h-3.5 w-3.5" /> 单个互转
+          <Clock className="h-3.5 w-3.5" /> {t("dt_ts_tab_single")}
         </button>
         <button
           type="button"
@@ -245,7 +247,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
               : "text-muted-foreground hover:text-foreground hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
           }`}
         >
-          <ListFilter className="h-3.5 w-3.5" /> 日志批量提取
+          <ListFilter className="h-3.5 w-3.5" /> {t("dt_ts_tab_batch")}
         </button>
       </div>
 
@@ -258,7 +260,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-500/10 text-sky-500 text-[10px]">
                   1
                 </span>
-                时间戳 ➔ 日期时间
+                {t("dt_ts_to_date_title")}
               </span>
               <Button
                 variant="ghost"
@@ -269,7 +271,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                   setTsInput(tsUnit === "s" ? String(Math.floor(now / 1000)) : String(now));
                 }}
               >
-                <Zap className="h-3 w-3" /> 填入当前
+                <Zap className="h-3 w-3" /> {t("dt_ts_fill_now")}
               </Button>
             </div>
 
@@ -278,7 +280,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                 <Input
                   value={tsInput}
                   onChange={(e) => setTsInput(e.target.value)}
-                  placeholder="例如: 1730372400 或 1730372400000"
+                  placeholder={t("dt_ts_input_placeholder")}
                   className="font-mono text-xs flex-1"
                 />
                 <select
@@ -286,8 +288,8 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                   onChange={(e) => setTsUnit(e.target.value as "ms" | "s")}
                   className="rounded-lg border border-border/60 bg-background px-2 text-xs outline-none"
                 >
-                  <option value="ms">毫秒 (ms)</option>
-                  <option value="s">秒 (s)</option>
+                  <option value="ms">{t("dt_ts_opt_ms")}</option>
+                  <option value="s">{t("dt_ts_opt_s")}</option>
                 </select>
               </div>
 
@@ -297,14 +299,14 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                   onChange={(e) => setTsTimezone(e.target.value)}
                   className="rounded-lg border border-border/60 bg-background px-2 py-1 text-xs outline-none flex-1"
                 >
-                  {COMMON_TIMEZONES.map((tz) => (
+                  {COMMON_TIMEZONE_KEYS.map((tz) => (
                     <option key={tz.value} value={tz.value}>
-                      {tz.label}
+                      {t(tz.labelKey)}
                     </option>
                   ))}
                 </select>
                 <Button size="sm" className="h-8 px-3" onClick={handleConvertTsToDate}>
-                  转换
+                  {t("dt_ts_convert")}
                 </Button>
               </div>
 
@@ -333,7 +335,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500 text-[10px]">
                   2
                 </span>
-                日期时间 ➔ 时间戳
+                {t("dt_ts_from_date_title")}
               </span>
               <Button
                 variant="ghost"
@@ -343,7 +345,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                   setDateInput(formatDateWithTimezone(new Date(), dateTimezone));
                 }}
               >
-                <Zap className="h-3 w-3" /> 填入当前
+                <Zap className="h-3 w-3" /> {t("dt_ts_fill_now")}
               </Button>
             </div>
 
@@ -361,9 +363,9 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                   onChange={(e) => setDateTimezone(e.target.value)}
                   className="rounded-lg border border-border/60 bg-background px-2 py-1 text-xs outline-none flex-1"
                 >
-                  {COMMON_TIMEZONES.map((tz) => (
+                  {COMMON_TIMEZONE_KEYS.map((tz) => (
                     <option key={tz.value} value={tz.value}>
-                      {tz.label}
+                      {t(tz.labelKey)}
                     </option>
                   ))}
                 </select>
@@ -372,11 +374,11 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                   onChange={(e) => setDateResultUnit(e.target.value as "ms" | "s")}
                   className="rounded-lg border border-border/60 bg-background px-2 py-1 text-xs outline-none"
                 >
-                  <option value="ms">转毫秒 (ms)</option>
-                  <option value="s">转秒 (s)</option>
+                  <option value="ms">{t("dt_ts_to_ms")}</option>
+                  <option value="s">{t("dt_ts_to_s")}</option>
                 </select>
                 <Button size="sm" className="h-8 px-3" onClick={handleConvertDateToTs}>
-                  转换
+                  {t("dt_ts_convert")}
                 </Button>
               </div>
 
@@ -404,7 +406,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground font-medium">
-                输入 JSON、日志文本或任意字符串，自动提取所有时间戳：
+                {t("dt_ts_batch_desc")}
               </span>
               <Button
                 size="sm"
@@ -412,13 +414,13 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                 className="h-6 text-xs"
                 onClick={handleBatchExtract}
               >
-                提取
+                {t("dt_ts_extract_btn")}
               </Button>
             </div>
             <textarea
               value={batchInput}
               onChange={(e) => setBatchInput(e.target.value)}
-              placeholder="在此粘贴包含时间戳的 JSON 或日志..."
+              placeholder={t("dt_ts_batch_placeholder")}
               className="h-32 w-full resize-none rounded-lg border border-border/60 bg-muted/20 p-2.5 font-mono text-xs text-foreground outline-none focus:border-primary/50"
             />
           </div>
@@ -426,7 +428,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
           {batchResult && (
             <div className="rounded-xl border border-border/60 bg-muted/30 p-3 space-y-2">
               <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                <span className="font-medium text-foreground">提取结果:</span>
+                <span className="font-medium text-foreground">{t("dt_ts_batch_result_title")}</span>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -434,7 +436,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
                   onClick={() => copyText(batchResult, setCopiedBatch)}
                 >
                   {copiedBatch ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                  复制全部结果
+                  {t("dt_ts_copy_all")}
                 </Button>
               </div>
               <pre className="font-mono text-xs text-foreground/90 whitespace-pre-wrap max-h-56 overflow-y-auto leading-relaxed">
@@ -447,7 +449,7 @@ export function TimestampTool({ initialText = "" }: TimestampToolProps) {
 
       {/* 底部小提示 */}
       <div className="rounded-lg bg-muted/20 border border-border/30 p-2.5 text-[11px] text-muted-foreground/80 leading-relaxed">
-        💡 <strong>小贴士</strong>：Unix 时间戳是指从 1970年1月1日 00:00:00 UTC 开始所经过的秒数（10位）或毫秒数（13位）。跨时区运维建议以 UTC 统一记录，展示时按本地时区换算。
+        💡 <strong>{t("dt_ts_tip_label")}</strong>：{t("dt_ts_tip_body")}
       </div>
     </div>
   );

@@ -21,6 +21,7 @@
  */
 
 import { sshService } from '@/services/ssh-service'
+import { translate } from '@/i18n'
 import type { HintItem, DynamicSuggestion, DynamicCompletionProvider } from './types'
 
 // 重新导出类型，便于现有 import 路径兼容
@@ -122,6 +123,15 @@ function toHintItems(suggestions: DynamicSuggestion[]): HintItem[] {
   }))
 }
 
+function dynamicSuggestion(insertText: string, descKey: string): DynamicSuggestion {
+  return {
+    insertText,
+    get desc() {
+      return translate(descKey)
+    },
+  }
+}
+
 // ==================== 内置 Provider ====================
 
 /** 常见带值选项集合：当这些选项紧邻当前 token 时，当前位置为选项值而非位置参数 */
@@ -212,10 +222,7 @@ const dockerContainerProvider: DynamicCompletionProvider = {
       serverId,
       'docker ps --format "{{.Names}}" 2>/dev/null',
     )
-    return lines.map((name) => ({
-      insertText: name,
-      desc: '容器',
-    }))
+    return lines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_container'))
   },
 }
 
@@ -242,10 +249,7 @@ const dockerImageProvider: DynamicCompletionProvider = {
       serverId,
       'docker images --format "{{.Repository}}:{{.Tag}}" 2>/dev/null | grep -v "<none>"',
     )
-    return lines.map((name) => ({
-      insertText: name,
-      desc: '镜像',
-    }))
+    return lines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_image'))
   },
 }
 
@@ -273,10 +277,7 @@ const systemdProvider: DynamicCompletionProvider = {
       serverId,
       'systemctl list-unit-files --type=service --no-legend 2>/dev/null | awk \'{print $1}\'',
     )
-    return lines.map((name) => ({
-      insertText: name,
-      desc: '服务',
-    }))
+    return lines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_service'))
   },
 }
 
@@ -309,8 +310,8 @@ const gitBranchProvider: DynamicCompletionProvider = {
       execLines(serverId, 'git branch --format="%(refname:short)" 2>/dev/null', cwd),
       execLines(serverId, 'git tag --list 2>/dev/null', cwd),
     ])
-    const branches = branchLines.map((name) => ({ insertText: name, desc: '分支' }))
-    const tags = tagLines.map((name) => ({ insertText: name, desc: '标签' }))
+    const branches = branchLines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_branch'))
+    const tags = tagLines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_tag'))
     return [...branches, ...tags]
   },
 }
@@ -336,7 +337,7 @@ const gitRemoteProvider: DynamicCompletionProvider = {
   },
   async fetch(serverId, _chain, _tokens, _currentToken, cwd) {
     const lines = await execLines(serverId, 'git remote 2>/dev/null', cwd)
-    return lines.map((name) => ({ insertText: name, desc: '远程仓库' }))
+    return lines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_git_remote'))
   },
 }
 
@@ -364,7 +365,7 @@ const gitTagProvider: DynamicCompletionProvider = {
   },
   async fetch(serverId, _chain, _tokens, _currentToken, cwd) {
     const lines = await execLines(serverId, 'git tag --list 2>/dev/null', cwd)
-    return lines.map((name) => ({ insertText: name, desc: '标签' }))
+    return lines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_tag'))
   },
 }
 
@@ -389,7 +390,7 @@ const sshHostProvider: DynamicCompletionProvider = {
       serverId,
       'awk \'tolower($1)=="host" && $2!="*" {for(i=2;i<=NF;i++) print $i}\' ~/.ssh/config 2>/dev/null',
     )
-    return lines.map((name) => ({ insertText: name, desc: 'SSH 主机' }))
+    return lines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_ssh_host'))
   },
 }
 
@@ -412,7 +413,7 @@ const usernameProvider: DynamicCompletionProvider = {
       serverId,
       'getent passwd 2>/dev/null | cut -d: -f1 || cut -d: -f1 /etc/passwd 2>/dev/null',
     )
-    return lines.map((name) => ({ insertText: name, desc: '用户' }))
+    return lines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_user'))
   },
 }
 
@@ -465,7 +466,7 @@ const journalctlProvider: DynamicCompletionProvider = {
       serverId,
       'systemctl list-unit-files --type=service --no-legend 2>/dev/null | awk \'{print $1}\'',
     )
-    return lines.map((name) => ({ insertText: name, desc: '服务' }))
+    return lines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_service'))
   },
 }
 
@@ -499,7 +500,7 @@ const networkHostProvider: DynamicCompletionProvider = {
     for (const h of [...known, ...hosts]) {
       if (!h || seen.has(h)) continue
       seen.add(h)
-      out.push({ insertText: h, desc: '主机' })
+      out.push(dynamicSuggestion(h, 'ci_ext_dyn_host'))
     }
     return out
   },
@@ -570,7 +571,7 @@ const kubectlProvider: DynamicCompletionProvider = {
         'roles', 'clusterroles', 'statefulsets', 'sts', 'daemonsets', 'ds',
         'jobs', 'cronjobs', 'cj', 'replicasets', 'rs',
       ]
-      return resourceTypes.map((t) => ({ insertText: t, desc: '资源类型' }))
+      return resourceTypes.map((t) => dynamicSuggestion(t, 'ci_ext_dyn_k8s_resource_type'))
     }
 
     // 资源名阶段：根据已输入的资源类型获取对应资源
@@ -626,10 +627,7 @@ const dockerComposeProvider: DynamicCompletionProvider = {
       '(docker compose config --services 2>/dev/null || docker-compose config --services 2>/dev/null)',
       cwd,
     )
-    return lines.map((name) => ({
-      insertText: name,
-      desc: 'Compose 服务',
-    }))
+    return lines.map((name) => dynamicSuggestion(name, 'ci_ext_dyn_compose_service'))
   },
 }
 
@@ -666,7 +664,7 @@ const npmScriptsProvider: DynamicCompletionProvider = {
           desc: line.slice(tabIdx + 1).trim(),
         }
       }
-      return { insertText: line.trim(), desc: '脚本' }
+      return dynamicSuggestion(line.trim(), 'ci_ext_dyn_script')
     })
   },
 }

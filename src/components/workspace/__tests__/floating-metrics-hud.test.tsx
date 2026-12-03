@@ -6,6 +6,47 @@ import { sshService } from '@/services/ssh-service'
 import { useMetricsStore } from '@/store/metrics-store'
 import type { SystemMetrics, ProcessInfo } from '@/types'
 
+vi.mock('@/i18n', () => {
+  const dict: Record<string, string> = {
+    hud_uptime_days_hours: '{days} 天 {hours} 小时',
+    hud_uptime_days: '{days} 天',
+    hud_uptime_hours_mins: '{hours} 小时 {mins} 分',
+    hud_uptime_mins: '{mins} 分钟',
+    hud_drag_hint: '按住鼠标左键可任意拖拽位置，双击可恢复至右上角默认位置',
+    hud_title: '实时系统监控',
+    hud_close_tip: '关闭悬浮监控',
+    hud_uptime_title: '运行时间: {uptime}',
+    hud_uptime_short: '运行 {uptime}',
+    hud_load_title: '系统负载: {load}',
+    hud_load_short: '负载 {load}',
+    hud_mem: '内存',
+    hud_swap: '交换',
+    hud_cmd: '命令',
+    hud_proc_loading: '加载进程列表中...',
+    hud_proc_tip: 'PID {pid} | CPU: {cpu}% | MEM: {mem}\n命令: {cmd}',
+    hud_sample_point: '(采样点)',
+    hud_switch_iface_tip: '点击切换网卡',
+    hud_iface_all_short: '全部',
+    hud_select_iface: '选择监控网卡',
+    hud_iface_count: '共 {count} 个',
+    hud_iface_all: '全部 (总流量)',
+    hud_waiting_net: '等待下一轮网络采样',
+    hud_disk_path: '路径',
+    hud_disk_avail_size: '可用/大小',
+    hud_disk_empty: '无磁盘挂载信息',
+    hud_more_metrics: '更多监控指标 (图表/进程/IO)',
+    hud_realtime_refresh: '实时刷新',
+    hud_pill_close_tip: '点击收起实时系统监控卡片',
+    hud_pill_open_tip: '点击打开实时系统监控卡片',
+  }
+  const t = (key: string, params?: Record<string, string | number>) => {
+    const tpl = dict[key] || key
+    if (!params) return tpl
+    return tpl.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? `{${k}}`))
+  }
+  return { useTranslation: () => ({ t, language: 'zh-CN' }), translate: t }
+})
+
 const mockMetrics: SystemMetrics = {
   cpuUsage: 35.5,
   cpuUsr: 20,

@@ -25,6 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
+import { useTranslation } from "@/i18n";
 
 export type BatchRenameTarget = {
   path: string;
@@ -86,16 +87,17 @@ function buildRenamedPath(oldPath: string, newName: string): string {
 
 function validateTargetFileName(
   name: string,
+  t: (key: string) => string,
   targetPlatform?: "windows" | "posix",
 ): string | null {
-  if (!name || !name.trim()) return "新名称不能为空";
-  if (name === "." || name === "..") return "名称不能为 . 或 ..";
+  if (!name || !name.trim()) return t("bren_ext_err_empty");
+  if (name === "." || name === "..") return t("bren_ext_err_dots");
   if (targetPlatform === "windows" && /[\\/:*?"<>|]/.test(name)) {
-    return 'Windows 文件名不能包含 \\ / : * ? " < > | 等保留字符';
+    return t("bren_ext_err_win_chars");
   }
-  if (/[\\/]/.test(name)) return "名称不能包含路径分隔符";
-  if (/[\p{Cc}]/u.test(name)) return "名称不能包含控制字符";
-  if (name.length > 255) return "名称长度不能超过 255 个字符";
+  if (/[\\/]/.test(name)) return t("bren_ext_err_path_sep");
+  if (/[\p{Cc}]/u.test(name)) return t("bren_ext_err_ctrl_chars");
+  if (name.length > 255) return t("bren_ext_err_too_long");
   return null;
 }
 
@@ -108,10 +110,11 @@ export function BatchRenameDialog({
   onClose,
   items,
   onExecuteRename,
-  title = "批量重命名",
+  title,
   existingNames,
   targetPlatform,
 }: BatchRenameDialogProps) {
+  const { t } = useTranslation();
   const { toast } = useToast();
 
   const [mode, setMode] = useState<RenameMode>("replace");
@@ -200,7 +203,7 @@ export function BatchRenameDialog({
         }
       } catch (err) {
         currentRegexError =
-          err instanceof Error ? err.message : "正则表达式格式无效";
+          err instanceof Error ? err.message : t("bren_ext_invalid_regex_format");
       }
     }
 
@@ -252,7 +255,7 @@ export function BatchRenameDialog({
       }
 
       const newPath = buildRenamedPath(item.path, newName);
-      const validationError = validateTargetFileName(newName, targetPlatform);
+      const validationError = validateTargetFileName(newName, t, targetPlatform);
       const isUnchanged = newName === item.name;
 
       return {
@@ -325,6 +328,7 @@ export function BatchRenameDialog({
     startIndex,
     padLength,
     sequencePreserveExt,
+    t,
   ]);
 
   const collisionCount = useMemo(
@@ -366,14 +370,14 @@ export function BatchRenameDialog({
         Promise.resolve(onExecuteRename(pendingRenames)),
         new Promise<never>((_resolve, reject) => {
           timeoutId = setTimeout(
-            () => reject(new Error("批量重命名执行超时，请刷新文件列表确认结果")),
+            () => reject(new Error(t("bren_ext_exec_timeout"))),
             120_000,
           );
         }),
       ]);
       if (!mountedRef.current || sessionEpochRef.current !== epoch) return;
       if (result.failed.length === 0) {
-        toast.success(`已成功重命名 ${result.succeeded} 项`);
+        toast.success(t("bren_ext_toast_success", { count: result.succeeded }));
         onClose();
       } else {
         const failedSet = new Set(result.failed.map((f) => f.path));
@@ -387,14 +391,17 @@ export function BatchRenameDialog({
         }
         setExecutionResult(result);
         toast.error(
-          `批量重命名部分失败：成功 ${result.succeeded} 项，失败 ${result.failed.length} 项`,
+          t("bren_ext_partial_failed", {
+            succeeded: result.succeeded,
+            failed: result.failed.length,
+          }),
         );
       }
     } catch (err) {
       if (!mountedRef.current || sessionEpochRef.current !== epoch) return;
       const msg = err instanceof Error ? err.message : String(err);
-      setSubmitError(msg || "批量重命名执行失败");
-      toast.error(`批量重命名失败: ${msg}`);
+      setSubmitError(msg || t("bren_ext_exec_failed"));
+      toast.error(t("bren_ext_toast_failed", { error: msg }));
     } finally {
       if (timeoutId !== undefined) clearTimeout(timeoutId);
       if (mountedRef.current && sessionEpochRef.current === epoch) {
@@ -417,10 +424,10 @@ export function BatchRenameDialog({
       >
         <DialogHeader className="pr-6 space-y-1 text-left sm:text-left shrink-0">
           <DialogTitle className="text-base font-semibold tracking-tight">
-            {title}
+            {title ?? t("bren_ext_default_title")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            已选择 {activeItems.length} 个项目，实时预览重命名结果后再确认应用。
+            {t("bren_ext_desc", { count: activeItems.length })}
           </DialogDescription>
         </DialogHeader>
 
@@ -433,15 +440,15 @@ export function BatchRenameDialog({
           <TabsList className="grid w-full grid-cols-3 h-8">
             <TabsTrigger value="replace" className="text-xs gap-1.5 h-6">
               <Replace className="h-3.5 w-3.5" />
-              <span>查找替换</span>
+              <span>{t("bren_ext_tab_replace")}</span>
             </TabsTrigger>
             <TabsTrigger value="affix" className="text-xs gap-1.5 h-6">
               <Type className="h-3.5 w-3.5" />
-              <span>前后缀</span>
+              <span>{t("bren_ext_tab_affix")}</span>
             </TabsTrigger>
             <TabsTrigger value="sequence" className="text-xs gap-1.5 h-6">
               <Hash className="h-3.5 w-3.5" />
-              <span>序号模板</span>
+              <span>{t("bren_ext_tab_sequence")}</span>
             </TabsTrigger>
           </TabsList>
 
@@ -452,13 +459,13 @@ export function BatchRenameDialog({
                   htmlFor="batch-rename-find"
                   className="text-xs font-medium text-foreground/80"
                 >
-                  查找内容
+                  {t("bren_ext_label_find")}
                 </label>
                 <Input
                   id="batch-rename-find"
                   value={findPattern}
                   onChange={(e) => setFindPattern(e.target.value)}
-                  placeholder={useRegex ? "输入正则表达式，如 ^log_(\\d+)" : "输入要查找的文本"}
+                  placeholder={useRegex ? t("bren_ext_placeholder_find_regex") : t("bren_ext_placeholder_find_text")}
                   className="h-8 text-xs font-mono"
                   disabled={submitting}
                 />
@@ -468,13 +475,13 @@ export function BatchRenameDialog({
                   htmlFor="batch-rename-replace"
                   className="text-xs font-medium text-foreground/80"
                 >
-                  替换为
+                  {t("bren_ext_label_replace")}
                 </label>
                 <Input
                   id="batch-rename-replace"
                   value={replaceWith}
                   onChange={(e) => setReplaceWith(e.target.value)}
-                  placeholder={useRegex ? "支持 $1 分组引用" : "输入替换后的文本"}
+                  placeholder={useRegex ? t("bren_ext_placeholder_replace_regex") : t("bren_ext_placeholder_replace_text")}
                   className="h-8 text-xs font-mono"
                   disabled={submitting}
                 />
@@ -489,7 +496,7 @@ export function BatchRenameDialog({
                   disabled={submitting}
                   className="rounded border-border"
                 />
-                <span>使用正则表达式</span>
+                <span>{t("bren_ext_use_regex")}</span>
               </label>
               <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
                 <input
@@ -499,7 +506,7 @@ export function BatchRenameDialog({
                   disabled={submitting}
                   className="rounded border-border"
                 />
-                <span>区分大小写</span>
+                <span>{t("bren_ext_case_sensitive")}</span>
               </label>
             </div>
           </TabsContent>
@@ -511,13 +518,13 @@ export function BatchRenameDialog({
                   htmlFor="batch-rename-prefix"
                   className="text-xs font-medium text-foreground/80"
                 >
-                  前缀
+                  {t("bren_ext_label_prefix")}
                 </label>
                 <Input
                   id="batch-rename-prefix"
                   value={prefix}
                   onChange={(e) => setPrefix(e.target.value)}
-                  placeholder="例如 backup_"
+                  placeholder={t("bren_ext_placeholder_prefix")}
                   className="h-8 text-xs font-mono"
                   disabled={submitting}
                 />
@@ -527,13 +534,13 @@ export function BatchRenameDialog({
                   htmlFor="batch-rename-suffix"
                   className="text-xs font-medium text-foreground/80"
                 >
-                  后缀
+                  {t("bren_ext_label_suffix")}
                 </label>
                 <Input
                   id="batch-rename-suffix"
                   value={suffix}
                   onChange={(e) => setSuffix(e.target.value)}
-                  placeholder="例如 _v2"
+                  placeholder={t("bren_ext_placeholder_suffix")}
                   className="h-8 text-xs font-mono"
                   disabled={submitting}
                 />
@@ -547,7 +554,7 @@ export function BatchRenameDialog({
                 disabled={submitting}
                 className="rounded border-border"
               />
-              <span>保留文件扩展名（将后缀插入扩展名之前）</span>
+              <span>{t("bren_ext_affix_preserve_ext")}</span>
             </label>
           </TabsContent>
 
@@ -558,13 +565,13 @@ export function BatchRenameDialog({
                   htmlFor="batch-rename-template"
                   className="text-xs font-medium text-foreground/80"
                 >
-                  命名模板
+                  {t("bren_ext_label_template")}
                 </label>
                 <Input
                   id="batch-rename-template"
                   value={sequenceTemplate}
                   onChange={(e) => setSequenceTemplate(e.target.value)}
-                  placeholder="支持 {name} 与 {n}"
+                  placeholder={t("bren_ext_placeholder_template")}
                   className="h-8 text-xs font-mono"
                   disabled={submitting}
                 />
@@ -574,7 +581,7 @@ export function BatchRenameDialog({
                   htmlFor="batch-rename-start-index"
                   className="text-xs font-medium text-foreground/80"
                 >
-                  起始序号
+                  {t("bren_ext_label_start_index")}
                 </label>
                 <Input
                   id="batch-rename-start-index"
@@ -591,7 +598,7 @@ export function BatchRenameDialog({
                   htmlFor="batch-rename-pad-length"
                   className="text-xs font-medium text-foreground/80"
                 >
-                  补零位数
+                  {t("bren_ext_label_pad_length")}
                 </label>
                 <Input
                   id="batch-rename-pad-length"
@@ -614,10 +621,10 @@ export function BatchRenameDialog({
                   disabled={submitting}
                   className="rounded border-border"
                 />
-                <span>自动保留原扩展名</span>
+                <span>{t("bren_ext_seq_preserve_ext")}</span>
               </label>
               <span className="text-[11px] font-mono">
-                占位符: {"{name}"} 原名 · {"{n}"} 序号
+                {t("bren_ext_seq_placeholders")}
               </span>
             </div>
           </TabsContent>
@@ -631,12 +638,12 @@ export function BatchRenameDialog({
           >
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             <div className="space-y-0.5 min-w-0">
-              {regexError && <div>正则表达式无效: {regexError}</div>}
+              {regexError && <div>{t("bren_ext_alert_regex", { error: regexError })}</div>}
               {collisionCount > 0 && (
-                <div>存在 {collisionCount} 项重名冲突，请调整规则后再应用。</div>
+                <div>{t("bren_ext_alert_collision", { count: collisionCount })}</div>
               )}
               {invalidCount > 0 && (
-                <div>存在 {invalidCount} 项非法或空文件名，请修正后再应用。</div>
+                <div>{t("bren_ext_alert_invalid", { count: invalidCount })}</div>
               )}
               {submitError && <div>{submitError}</div>}
             </div>
@@ -652,8 +659,10 @@ export function BatchRenameDialog({
             <div className="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
               <XCircle className="h-4 w-4 shrink-0" />
               <span>
-                部分重命名失败：成功 {executionResult.succeeded} 项，失败{" "}
-                {executionResult.failed.length} 项
+                {t("bren_ext_result_partial", {
+                  succeeded: executionResult.succeeded,
+                  failed: executionResult.failed.length,
+                })}
               </span>
             </div>
             <div className="max-h-24 overflow-y-auto space-y-1 font-mono text-[11px] text-destructive">
@@ -669,22 +678,22 @@ export function BatchRenameDialog({
         {/* 实时重命名预览表 */}
         <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border/60 overflow-hidden">
           <div className="flex items-center justify-between border-b border-border/60 bg-muted/30 px-3 py-1.5 text-[11px] text-muted-foreground shrink-0">
-            <span>重命名预览 ({pendingRenames.length}/{items.length} 项将更新)</span>
+            <span>{t("bren_ext_preview_header", { pending: pendingRenames.length, total: items.length })}</span>
           </div>
 
           <div className="flex-1 min-h-[140px] max-h-60 overflow-y-auto">
             {previewRows.length === 0 ? (
               <div className="flex h-32 items-center justify-center text-xs text-muted-foreground">
-                暂无待重命名项目
+                {t("bren_ext_preview_empty")}
               </div>
             ) : (
               <table className="w-full text-xs border-collapse">
                 <thead className="sticky top-0 bg-muted/60 backdrop-blur-xs text-[11px] text-muted-foreground border-b border-border/50">
                   <tr>
-                    <th className="text-left font-medium px-3 py-1.5">原名称</th>
+                    <th className="text-left font-medium px-3 py-1.5">{t("bren_ext_col_old_name")}</th>
                     <th className="w-6 px-1 py-1.5" aria-hidden="true" />
-                    <th className="text-left font-medium px-3 py-1.5">新名称</th>
-                    <th className="text-right font-medium px-3 py-1.5 w-24">状态</th>
+                    <th className="text-left font-medium px-3 py-1.5">{t("bren_ext_col_new_name")}</th>
+                    <th className="text-right font-medium px-3 py-1.5 w-24">{t("bren_ext_col_status")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40 font-mono">
@@ -722,25 +731,25 @@ export function BatchRenameDialog({
                           )}
                           title={row.newName}
                         >
-                          {row.newName || <span className="italic opacity-60">(空)</span>}
+                          {row.newName || <span className="italic opacity-60">{t("bren_ext_empty_name_placeholder")}</span>}
                         </td>
                         <td className="px-3 py-1.5 text-right whitespace-nowrap">
                           {row.validationError ? (
                             <Badge variant="soft-destructive" className="px-1.5 py-0 text-[10px]">
-                              无效
+                              {t("bren_ext_status_invalid")}
                             </Badge>
                           ) : row.hasCollision ? (
                             <Badge variant="soft-destructive" className="px-1.5 py-0 text-[10px]">
-                              名称冲突
+                              {t("bren_ext_status_collision")}
                             </Badge>
                           ) : row.isUnchanged ? (
                             <Badge variant="soft" className="px-1.5 py-0 text-[10px]">
-                              无变化
+                              {t("bren_ext_status_unchanged")}
                             </Badge>
                           ) : (
                             <Badge variant="soft-success" className="px-1.5 py-0 text-[10px]">
                               <CheckCircle2 className="h-2.5 w-2.5" />
-                              待应用
+                              {t("bren_ext_status_ready")}
                             </Badge>
                           )}
                         </td>
@@ -762,7 +771,7 @@ export function BatchRenameDialog({
             disabled={submitting}
             className="h-8 px-3.5 text-xs"
           >
-            取消
+            {t("bren_ext_btn_cancel")}
           </Button>
           <Button
             type="button"
@@ -772,7 +781,7 @@ export function BatchRenameDialog({
             className="h-8 px-4 text-xs gap-1.5"
           >
             {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>应用重命名 ({pendingRenames.length})</span>
+            <span>{t("bren_ext_btn_apply", { count: pendingRenames.length })}</span>
           </Button>
         </DialogFooter>
       </DialogContent>

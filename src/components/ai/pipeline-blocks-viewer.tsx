@@ -26,6 +26,7 @@ import {
   ChevronUp,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useTranslation } from '@/i18n'
 import type { ShellPipelineExplainResult } from '@/types/ai'
 
 export interface PipelineBlocksViewerProps {
@@ -85,6 +86,7 @@ export function PipelineBlocksViewer({
   onCopyToTerminal,
   className,
 }: PipelineBlocksViewerProps) {
+  const { t } = useTranslation()
   const [copiedFull, setCopiedFull] = useState(false)
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null)
   const [showAiDetail, setShowAiDetail] = useState(true)
@@ -118,9 +120,9 @@ export function PipelineBlocksViewer({
             </div>
             <div>
               <h4 className="font-semibold text-sm flex items-center gap-1.5 text-foreground">
-                <span>指令乐高积木式拆解</span>
+                <span>{t('ai_ui_pipeline_title')}</span>
                 <span className="text-[10.5px] font-normal px-2 py-0.5 rounded-full bg-primary/10 text-primary font-mono">
-                  {data.steps.length} 个流转步骤
+                  {t('ai_ui_pipeline_steps_count', { count: data.steps.length })}
                 </span>
               </h4>
             </div>
@@ -131,17 +133,17 @@ export function PipelineBlocksViewer({
             type="button"
             onClick={handleCopyFull}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border/60 bg-background/80 hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors cursor-pointer select-none"
-            title="复制完整复合指令"
+            title={t('ai_ui_pipeline_copy_full_title')}
           >
             {copiedFull ? (
               <>
                 <Check className="h-3 w-3 text-emerald-500" />
-                <span className="text-emerald-500 font-medium">已复制完整命令</span>
+                <span className="text-emerald-500 font-medium">{t('ai_ui_pipeline_copied_full')}</span>
               </>
             ) : (
               <>
                 <Copy className="h-3 w-3" />
-                <span>复制完整命令</span>
+                <span>{t('ai_ui_pipeline_copy_full')}</span>
               </>
             )}
           </button>
@@ -157,12 +159,12 @@ export function PipelineBlocksViewer({
           {data.hasDestructiveRisk ? (
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-destructive/15 text-destructive border border-destructive/25 text-[11px] font-medium">
               <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-              <span>⚠️ 警告：该指令包含写操作/修改/删除行为，执行前请务必确认目标路径！</span>
+              <span>{t('ai_ui_pipeline_destructive_warn')}</span>
             </div>
           ) : (
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.8 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10.5px] font-medium">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-              <span>🛡️ 纯只读数据流处理 (0 生产风险，可放心学习与执行)</span>
+              <span>{t('ai_ui_pipeline_readonly_safe')}</span>
             </div>
           )}
         </div>
@@ -219,17 +221,17 @@ export function PipelineBlocksViewer({
                       type="button"
                       onClick={() => handleCopySegment(step.rawCommand, idx)}
                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-muted-foreground hover:text-foreground hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-                      title="仅复制本步骤命令"
+                      title={t('ai_ui_pipeline_copy_step_title')}
                     >
                       {isCopied ? (
                         <>
                           <Check className="h-2.5 w-2.5 text-emerald-500" />
-                          <span className="text-emerald-500">已复制</span>
+                          <span className="text-emerald-500">{t('ai_ui_copied')}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="h-2.5 w-2.5" />
-                          <span>复制此段</span>
+                          <span>{t('ai_ui_pipeline_copy_step')}</span>
                         </>
                       )}
                     </button>
@@ -278,7 +280,7 @@ export function PipelineBlocksViewer({
                   <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-muted/40 border border-border/40 text-[10px] text-muted-foreground shadow-2xs">
                     <ArrowDown className="h-3 w-3 text-primary animate-bounce shrink-0" />
                     <span className="font-mono">
-                      {data.steps[idx + 1]?.dataFlowDescription || '管道流转输出'}
+                      {data.steps[idx + 1]?.dataFlowDescription || t('ai_ui_pipeline_flow_output')}
                     </span>
                   </div>
                 </div>
@@ -297,7 +299,7 @@ export function PipelineBlocksViewer({
           >
             <div className="flex items-center gap-1.5 text-primary font-medium text-[11.5px]">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>AI 深度语义与调优建议</span>
+              <span>{t('ai_ui_pipeline_ai_detail_title')}</span>
             </div>
             {showAiDetail ? (
               <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
@@ -319,7 +321,7 @@ export function PipelineBlocksViewer({
         <div className="px-4 py-2 border-t border-border/40 bg-muted/20 flex items-center justify-between">
           <div className="flex items-center gap-1 text-[10.5px] text-muted-foreground">
             <Info className="h-3 w-3" />
-            <span>可在左侧终端粘贴执行或分段测试</span>
+            <span>{t('ai_ui_pipeline_footer_hint')}</span>
           </div>
 
           <button
@@ -328,7 +330,7 @@ export function PipelineBlocksViewer({
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-[11px] font-medium transition-colors cursor-pointer shadow-2xs"
           >
             <Terminal className="h-3 w-3" />
-            <span>输入至当前终端</span>
+            <span>{t('ai_ui_pipeline_insert_terminal')}</span>
           </button>
         </div>
       )}

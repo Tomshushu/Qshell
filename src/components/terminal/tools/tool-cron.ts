@@ -1,3 +1,5 @@
+import { translate } from "@/i18n";
+
 /**
  * Cron 表达式解析与自然语言翻译引擎
  * 支持标准 5 位 (分 时 日 月 周) 与 6 位 (秒 分 时 日 月 周)
@@ -11,24 +13,23 @@ export interface CronParseResult {
   nextOccurrences: string[];
 }
 
-const MONTH_NAMES = [
-  "一月", "二月", "三月", "四月", "五月", "六月",
-  "七月", "八月", "九月", "十月", "十一月", "十二月"
-];
+function getMonthName(monthIndex: number): string {
+  return translate(`dt_cron_month_${monthIndex + 1}`);
+}
 
-const WEEKDAY_NAMES = [
-  "周日", "周一", "周二", "周三", "周四", "周五", "周六"
-];
+function getWeekdayName(weekdayIndex: number): string {
+  return translate(`dt_cron_weekday_${weekdayIndex}`);
+}
 
 /** 预设常用 Cron 列表 */
 export const CRON_PRESETS = [
-  { label: "每 5 分钟", expr: "*/5 * * * *" },
-  { label: "每小时整点", expr: "0 * * * *" },
-  { label: "每天凌晨 2:00", expr: "0 2 * * *" },
-  { label: "每个工作日 09:30", expr: "30 9 * * 1-5" },
-  { label: "每周一凌晨 03:00", expr: "0 3 * * 1" },
-  { label: "每月 1 号凌晨 00:00", expr: "0 0 1 * *" },
-  { label: "每 30 秒 (6位)", expr: "*/30 * * * * *" },
+  { labelKey: "dt_cron_preset_5m", expr: "*/5 * * * *" },
+  { labelKey: "dt_cron_preset_hourly", expr: "0 * * * *" },
+  { labelKey: "dt_cron_preset_2am", expr: "0 2 * * *" },
+  { labelKey: "dt_cron_preset_workday_930", expr: "30 9 * * 1-5" },
+  { labelKey: "dt_cron_preset_mon_3am", expr: "0 3 * * 1" },
+  { labelKey: "dt_cron_preset_monthly_1st", expr: "0 0 1 * *" },
+  { labelKey: "dt_cron_preset_30s", expr: "*/30 * * * * *" },
 ];
 
 /**
@@ -100,68 +101,69 @@ function explainCron(fields: string[], is6Part: boolean): string {
   const week = is6Part ? f6 : f5;
 
   const desc: string[] = [];
+  const sep = translate("dt_list_sep");
 
   // 周
   if (week !== "*") {
     if (week.includes("-")) {
-      const [w1, w2] = week.split("-").map((w) => WEEKDAY_NAMES[parseInt(w, 10) % 7]);
-      desc.push(`在每周 ${w1} 至 ${w2}`);
+      const [w1, w2] = week.split("-").map((w) => getWeekdayName(parseInt(w, 10) % 7));
+      desc.push(translate("dt_cron_week_range", { start: w1, end: w2 }));
     } else {
-      const list = week.split(",").map((w) => WEEKDAY_NAMES[parseInt(w, 10) % 7]);
-      desc.push(`在每周 ${list.join("、")}`);
+      const list = week.split(",").map((w) => getWeekdayName(parseInt(w, 10) % 7));
+      desc.push(translate("dt_cron_week_list", { list: list.join(sep) }));
     }
   }
 
   // 月
   if (month !== "*") {
     if (month.includes("-")) {
-      const [m1, m2] = month.split("-").map((m) => MONTH_NAMES[parseInt(m, 10) - 1]);
-      desc.push(`在每年 ${m1} 至 ${m2}`);
+      const [m1, m2] = month.split("-").map((m) => getMonthName(parseInt(m, 10) - 1));
+      desc.push(translate("dt_cron_month_range", { start: m1, end: m2 }));
     } else {
-      const list = month.split(",").map((m) => MONTH_NAMES[parseInt(m, 10) - 1]);
-      desc.push(`在每年 ${list.join("、")}`);
+      const list = month.split(",").map((m) => getMonthName(parseInt(m, 10) - 1));
+      desc.push(translate("dt_cron_month_list", { list: list.join(sep) }));
     }
   }
 
   // 日
   if (day !== "*") {
     if (day.startsWith("*/")) {
-      desc.push(`每隔 ${day.slice(2)} 天`);
+      desc.push(translate("dt_cron_every_n_days", { n: day.slice(2) }));
     } else {
-      desc.push(`在每月 ${day} 号`);
+      desc.push(translate("dt_cron_day_of_month", { day }));
     }
   }
 
   // 时与分与秒
   if (hour.startsWith("*/")) {
-    desc.push(`每隔 ${hour.slice(2)} 小时`);
+    desc.push(translate("dt_cron_every_n_hours", { n: hour.slice(2) }));
   } else if (hour !== "*") {
-    desc.push(`在 ${hour.padStart(2, "0")} 点`);
+    desc.push(translate("dt_cron_at_hour", { hour: hour.padStart(2, "0") }));
   }
 
   if (min.startsWith("*/")) {
-    desc.push(`每隔 ${min.slice(2)} 分钟`);
+    desc.push(translate("dt_cron_every_n_mins", { n: min.slice(2) }));
   } else if (min !== "*") {
     if (hour === "*") {
-      desc.push(`在每小时的第 ${min} 分钟`);
+      desc.push(translate("dt_cron_at_min_of_hour", { min }));
     } else {
-      desc.push(`${min.padStart(2, "0")} 分`);
+      desc.push(translate("dt_cron_min_part", { min: min.padStart(2, "0") }));
     }
   }
 
   if (is6Part && sec !== "*") {
     if (sec.startsWith("*/")) {
-      desc.push(`每隔 ${sec.slice(2)} 秒`);
+      desc.push(translate("dt_cron_every_n_secs", { n: sec.slice(2) }));
     } else {
-      desc.push(`${sec.padStart(2, "0")} 秒`);
+      desc.push(translate("dt_cron_sec_part", { sec: sec.padStart(2, "0") }));
     }
   }
 
   if (desc.length === 0) {
-    return is6Part ? "每秒执行一次" : "每分钟执行一次";
+    return is6Part ? translate("dt_cron_every_sec") : translate("dt_cron_every_min");
   }
 
-  return `${desc.join(" ")} 执行一次`;
+  return translate("dt_cron_run_once_suffix", { desc: desc.join(" ") });
 }
 
 /**
@@ -230,7 +232,7 @@ function computeNextRuns(
       const hour = String(cur.getHours()).padStart(2, "0");
       const minute = String(cur.getMinutes()).padStart(2, "0");
       const second = String(cur.getSeconds()).padStart(2, "0");
-      const weekName = WEEKDAY_NAMES[cur.getDay()];
+      const weekName = getWeekdayName(cur.getDay());
       runs.push(`${year}-${month}-${date} ${hour}:${minute}:${second} (${weekName})`);
     }
 
@@ -248,7 +250,7 @@ export function parseCronExpression(rawExpr: string): CronParseResult {
   if (!trimmed) {
     return {
       valid: false,
-      error: "请输入 Cron 表达式",
+      error: translate("dt_cron_err_empty"),
       expression: "",
       humanText: "",
       nextOccurrences: [],
@@ -259,7 +261,7 @@ export function parseCronExpression(rawExpr: string): CronParseResult {
   if (parts.length !== 5 && parts.length !== 6) {
     return {
       valid: false,
-      error: `Cron 表达式字段数量错误: 需为 5 位 (分 时 日 月 周) 或 6 位 (秒 分 时 日 月 周)，当前为 ${parts.length} 位`,
+      error: translate("dt_cron_err_field_count", { count: parts.length }),
       expression: trimmed,
       humanText: "",
       nextOccurrences: [],
@@ -284,7 +286,7 @@ export function parseCronExpression(rawExpr: string): CronParseResult {
   ) {
     return {
       valid: false,
-      error: "Cron 表达式中包含超出合法范围的数值或语法错误",
+      error: translate("dt_cron_err_invalid"),
       expression: trimmed,
       humanText: "",
       nextOccurrences: [],
@@ -315,7 +317,7 @@ export function parseCronExpression(rawExpr: string): CronParseResult {
   } catch (e) {
     return {
       valid: false,
-      error: `解析发生异常: ${String(e)}`,
+      error: translate("dt_cron_err_exception", { error: String(e) }),
       expression: trimmed,
       humanText: "",
       nextOccurrences: [],

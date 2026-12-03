@@ -214,9 +214,9 @@ export function FileToolbar({
         {activeExternalEdits && activeExternalEdits.length > 0 && onStopExternalEdit && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-7 px-1.5 gap-1 text-emerald-600 shrink-0" title="外部编辑器正在监听的文件">
+              <Button variant="ghost" size="sm" className="h-7 px-1.5 gap-1 text-emerald-600 shrink-0" title={t('files_ui_ext_edit_watching_tip')}>
                 <ExternalLink className="h-3.5 w-3.5" />
-                <span className="text-[11px]">外部编辑 ({activeExternalEdits.length})</span>
+                <span className="text-[11px]">{t('files_ui_ext_edit_label')} ({activeExternalEdits.length})</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" style={{ zIndex: Z_LAYER.POPUP }}>
@@ -226,7 +226,7 @@ export function FileToolbar({
                   <button
                     type="button"
                     className="shrink-0 text-muted-foreground hover:text-destructive"
-                    title="停止监听"
+                    title={t('files_ui_stop_watching')}
                     onClick={(e) => { e.stopPropagation(); onStopExternalEdit(s.sessionId) }}
                   >
                     <Square className="h-3 w-3" />

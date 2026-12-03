@@ -15,6 +15,7 @@
  */
 
 import { sshService } from '@/services/ssh-service'
+import { translate } from '@/i18n'
 import type { HintItem } from './types'
 
 /** 目录列表结果 */
@@ -403,7 +404,7 @@ export async function matchRemotePath(
     kind: 'path' as const,
     // label 显示短名（不带 prefixTag，避免视觉冗余），insertText 用完整路径以便正确补全
     label: e.insertText,
-    desc: e.isDir ? '目录' : '文件',
+    desc: e.isDir ? translate('ci_ext_path_dir') : translate('ci_ext_path_file'),
     // 插入文本仍基于用户输入的原始 dir（相对形态），保证 applyHint 追加后缀正确
     insertText: joinPath(dir, e.insertText, prefixTag),
   }))

@@ -10,6 +10,7 @@
  *   国内服务器文本多为 GBK/GB18030；Big5/Shift-JIS 属于少见场景，后续可加 jschardet 或手动选择。
  */
 import * as iconv from 'iconv-lite'
+import { translate } from '@/i18n'
 
 export type TextEol = '\r\n' | '\n' | '\r' | null
 
@@ -30,20 +31,24 @@ function hasBomConvention(encoding: string): boolean {
 }
 
 /** 手动可选的编码清单（参照 Notepad++ 常用子集；iconv-lite 已验证支持） */
-export const SUPPORTED_ENCODINGS: { value: string; label: string }[] = [
-  { value: 'utf-8', label: 'UTF-8' },
-  { value: 'gb18030', label: 'GB2312 / GBK / GB18030' },
-  { value: 'big5', label: 'Big5 (繁體中文)' },
-  { value: 'shift-jis', label: 'Shift-JIS (日本語)' },
-  { value: 'euc-kr', label: 'EUC-KR (한국어)' },
-  { value: 'windows-1251', label: 'Windows-1251 (西里尔)' },
-  { value: 'windows-1252', label: 'Windows-1252 (西欧)' },
-  { value: 'koi8-r', label: 'KOI8-R (俄语)' },
-]
+export function getSupportedEncodings(
+  tr: (key: string) => string = translate,
+): { value: string; label: string }[] {
+  return [
+    { value: 'utf-8', label: 'UTF-8' },
+    { value: 'gb18030', label: 'GB2312 / GBK / GB18030' },
+    { value: 'big5', label: tr('codec_enc_big5') },
+    { value: 'shift-jis', label: tr('codec_enc_shift_jis') },
+    { value: 'euc-kr', label: 'EUC-KR (한국어)' },
+    { value: 'windows-1251', label: tr('codec_enc_win1251') },
+    { value: 'windows-1252', label: tr('codec_enc_win1252') },
+    { value: 'koi8-r', label: tr('codec_enc_koi8r') },
+  ]
+}
 
 /** 编码显示名（如编辑器工具栏展示） */
-export function encodingLabel(encoding: string): string {
-  const found = SUPPORTED_ENCODINGS.find((e) => e.value === encoding.toLowerCase())
+export function encodingLabel(encoding: string, tr: (key: string) => string = translate): string {
+  const found = getSupportedEncodings(tr).find((e) => e.value === encoding.toLowerCase())
   return found ? found.label : encoding.toUpperCase()
 }
 

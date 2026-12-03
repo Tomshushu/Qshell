@@ -10,6 +10,8 @@
  * 5. 针对国内网络波动提供友好的故障引导与重试提示。
  */
 
+import { translate } from '@/i18n'
+
 export interface GitHubUser {
   id: number
   login: string
@@ -54,11 +56,11 @@ async function fetchGitHub(
     return res
   } catch (err: unknown) {
     if ((err as Error)?.name === 'AbortError') {
-      throw new Error('GitHub 连接超时。若您在国内网络环境，建议切换为 Gitee 享受 15ms 极速直连。', { cause: err })
+      throw new Error(translate('sync_err_github_timeout'), { cause: err })
     }
     const msg = (err as Error)?.message || ''
     if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
-      throw new Error('无法连接到 GitHub API。请检查代理设置，或切换使用 Gitee 国内极速同步。', { cause: err })
+      throw new Error(translate('sync_err_github_unreachable'), { cause: err })
     }
     throw err
   } finally {
@@ -72,20 +74,20 @@ async function fetchGitHub(
 export async function verifyGitHubToken(token: string): Promise<{ success: boolean; user?: GitHubUser; error?: string }> {
   const trimmed = token.trim()
   if (!trimmed) {
-    return { success: false, error: '请输入有效的 GitHub 访问令牌 (Token)' }
+    return { success: false, error: translate('sync_err_github_empty_token') }
   }
 
   try {
     const res = await fetchGitHub(`${GITHUB_API_BASE}/user`, trimmed)
     if (res.status === 401) {
-      return { success: false, error: 'GitHub 令牌无效或已过期，请重新生成' }
+      return { success: false, error: translate('sync_err_github_invalid_token') }
     }
     if (res.status === 403) {
-      return { success: false, error: 'API 请求超限或令牌权限不足，请确认已勾选 repo 权限' }
+      return { success: false, error: translate('sync_err_github_scope_or_limit') }
     }
     if (!res.ok) {
       const errText = await res.text().catch(() => '')
-      return { success: false, error: `GitHub 接口响应异常 (${res.status}): ${errText}` }
+      return { success: false, error: translate('sync_err_github_api', { status: res.status, error: errText }) }
     }
 
     const data = await res.json()
@@ -100,7 +102,7 @@ export async function verifyGitHubToken(token: string): Promise<{ success: boole
       },
     }
   } catch (err: unknown) {
-    return { success: false, error: (err as Error)?.message || '网络连接失败' }
+    return { success: false, error: (err as Error)?.message || translate('sync_err_network_failed') }
   }
 }
 
@@ -140,7 +142,7 @@ export async function ensureBackupRepo(
         return {
           success: false,
           defaultBranch: 'main',
-          error: `创建 GitHub 私有备份仓库失败: ${msg}（请确保 Token 勾选了 repo 权限）`,
+          error: translate('sync_err_github_create_repo', { error: msg }),
         }
       }
 
@@ -148,9 +150,9 @@ export async function ensureBackupRepo(
       return { success: true, defaultBranch: newRepo.default_branch || 'main' }
     }
 
-    return { success: false, defaultBranch: 'main', error: `查询 GitHub 仓库状态异常: HTTP ${checkRes.status}` }
+    return { success: false, defaultBranch: 'main', error: translate('sync_err_github_check_repo', { status: checkRes.status }) }
   } catch (err: unknown) {
-    return { success: false, defaultBranch: 'main', error: (err as Error)?.message || '网络连接异常' }
+    return { success: false, defaultBranch: 'main', error: (err as Error)?.message || translate('sync_err_network_exception') }
   }
 }
 
@@ -204,13 +206,19 @@ export async function uploadBackupFile(
 
     if (!uploadRes.ok) {
       const errJson = await uploadRes.json().catch(() => ({}))
-      return { success: false, error: `写入 GitHub 备份文件失败 (${uploadRes.status}): ${errJson.message || '未知错误'}` }
+      return {
+        success: false,
+        error: translate('sync_err_github_upload_write', {
+          status: uploadRes.status,
+          error: errJson.message || translate('sync_err_unknown'),
+        }),
+      }
     }
 
     const result = await uploadRes.json()
     return { success: true, sha: result.content?.sha }
   } catch (err: unknown) {
-    return { success: false, error: (err as Error)?.message || '上传异常' }
+    return { success: false, error: (err as Error)?.message || translate('sync_err_upload_error') }
   }
 }
 
@@ -231,15 +239,15 @@ export async function downloadBackupFile(
 
     const res = await fetchGitHub(url, token)
     if (res.status === 404) {
-      return { success: false, error: '云端暂未发现备份文件，请先在当前或其他设备上执行一次备份' }
+      return { success: false, error: translate('sync_err_github_not_found') }
     }
     if (!res.ok) {
-      return { success: false, error: `拉取备份文件失败 (HTTP ${res.status})` }
+      return { success: false, error: translate('sync_err_download_http', { status: res.status }) }
     }
 
     const data = await res.json()
     if (!data.content) {
-      return { success: false, error: '备份文件内容为空' }
+      return { success: false, error: translate('sync_err_empty_backup') }
     }
 
     // Base64 解码为 UTF-8
@@ -247,7 +255,7 @@ export async function downloadBackupFile(
     const decoded = decodeURIComponent(escape(atob(cleaned)))
     return { success: true, content: decoded }
   } catch (err: unknown) {
-    return { success: false, error: (err as Error)?.message || '拉取异常' }
+    return { success: false, error: (err as Error)?.message || translate('sync_err_download_error') }
   }
 }
 
@@ -265,7 +273,7 @@ export async function getBackupHistory(
     const url = `${GITHUB_API_BASE}/repos/${owner}/${repoName}/commits?path=${filePath}&per_page=${limit}`
     const res = await fetchGitHub(url, token)
     if (!res.ok) {
-      return { success: false, error: `查询历史提交失败: ${res.status}` }
+      return { success: false, error: translate('sync_err_history_http', { status: res.status }) }
     }
 
     const commits = await res.json()
@@ -275,12 +283,12 @@ export async function getBackupHistory(
 
     const list: BackupCommitInfo[] = commits.map((c) => ({
       sha: c.sha,
-      message: c.commit?.message || '备份快照',
+      message: c.commit?.message || translate('sync_err_backup_snapshot'),
       date: c.commit?.author?.date || '',
     }))
 
     return { success: true, history: list }
   } catch (err: unknown) {
-    return { success: false, error: (err as Error)?.message || '查询失败' }
+    return { success: false, error: (err as Error)?.message || translate('sync_err_history_failed') }
   }
 }

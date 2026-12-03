@@ -120,8 +120,7 @@ export function SerialQuickSendEditor({
   onSendMacro,
   onImportMacros,
 }: SerialQuickSendEditorProps) {
-  const { t, language } = useTranslation();
-  const tr = useCallback((zh: string, en: string) => (language.startsWith("zh") ? zh : en), [language]);
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState<boolean>(() => {
     try {
       return localStorage.getItem("qshell_serial_send_expanded") === "1";
@@ -185,7 +184,7 @@ export function SerialQuickSendEditor({
                   ? "bg-background text-foreground font-semibold shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
-              title={tr("切换为 ASCII 文本模式", "Switch to ASCII mode")}
+              title={t("term_w_serial_mode_ascii_title")}
             >
               TXT
             </button>
@@ -198,7 +197,7 @@ export function SerialQuickSendEditor({
                   ? "bg-background text-foreground font-semibold shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
-              title={tr("切换为 HEX 十六进制模式", "Switch to HEX mode")}
+              title={t("term_w_serial_mode_hex_title")}
             >
               HEX
             </button>
@@ -260,7 +259,7 @@ export function SerialQuickSendEditor({
                   className="justify-center text-[11px] font-medium text-primary cursor-pointer"
                 >
                   <Plus className="mr-1 h-3 w-3" />
-                  {tr("管理 / 新增快捷指令...", "Manage / Add macros...")}
+                  {t("term_w_serial_manage_macros")}
                 </DropdownMenuItem>
               </div>
             </DropdownMenuContent>
@@ -289,7 +288,7 @@ export function SerialQuickSendEditor({
                     className="flex items-center gap-0.5 text-[10px] text-destructive hover:underline cursor-pointer"
                   >
                     <Trash2 className="h-2.5 w-2.5" />
-                    {tr("清空", "Clear")}
+                    {t("term_w_serial_clear")}
                   </button>
                 </div>
                 {serialSendHistory.map((item) => (
@@ -328,8 +327,8 @@ export function SerialQuickSendEditor({
               spellCheck={false}
               placeholder={
                 serialSendType === "hex"
-                  ? tr("输入 HEX 字节 (如 AA 55 01)，Enter 发送，Shift+Enter 多行", "HEX bytes (e.g. AA 55 01), Enter to send...")
-                  : tr("输入串口指令，Enter 发送（Shift+Enter 展开多行）...", "Send command, Enter to send (Shift+Enter multiline)...")
+                  ? t("term_w_serial_hex_inline_ph")
+                  : t("term_w_serial_ascii_inline_ph")
               }
               className="h-full min-w-0 flex-1 bg-transparent px-2.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/55"
             />
@@ -360,7 +359,7 @@ export function SerialQuickSendEditor({
                 { value: "\r\n", label: "CRLF" },
                 { value: "\n", label: "LF" },
                 { value: "\r", label: "CR" },
-                { value: "", label: tr("无换行", "None") },
+                { value: "", label: t("term_w_serial_no_suffix") },
               ]}
               className="h-7 w-20 min-w-0 pl-2 pr-5 font-mono text-[10.5px]"
               panelClassName="w-28"
@@ -373,7 +372,7 @@ export function SerialQuickSendEditor({
               options={SERIAL_CHECKSUM_OPTIONS.map((opt) => ({ value: opt.type, label: opt.label }))}
               className="h-7 w-24 min-w-0 pl-2 pr-5 font-mono text-[10.5px]"
               panelClassName="w-36"
-              ariaLabel={tr("校验算法", "Checksum")}
+              ariaLabel={t("term_w_serial_checksum_aria")}
             />
           )}
 
@@ -434,7 +433,7 @@ export function SerialQuickSendEditor({
             type="button"
             onClick={() => toggleExpanded(true)}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
-            title={tr("展开多行编辑与快捷指令面板", "Expand multiline & macros panel")}
+            title={t("term_w_serial_expand_panel")}
           >
             <ChevronUp className="h-3.5 w-3.5" />
           </button>
@@ -444,7 +443,7 @@ export function SerialQuickSendEditor({
             type="button"
             onClick={onClose}
             className="flex h-7 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
-            title={tr("隐藏发送栏", "Hide send bar")}
+            title={t("term_w_serial_hide_bar")}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -563,7 +562,7 @@ export function SerialQuickSendEditor({
                     className="text-[10px] text-destructive hover:underline flex items-center gap-0.5 cursor-pointer"
                   >
                     <Trash2 className="h-2.5 w-2.5" />
-                    {tr("清空历史", "Clear")}
+                    {t("term_w_serial_clear_history")}
                   </button>
                 </div>
                 {serialSendHistory.map((item) => (
@@ -584,7 +583,7 @@ export function SerialQuickSendEditor({
             type="button"
             onClick={() => toggleExpanded(false)}
             className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors cursor-pointer"
-            title={tr("收起为单行发送栏", "Collapse to single-line bar")}
+            title={t("term_w_serial_collapse_bar")}
           >
             <ChevronDown className="h-3.5 w-3.5" />
           </button>
@@ -594,7 +593,7 @@ export function SerialQuickSendEditor({
             type="button"
             onClick={onClose}
             className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors cursor-pointer"
-            title={tr("隐藏发送面板", "Hide send panel")}
+            title={t("term_w_serial_hide_panel")}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -773,7 +772,7 @@ export function SerialQuickSendEditor({
                           type="button"
                           onClick={() => onDeleteMacro(item.id)}
                           className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground/65 transition-opacity hover:bg-destructive/10 hover:text-destructive hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
-                          title={tr("删除", "Delete")}
+                          title={t("term_w_serial_delete")}
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -824,7 +823,7 @@ export function SerialQuickSendEditor({
                 ? t("serial_send_hex_placeholder")
                 : serialEnterToSend
                   ? t("serial_send_text_placeholder")
-                  : tr("在此输入多行或单条指令（Ctrl+Enter 发送）...", "Enter command(s) to send (Ctrl+Enter to send)...")
+                  : t("term_w_serial_ctrl_enter_ph")
             }
             style={{ height: serialSendEditorHeight }}
             className="block w-full resize-none bg-transparent px-3 py-2 font-mono text-xs leading-5 text-foreground outline-none placeholder:text-muted-foreground/55"
@@ -844,7 +843,7 @@ export function SerialQuickSendEditor({
                       ? "bg-background text-foreground font-semibold shadow-xs"
                       : "text-muted-foreground hover:text-foreground",
                   )}
-                  title={tr("切换为 ASCII 文本模式（若当前为 HEX 则自动解码为文本）", "Switch to ASCII mode")}
+                  title={t("term_w_serial_mode_ascii_decode_title")}
                 >
                   {t("serial_send_ascii")}
                 </button>
@@ -857,7 +856,7 @@ export function SerialQuickSendEditor({
                       ? "bg-background text-foreground font-semibold shadow-xs"
                       : "text-muted-foreground hover:text-foreground",
                   )}
-                  title={tr("切换为 HEX 十六进制模式（若当前为文本则自动编码为 HEX 字节流）", "Switch to HEX mode")}
+                  title={t("term_w_serial_mode_hex_encode_title")}
                 >
                   HEX
                 </button>
@@ -885,7 +884,7 @@ export function SerialQuickSendEditor({
                   options={SERIAL_CHECKSUM_OPTIONS.map((opt) => ({ value: opt.type, label: opt.label }))}
                   className="h-6 min-w-0 w-28 pl-2 pr-5 font-mono text-[10.5px]"
                   panelClassName="w-36"
-                  ariaLabel={tr("自动计算并追加校验码", "Checksum")}
+                  ariaLabel={t("term_w_serial_auto_checksum_aria")}
                 />
               )}
 
@@ -897,10 +896,10 @@ export function SerialQuickSendEditor({
                       <button
                         type="button"
                         className="flex h-6 items-center gap-1 rounded-md border border-border/60 bg-background/70 px-2 font-mono text-[10.5px] text-foreground/90 transition-colors hover:bg-muted cursor-pointer"
-                        title={tr("大端/小端字节序翻转转换", "Endianness byte swap")}
+                        title={t("term_w_serial_endian_title")}
                       >
                         <ArrowLeftRight className="h-2.5 w-2.5 text-primary" />
-                        <span>{tr("大小端", "Endian")}</span>
+                        <span>{t("term_w_serial_endian")}</span>
                         <ChevronDown className="h-2 w-2 opacity-60" />
                       </button>
                     </DropdownMenuTrigger>
@@ -909,19 +908,19 @@ export function SerialQuickSendEditor({
                         onClick={() => swapEndianness(2)}
                         className="py-1.5 font-mono text-xs cursor-pointer"
                       >
-                        <span>16位 / 双字节翻转</span>
+                        <span>{t("term_w_serial_endian_16")}</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => swapEndianness(4)}
                         className="py-1.5 font-mono text-xs cursor-pointer"
                       >
-                        <span>32位 / 四字节翻转</span>
+                        <span>{t("term_w_serial_endian_32")}</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => swapEndianness(0)}
                         className="py-1.5 font-mono text-xs cursor-pointer"
                       >
-                        <span>全字节序列倒序</span>
+                        <span>{t("term_w_serial_endian_all")}</span>
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -930,10 +929,10 @@ export function SerialQuickSendEditor({
                     type="button"
                     onClick={toggleHexSpacing}
                     className="flex h-6 items-center gap-1 rounded-md border border-border/60 bg-background/70 px-2 font-mono text-[10.5px] text-foreground/90 transition-colors hover:bg-muted cursor-pointer"
-                    title={/\s/.test(serialSendText) ? "一键去除所有空格 (如 0102AABB)" : "一键成对添加空格 (如 01 02 AA BB)"}
+                    title={/\s/.test(serialSendText) ? t("term_w_serial_hex_compact_title") : t("term_w_serial_hex_space_title")}
                   >
                     <Sparkles className="h-2.5 w-2.5 text-amber-500" />
-                    {/\s/.test(serialSendText) ? tr("去空格", "Compact") : tr("空格排版", "Space")}
+                    {/\s/.test(serialSendText) ? t("term_w_serial_hex_compact") : t("term_w_serial_hex_space")}
                   </button>
                 </>
               )}
@@ -957,7 +956,7 @@ export function SerialQuickSendEditor({
               {/* 字节统计 + HEX 校验实时提示 */}
               <span className="shrink-0 whitespace-nowrap rounded border border-border/45 bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                 {serialSendType === "hex" && hexAnalysis
-                  ? tr(`${hexAnalysis.bytes} 字节`, `${hexAnalysis.bytes} B`)
+                  ? t("term_w_serial_bytes_count", { count: hexAnalysis.bytes })
                   : t("serial_send_summary", {
                       lines: serialSendText ? serialSendText.split(/\r\n|\r|\n/).length : 0,
                       characters: serialSendText.length,
@@ -968,17 +967,17 @@ export function SerialQuickSendEditor({
                 <div className="flex items-center gap-1.5 font-mono text-[10px]">
                   {hexAnalysis.isOdd && (
                     <span className="flex items-center gap-0.5 font-medium text-amber-500">
-                      ⚠️ {tr("奇数半字节", "Odd nibble")}
+                      ⚠️ {t("term_w_serial_odd_nibble")}
                     </span>
                   )}
                   {hexAnalysis.hasInvalid && (
                     <span className="flex items-center gap-0.5 font-medium text-destructive">
-                      ⚠️ {tr("非法HEX", "Invalid HEX")}
+                      ⚠️ {t("term_w_serial_invalid_hex")}
                     </span>
                   )}
                   {hexAnalysis.checksumResult && (
                     <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                      + {tr("校验:", "CRC:")} {hexAnalysis.checksumResult}
+                      + {t("term_w_serial_crc_label")} {hexAnalysis.checksumResult}
                     </span>
                   )}
                   {!hexAnalysis.isOdd && !hexAnalysis.hasInvalid && !hexAnalysis.checksumResult && hexAnalysis.bytes > 0 && (
@@ -1044,10 +1043,10 @@ export function SerialQuickSendEditor({
                     ? "border-primary/30 bg-primary/10 font-medium text-primary"
                     : "border-border/60 bg-background/70 text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
-                title={tr("点击切换：Enter 发送 或 Ctrl+Enter 发送", "Toggle Enter vs Ctrl+Enter to send")}
+                title={t("term_w_serial_toggle_enter_title")}
               >
                 <CornerDownLeft className="h-2.5 w-2.5" />
-                {serialEnterToSend ? tr("Enter 发送", "Enter") : tr("Ctrl+Enter", "Ctrl+Enter")}
+                {serialEnterToSend ? t("term_w_serial_enter_send") : "Ctrl+Enter"}
               </button>
 
               <Button

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -36,6 +36,7 @@ import {
   getFileExtension,
 } from "@/components/workspace/modules/local-file-picker-utils";
 import { decodeTextFile, isBinaryBytes } from "@/utils/text-file-codec";
+import { useTranslation } from "@/i18n";
 
 const DEFAULT_CHUNKED_THRESHOLD_BYTES = 2 * 1024 * 1024;
 
@@ -98,6 +99,9 @@ export function FileDiffDialog({
   initialRightId,
   chunkedThresholdBytes = DEFAULT_CHUNKED_THRESHOLD_BYTES,
 }: FileDiffDialogProps) {
+  const { t } = useTranslation();
+  const tRef = useRef(t);
+  tRef.current = t;
   const hasCandidates = Boolean(candidates && candidates.length >= 2);
   const [selectedLeftId, setSelectedLeftId] = useState<string>(
     () => initialLeftId ?? candidates?.[0]?.id ?? "",
@@ -336,7 +340,7 @@ export function FileDiffDialog({
                 });
                 setDetectedBinary(true);
                 setBinaryNotice(
-                  "检测到二进制内容（含 NUL 字节），已自动切换至 Hex Binary Diff 并禁用文本比对",
+                  tRef.current("viewer_diff_binary_nul_notice"),
                 );
                 setMode("binary");
                 setLoading(false);
@@ -354,7 +358,7 @@ export function FileDiffDialog({
               if (isBinaryBytes(raw.leftBytes) || isBinaryBytes(raw.rightBytes)) {
                 setDetectedBinary(true);
                 setBinaryNotice(
-                  "检测到二进制字节内容，已自动切换至 Hex Binary Diff 并禁用文本比对",
+                  tRef.current("viewer_diff_binary_bytes_notice"),
                 );
                 setMode("binary");
                 setLoading(false);
@@ -377,7 +381,7 @@ export function FileDiffDialog({
                 setDetectedBinary(true);
                 if (!hasConfirmedBinaryByExt) {
                   setBinaryNotice(
-                    "检测到二进制字节内容，已禁用 Text Diff",
+                    tRef.current("viewer_diff_binary_disabled_notice"),
                   );
                 }
               }
@@ -400,7 +404,7 @@ export function FileDiffDialog({
           }
         }
         if (!cancelled) {
-          setError("未提供可用的文件数据加载器");
+          setError(tRef.current("viewer_diff_no_loader"));
           setLoading(false);
         }
       } catch (err) {
@@ -506,7 +510,7 @@ export function FileDiffDialog({
               badgeClass,
             )}
             title={formatCandidateTitle(cand, titleText)}
-            aria-label={isLeft ? "选择左侧对比文件" : "选择右侧对比文件"}
+            aria-label={isLeft ? t("viewer_diff_select_left") : t("viewer_diff_select_right")}
           >
             <span className="truncate">{titleText}</span>
             {typeof sizeValue === "number" && (
@@ -556,7 +560,7 @@ export function FileDiffDialog({
                 </div>
                 <div className="flex items-center gap-1 shrink-0 pt-0.5">
                   {isOther && (
-                    <span className="text-[10px] text-muted-foreground">对侧</span>
+                    <span className="text-[10px] text-muted-foreground">{t("viewer_diff_opposite_side")}</span>
                   )}
                   {isCurrent && <Check className="h-3.5 w-3.5 text-primary" />}
                 </div>
@@ -584,15 +588,15 @@ export function FileDiffDialog({
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <GitCompare className="h-4 w-4 shrink-0 text-primary" />
             <DialogTitle className="text-sm font-semibold text-foreground truncate">
-              文件对比
+              {t("viewer_diff_title")}
             </DialogTitle>
             {candidates && candidates.length >= 3 && (
               <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary shrink-0">
-                候选 {candidates.length} 项
+                {t("viewer_diff_candidates_count", { count: candidates.length })}
               </span>
             )}
             <DialogDescription className="sr-only">
-              对比 {activeLeftTitle} 与 {activeRightTitle} 的文本或二进制字节差异
+              {t("viewer_diff_desc", { left: activeLeftTitle, right: activeRightTitle })}
             </DialogDescription>
 
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground min-w-0">
@@ -602,8 +606,8 @@ export function FileDiffDialog({
                   type="button"
                   onClick={handleSwapSides}
                   className="inline-flex h-5 w-5 items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
-                  title="交换左右对比文件"
-                  aria-label="交换左右对比文件"
+                  title={t("viewer_diff_swap_sides")}
+                  aria-label={t("viewer_diff_swap_sides")}
                 >
                   <ArrowLeftRight className="h-3 w-3" />
                 </button>
@@ -618,7 +622,7 @@ export function FileDiffDialog({
             <div
               className="inline-flex items-center rounded-md border border-border/60 bg-background p-0.5"
               role="group"
-              aria-label="对比模式切换"
+              aria-label={t("viewer_diff_mode_switch")}
             >
               <button
                 type="button"
@@ -627,7 +631,7 @@ export function FileDiffDialog({
                 aria-pressed={mode === "text"}
                 title={
                   isConfirmedBinary
-                    ? "已确认为二进制文件，禁止切换至文本比对"
+                    ? t("viewer_diff_binary_locked_tip")
                     : undefined
                 }
                 className={cn(
@@ -663,7 +667,7 @@ export function FileDiffDialog({
               size="sm"
               onClick={onClose}
               className="h-7 w-7 p-0 rounded-lg text-muted-foreground hover:text-foreground"
-              aria-label="关闭文件对比"
+              aria-label={t("viewer_diff_close")}
             >
               <X className="h-4 w-4" />
             </Button>
@@ -684,7 +688,7 @@ export function FileDiffDialog({
               type="button"
               onClick={() => setBinaryNotice(null)}
               className="text-amber-700/70 hover:text-amber-700 dark:text-amber-300/70 dark:hover:text-amber-300 cursor-pointer"
-              aria-label="关闭二进制提示"
+              aria-label={t("viewer_diff_dismiss_binary_notice")}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -700,13 +704,13 @@ export function FileDiffDialog({
               aria-live="polite"
             >
               <Loader2 className="h-5 w-5 animate-spin text-primary" />
-              <span>正在加载文件内容...</span>
+              <span>{t("viewer_diff_loading")}</span>
             </div>
           ) : error ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
               <AlertCircle className="h-7 w-7 text-destructive" />
               <div className="space-y-1 max-w-md">
-                <p className="text-sm font-medium text-foreground">加载对比内容失败</p>
+                <p className="text-sm font-medium text-foreground">{t("viewer_diff_load_failed")}</p>
                 <p className="text-xs text-destructive break-words">{error}</p>
               </div>
               <Button
@@ -717,7 +721,7 @@ export function FileDiffDialog({
                 className="h-8 px-3 text-xs gap-1.5"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                <span>重试</span>
+                <span>{t("viewer_retry")}</span>
               </Button>
             </div>
           ) : mode === "binary" ? (

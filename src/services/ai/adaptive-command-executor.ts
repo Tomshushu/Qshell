@@ -11,6 +11,7 @@
  */
 
 import type { AdaptiveRetryPlan } from '@qshell/policy'
+import { translate } from '@/i18n'
 
 export interface CommandExecResult {
   stdout: string
@@ -59,25 +60,25 @@ export async function executeWithAdaptiveRetry(
   }
 
   const cause = raced === 'timeout'
-    ? `在 ${Math.round(softTimeoutMs / 1000)}s 内未返回结果`
-    : `执行失败（${raced.error || '未知原因'}）`
+    ? translate('ai_svc_adapt_cause_timeout', { seconds: Math.round(softTimeoutMs / 1000) })
+    : translate('ai_svc_adapt_cause_failed', { error: raced.error || translate('ai_svc_adapt_unknown_reason') })
 
   try {
     const fallbackResult = await run(plan.command, hardTimeoutMs)
     return {
       ...fallbackResult,
       usedFallback: true,
-      notice: `⏱️ 原命令${cause}，已自动改用浅深度命令重试：${plan.command}`,
+      notice: translate('ai_svc_adapt_retry_success_notice', { cause, command: plan.command }),
     }
   } catch (err: unknown) {
-    const message = (err as Error)?.message || '自动降级重试失败'
+    const message = (err as Error)?.message || translate('ai_svc_adapt_retry_failed_err')
     return {
       stdout: '',
       stderr: message,
       exitCode: -1,
       error: message,
       usedFallback: true,
-      notice: `⏱️ 原命令${cause}，浅深度重试亦失败：${message}`,
+      notice: translate('ai_svc_adapt_retry_failed_notice', { cause, message }),
     }
   }
 }
