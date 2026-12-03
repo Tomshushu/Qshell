@@ -105,8 +105,17 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move {
                     crate::ssh::shell::close_sessions_for_window(&label).await;
                     crate::telnet::close_telnet_sessions_for_window(&label).await;
-                    crate::serial::close_sessions_for_window(&label);
+                    let label_serial = label.clone();
+                    let _ = tokio::task::spawn_blocking(move || {
+                        crate::serial::close_sessions_for_window(&label_serial);
+                    })
+                    .await;
                     crate::local_shell::close_sessions_for_window(&label);
+                    let label_rec = label.clone();
+                    let _ = tokio::task::spawn_blocking(move || {
+                        crate::commands::recording::close_recordings_for_window(&label_rec);
+                    })
+                    .await;
                 });
             }
             _ => {}
@@ -369,7 +378,7 @@ pub fn run() {
             commands::ssh::ssh_shell_zmodem_end,
             // 批量命令执行（P0-4）
             commands::ssh::ssh_batch_execute,
-            // SSH 密钥生成 / SSH Agent 查询（对齐 Termius/MobaXterm/SecureCRT）
+            // SSH 密钥生成 / SSH Agent 查询
             commands::ssh::ssh_generate_key,
             commands::ssh::ssh_test_ssh_agent,
             commands::ssh::ssh_list_agent_identities,
@@ -566,8 +575,24 @@ pub fn run() {
             commands::bookmarks::bookmarks_list_all,
             commands::bookmarks::bookmarks_restore,
             // 终端自定义背景
+            commands::backgrounds::backgrounds_list,
+            commands::backgrounds::backgrounds_save,
+            commands::backgrounds::backgrounds_delete,
             commands::backgrounds::backgrounds_list_for_sync,
             commands::backgrounds::backgrounds_restore,
+            // 应用目录与录制/导出本地文件
+            commands::app_paths::app_resolve_subdir,
+            commands::app_paths::app_ensure_dir,
+            commands::app_paths::app_write_text_file,
+            commands::app_paths::app_write_binary_file,
+            commands::app_paths::app_read_text_file,
+            commands::app_paths::app_read_binary_file,
+            // 常驻会话录制写引擎
+            commands::recording::recording_open,
+            commands::recording::recording_append,
+            commands::recording::recording_event,
+            commands::recording::recording_flush,
+            commands::recording::recording_close,
             // 窗口管理
             commands::window::window_create,
             commands::window::window_list_all,
@@ -603,7 +628,7 @@ pub fn run() {
             // 本地 Shell / ConPTY（P0-02）
             commands::local_shell::local_list_profiles,
             commands::local_shell::local_create_shell,
-            // 串口 Serial/COM（Xshell 级功能）
+            // 串口 Serial/COM 协议支持
             commands::serial::serial_list_ports,
             commands::serial::serial_test_port,
             commands::serial::serial_create_shell,
@@ -618,6 +643,12 @@ pub fn run() {
             commands::serial::serial_iap_parse_firmware,
             commands::serial::serial_iap_start,
             commands::serial::serial_iap_cancel,
+            commands::serial::serial_start_capture,
+            commands::serial::serial_stop_capture,
+            commands::serial::serial_get_capture_status,
+            commands::serial::serial_pulse_reset_preset,
+            commands::serial::serial_reconfigure,
+            commands::serial::serial_clear_buffers,
             // 自动更新通道测速与优选
             commands::updater::probe_updater_mirrors,
             commands::updater::check_update_with_mirror,
@@ -664,6 +695,7 @@ pub fn run() {
                 });
                 crate::serial::close_all_sessions();
                 crate::local_shell::close_all_sessions();
+                crate::commands::recording::close_all_recordings();
             }
         });
 }

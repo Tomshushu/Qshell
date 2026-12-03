@@ -57,7 +57,7 @@ export const createUiSlice: StateCreator<AppState, [], [], UiSlice> = (set) => (
       ),
     }),
 
-  // Application Lock (Termius 风格应用级离席安全锁)
+  // Application Lock (应用级离席安全锁)
   appLockEnabled: false,
   appLockType: "password",
   appLockPasswordHash: null,

@@ -666,4 +666,93 @@ describe('Wave 3 Phase 2 Track C1: Workspace Files Parity', () => {
     })
     expect(screen.queryByText('sftp_extract_archive')).toBeNull()
   })
+
+  it('navigates to current terminal CWD whenever pre-connected FilesModule is activated, even after prior manual browsing', async () => {
+    let terminalCwd = '/home/user'
+    mockSshService.getHomeDirectory.mockResolvedValue('/home/user')
+    mockSshService.statInfo.mockImplementation(async (_sid: string, targetPath: string) => ({
+      name: targetPath.split('/').pop() || '/',
+      path: targetPath,
+      type: 'directory',
+      size: 4096,
+      modified: 1000,
+      permissions: 'rwxr-xr-x',
+    }))
+    mockSshService.listFiles.mockImplementation(async (_sid: string, dirPath: string): Promise<FileEntry[]> => {
+      if (dirPath === '/var/log/nginx') {
+        return [
+          { name: 'access.log', path: '/var/log/nginx/access.log', isDirectory: false, size: 120, modifiedTime: '2026-01-01T00:00:00Z', permissions: 'rw-r--r--' },
+        ]
+      }
+      if (dirPath === '/etc') {
+        return [
+          { name: 'hosts', path: '/etc/hosts', isDirectory: false, size: 50, modifiedTime: '2026-01-01T00:00:00Z', permissions: 'rw-r--r--' },
+        ]
+      }
+      if (dirPath === '/') {
+        return [
+          { name: 'home', path: '/home', isDirectory: true, size: 4096, modifiedTime: '2026-01-01T00:00:00Z', permissions: 'rwxr-xr-x' },
+          { name: 'var', path: '/var', isDirectory: true, size: 4096, modifiedTime: '2026-01-01T00:00:00Z', permissions: 'rwxr-xr-x' },
+          { name: 'etc', path: '/etc', isDirectory: true, size: 4096, modifiedTime: '2026-01-01T00:00:00Z', permissions: 'rwxr-xr-x' },
+        ]
+      }
+      return []
+    })
+
+    // 1. Pre-connected in background (isActive=false) while terminal initializes in home
+    const { rerender } = render(
+      <FilesModule
+        serverId="srv-1"
+        isConnected
+        isActive={false}
+        getTerminalCwd={() => terminalCwd}
+      />,
+    )
+    await waitFor(() => {
+      expect(mockSshService.listFiles).toHaveBeenCalledWith('srv-1', '/home/user')
+    })
+
+    // 2. User cd's in terminal to /var/log/nginx and opens Files panel (isActive=true)
+    terminalCwd = '/var/log/nginx'
+    rerender(
+      <FilesModule
+        serverId="srv-1"
+        isConnected
+        isActive
+        getTerminalCwd={() => terminalCwd}
+      />,
+    )
+    await waitFor(() => {
+      expect(screen.getByText('access.log')).toBeTruthy()
+    })
+
+    // 3. User browses manually to /etc via tree node, closes panel, and re-opens while terminal is still in /var/log/nginx
+    await waitFor(() => {
+      expect(screen.getAllByText('etc').length).toBeGreaterThan(0)
+    })
+    fireEvent.click(screen.getAllByText('etc')[0])
+    await waitFor(() => {
+      expect(screen.getByText('hosts')).toBeTruthy()
+    })
+
+    rerender(
+      <FilesModule
+        serverId="srv-1"
+        isConnected
+        isActive={false}
+        getTerminalCwd={() => terminalCwd}
+      />,
+    )
+    rerender(
+      <FilesModule
+        serverId="srv-1"
+        isConnected
+        isActive
+        getTerminalCwd={() => terminalCwd}
+      />,
+    )
+    await waitFor(() => {
+      expect(screen.getByText('access.log')).toBeTruthy()
+    })
+  })
 })

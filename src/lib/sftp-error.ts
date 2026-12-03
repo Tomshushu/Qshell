@@ -42,7 +42,17 @@ function inferTitle(msg: string): string {
   if (msg.includes('部分文件下载失败') || lower.includes('some files failed to download')) return translate('sftp_err_partial_download_failed')
   if (msg.includes('部分文件上传失败') || lower.includes('some files failed to upload')) return translate('sftp_err_partial_upload_failed')
   if (msg.includes('全部上传失败') || lower.includes('all uploads failed')) return translate('sftp_err_upload_failed')
-  if (msg.includes('部分文件传输失败')) return translate('sftp_err_partial_transfer_failed')
+  if (msg.includes('部分文件传输失败') || msg.includes('部分完成')) return translate('sftp_err_partial_transfer_failed')
+
+  // 工作台 Files 模块使用中文前缀，需与 SFTP 的技术错误推断保持一致
+  if (msg.includes('删除失败')) return translate('sftp_err_delete_failed')
+  if (msg.includes('重命名失败')) return translate('sftp_err_rename_failed')
+  if (msg.includes('创建目录/文件失败') || msg.includes('创建目录失败')) return translate('sftp_err_mkdir_failed')
+  if (msg.includes('创建文件失败') || msg.includes('保存失败')) return translate('sftp_err_write_failed')
+  if (msg.includes('上传失败')) return translate('sftp_err_upload_failed')
+  if (msg.includes('下载失败')) return translate('sftp_err_download_failed')
+  if (msg.includes('解压失败')) return translate('sftp_extract_failed')
+  if (msg.includes('权限不足')) return translate('sftp_err_permission_denied')
 
   // 从技术错误关键词推断
   if (lower.includes('delete') || lower.includes('remove_file') || lower.includes('remove_recursive')) return translate('sftp_err_delete_failed')

@@ -1,4 +1,4 @@
-// 常用终端字体选项预设 (与 Xshell 保持一致)
+// 常用终端字体选项预设
 // 独立文件，避免 store <-> terminal.tsx 循环依赖
 export const FONT_PRESETS = [
   // Cascadia Code & Mono variants
@@ -16,7 +16,7 @@ export const FONT_PRESETS = [
   { label: 'JetBrains Mono', value: '"JetBrains Mono", monospace' },
   { label: 'DejaVu Sans Mono', value: '"DejaVu Sans Mono", monospace' },
   { label: 'Courier New', value: '"Courier New", monospace' },
-  // Chinese Fonts (Xshell standard)
+  // Chinese Fonts
   { label: '新宋体 / SimSun', value: 'SimSun, "新宋体", monospace' },
   { label: '仿宋 / FangSong', value: 'FangSong, "仿宋", monospace' },
   { label: '楷体 / KaiTi', value: 'KaiTi, "楷体", monospace' },

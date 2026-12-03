@@ -22,4 +22,4 @@ assignees: ''
 
 ### 🔍 备选方案或参考示例 (Alternatives Considered)
 
-您是否尝试过其他工具的实现方式（如 Termius / Warp / MobaXterm 等）？欢迎附上参考截图或说明。
+您是否参考过其他类似工具的交互设计或有偏好的使用场景？欢迎附上参考截图或说明。

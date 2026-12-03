@@ -18,6 +18,9 @@ import * as giteeAdapter from '@/services/sync/gitee-sync-adapter'
 import * as githubAdapter from '@/services/sync/github-sync-adapter'
 import { sshService } from '@/services/ssh-service'
 import { useAppStore } from '@/store'
+import { useAIStore } from '@/store/ai-store'
+import { useShortcutStore } from '@/store/shortcut-store'
+import { useUpdaterStore, type PreferredMirror } from '@/store/updater-store'
 import { loadLegacyBookmarks } from '@/store/slices/sftp-slice'
 import { translate } from '@/i18n'
 import type { Server, ServerGroup, LogBookmark } from '@/types'
@@ -69,6 +72,8 @@ export interface RestoreStats {
   backgrounds?: number
   pathBookmarks?: number
   serialMacros?: number
+  automationRules?: number
+  customShortcuts?: number
 }
 
 export interface SyncPayload {
@@ -82,6 +87,7 @@ export interface SyncPayload {
   preferences?: Record<string, unknown>
   favorites?: unknown[]
   favCmds?: FavoriteCommand[]
+  favCmdsCustomOrder?: string[]
   tags?: TagRow[]
   knownHosts?: KnownHostRecord[]
   bookmarks?: LogBookmark[]
@@ -94,6 +100,12 @@ export interface SyncPayload {
   aiMasterEnabled?: boolean
   serialMacroSequences?: unknown[]
   serialSendHistory?: string[]
+  automationTriggers?: unknown[]
+  automationMacros?: unknown[]
+  automationScripts?: unknown[]
+  customShortcuts?: Record<string, string>
+  serialMacrosByScope?: Record<string, unknown[]>
+  serialWorkbenchPrefs?: Record<string, unknown>
 }
 
 export interface SyncState {
@@ -183,6 +195,91 @@ function removeSavedItem(key: string): void {
     localStorage.removeItem(key)
   } catch {
     /* ignore */
+  }
+}
+
+function readJsonStorage<T>(key: string): T | undefined {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return undefined
+    return JSON.parse(raw) as T
+  } catch {
+    return undefined
+  }
+}
+
+function readFirstJsonStorage<T>(keys: string[]): T | undefined {
+  for (const key of keys) {
+    const val = readJsonStorage<T>(key)
+    if (val !== undefined) return val
+  }
+  return undefined
+}
+
+function writeJsonStorage(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    /* ignore */
+  }
+}
+
+const SENSITIVE_FIELD_RE =
+  /password|passphrase|token|secret|apikey|api_key|privatekey|kubeconfig|accesskey/i
+
+function redactObjectSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => redactObjectSecrets(item))
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = SENSITIVE_FIELD_RE.test(k) ? '' : redactObjectSecrets(v)
+    }
+    return out
+  }
+  return value
+}
+
+function redactSensitiveJsonString<T extends string | null | undefined>(raw: T): T {
+  if (!raw) return raw
+  try {
+    const parsed = JSON.parse(raw)
+    return JSON.stringify(redactObjectSecrets(parsed)) as T
+  } catch {
+    return raw
+  }
+}
+
+function stripServerSecretsForSync(server: Server): Server {
+  return {
+    ...server,
+    password: '',
+    privateKeyPassphrase: '',
+    vncPassword: '',
+    proxyConfig: redactSensitiveJsonString(server.proxyConfig),
+    fileTransferConfig: redactSensitiveJsonString(server.fileTransferConfig),
+    credentialsConfig: redactSensitiveJsonString(server.credentialsConfig),
+  }
+}
+
+function collectSerialMacrosByScope(): Record<string, unknown[]> | undefined {
+  try {
+    const result: Record<string, unknown[]> = {}
+    const prefix = 'qshell_serial_macros:'
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (!key || !key.startsWith(prefix)) continue
+      const scope = key.slice(prefix.length)
+      if (!scope) continue
+      const parsed = readJsonStorage<unknown>(key)
+      if (Array.isArray(parsed)) {
+        result[scope] = parsed
+      }
+    }
+    return Object.keys(result).length > 0 ? result : undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -611,13 +708,9 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         authProfiles = []
       }
 
-      // 若用户关闭了密码同步，剥离敏感密码与口令
+      // 若用户关闭了密码同步，剥离敏感密码、口令、内联代理凭据、VNC 密码与传输凭证
       if (!syncPasswords) {
-        servers = servers.map((s) => ({
-          ...s,
-          password: '',
-          privateKeyPassphrase: '',
-        }))
+        servers = servers.map(stripServerSecretsForSync)
         sshKeys = sshKeys.map((k) => ({
           ...k,
           privateKeyContent: '',
@@ -731,9 +824,26 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         terminalType: appState.terminalType,
         terminalBracketedPaste: appState.terminalBracketedPaste,
         terminalRecordingMaxSizeMb: appState.terminalRecordingMaxSizeMb,
+        terminalQuickCommandBarVisible: appState.terminalQuickCommandBarVisible,
+        terminalQuickCommandBarCollapsed: appState.terminalQuickCommandBarCollapsed,
+        globalLogonScriptsConfig: appState.globalLogonScriptsConfig,
+        terminalShowTimestamps: appState.terminalShowTimestamps,
+        terminalAutoLogSession: appState.terminalAutoLogSession,
+        terminalSessionLogFormat: appState.terminalSessionLogFormat,
+        terminalComposeBarVisible: appState.terminalComposeBarVisible,
+        terminalComposeBarExpanded: appState.terminalComposeBarExpanded,
+        terminalComposeBarHeight: appState.terminalComposeBarHeight,
+        terminalComposeTarget: appState.terminalComposeTarget,
+        terminalComposeSendMode: appState.terminalComposeSendMode,
+        terminalComposeLineByLine: appState.terminalComposeLineByLine,
+        terminalComposeConvertEscapes: appState.terminalComposeConvertEscapes,
+        terminalComposeHistory: appState.terminalComposeHistory,
         sftpDefaultViewMode: appState.sftpDefaultViewMode,
         sftpLocalViewMode: appState.sftpLocalViewMode,
         sftpRemoteViewMode: appState.sftpRemoteViewMode,
+        sftpShowHidden: appState.sftpShowHidden,
+        sftpThumbnailsLocal: appState.sftpThumbnailsLocal,
+        sftpThumbnailsRemote: appState.sftpThumbnailsRemote,
         sftpLocalShowHidden: appState.sftpLocalShowHidden,
         sftpRemoteShowHidden: appState.sftpRemoteShowHidden,
         sftpFileIconTheme: appState.sftpFileIconTheme,
@@ -742,6 +852,13 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         sftpExclusionEnabled: appState.sftpExclusionEnabled,
         sftpExclusionPatterns: appState.sftpExclusionPatterns,
         sftpRespectGitignore: appState.sftpRespectGitignore,
+        sftpSymlinkPolicy: appState.sftpSymlinkPolicy,
+        sftpPaneMode: appState.sftpPaneMode,
+        sftpShowDirectoryTree: appState.sftpShowDirectoryTree,
+        externalEditMaxSizeMb: appState.externalEditMaxSizeMb,
+        sftpIncludePatterns: appState.sftpIncludePatterns,
+        sftpMinSizeKb: appState.sftpMinSizeKb,
+        sftpMaxSizeKb: appState.sftpMaxSizeKb,
         sftpLocalSortField: appState.sftpLocalSortField,
         sftpLocalSortOrder: appState.sftpLocalSortOrder,
         sftpRemoteSortField: appState.sftpRemoteSortField,
@@ -765,6 +882,30 @@ export const useSyncStore = create<SyncState>((set, get) => ({
             return true
           }
         })(),
+        aiShowFloatingMascot: (() => {
+          try {
+            const val = localStorage.getItem('qshell_ai_show_floating_mascot_v1')
+            return val !== null ? val === 'true' : undefined
+          } catch {
+            return undefined
+          }
+        })(),
+        updaterAutoCheck: (() => {
+          try {
+            const val = localStorage.getItem('qshell_updater_auto_check')
+            return val !== null ? val !== 'false' : undefined
+          } catch {
+            return undefined
+          }
+        })(),
+        updaterPreferredMirror: (() => {
+          try {
+            const val = localStorage.getItem('qshell_updater_preferred_mirror')
+            return val === 'auto' || val === 'gitee' || val === 'github' ? val : undefined
+          } catch {
+            return undefined
+          }
+        })(),
       }
 
       let favorites: unknown[] = []
@@ -774,6 +915,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
       } catch {
         /* ignore */
       }
+
+      const favCmdsCustomOrder = readJsonStorage<string[]>('qshell:fav_cmds_custom_order')
 
       let recentConnections: Array<{ serverId: string; at: number }> = []
       try {
@@ -796,18 +939,28 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         ...(appState.pathBookmarks || {}),
       }
 
-      let aiSettings: unknown = undefined
-      let aiConfiguredProviders: unknown[] | undefined = undefined
+      // 兼容读写：ai-store 实际使用 *_v1 键，同时保留无 _v1  legacy 键读取兼容
+      let aiSettings = readFirstJsonStorage<unknown>(['qshell_ai_settings_v1', 'qshell_ai_settings'])
+      let aiConfiguredProviders = readFirstJsonStorage<unknown[]>([
+        'qshell_ai_configured_providers_v1',
+        'qshell_ai_configured_providers',
+      ])
       let aiMasterEnabled: boolean | undefined = undefined
       try {
-        const aiRaw = localStorage.getItem('qshell_ai_settings')
-        if (aiRaw) aiSettings = JSON.parse(aiRaw)
-        const provRaw = localStorage.getItem('qshell_ai_configured_providers')
-        if (provRaw) aiConfiguredProviders = JSON.parse(provRaw)
-        const masterRaw = localStorage.getItem('qshell_ai_master_enabled')
+        const masterRaw =
+          localStorage.getItem('qshell_ai_master_enabled_v1') ??
+          localStorage.getItem('qshell_ai_master_enabled')
         if (masterRaw !== null) aiMasterEnabled = masterRaw === 'true'
       } catch {
         /* ignore */
+      }
+      if (!syncPasswords) {
+        if (aiSettings && typeof aiSettings === 'object') {
+          aiSettings = redactObjectSecrets(aiSettings)
+        }
+        if (Array.isArray(aiConfiguredProviders)) {
+          aiConfiguredProviders = aiConfiguredProviders.map((item) => redactObjectSecrets(item))
+        }
       }
 
       let serialMacroSequences: unknown[] = []
@@ -826,6 +979,49 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         /* ignore */
       }
 
+      // 自动化中心：触发器 / 宏序列 / 自动化脚本
+      const automationTriggers = readJsonStorage<unknown[]>('qshell-automation-triggers')
+      const automationMacros = readJsonStorage<unknown[]>('qshell-automation-macros')
+      const automationScripts = readJsonStorage<unknown[]>('qshell-automation-scripts')
+
+      // 自定义快捷键覆盖
+      const customShortcutsRaw = useShortcutStore.getState().customBindings
+      const customShortcuts =
+        customShortcutsRaw && Object.keys(customShortcutsRaw).length > 0 ? { ...customShortcutsRaw } : undefined
+
+      // 串口工作台：按设备/全局快捷预设、二进制帧规则、日志高亮规则与交互偏好
+      const serialMacrosByScope = collectSerialMacrosByScope()
+      const serialWorkbenchPrefs: Record<string, unknown> = {
+        binaryFrameConfig: readJsonStorage<unknown>('qshell_serial_binary_frame_cfg'),
+        logHighlightEnabled: (() => {
+          try {
+            const val = localStorage.getItem('qshell_serial_log_hl_enabled')
+            return val !== null ? val === '1' : undefined
+          } catch {
+            return undefined
+          }
+        })(),
+        logHighlightRules: readJsonStorage<unknown[]>('qshell_serial_log_hl_rules'),
+        sidebarSections: readJsonStorage<unknown>('qshell_serial_sidebar_sections'),
+        usbAutoReconnect: (() => {
+          try {
+            const val = localStorage.getItem('qshell_serial_usb_auto_reconnect')
+            return val !== null ? val !== '0' : undefined
+          } catch {
+            return undefined
+          }
+        })(),
+        sendExpanded: (() => {
+          try {
+            const val = localStorage.getItem('qshell_serial_send_expanded')
+            return val !== null ? val === '1' : undefined
+          } catch {
+            return undefined
+          }
+        })(),
+        quickSerialDefaults: readJsonStorage<unknown>('qshell_quick_serial_defaults'),
+      }
+
       const payload: SyncPayload = {
         format: 'qshell-backup-package',
         version: '2.0.0',
@@ -837,6 +1033,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         tags,
         knownHosts,
         favCmds,
+        favCmdsCustomOrder,
         bookmarks,
         backgrounds,
         preferences,
@@ -849,6 +1046,12 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         aiMasterEnabled,
         serialMacroSequences,
         serialSendHistory,
+        automationTriggers,
+        automationMacros,
+        automationScripts,
+        customShortcuts,
+        serialMacrosByScope,
+        serialWorkbenchPrefs,
       }
 
       // 2. 本地 AES-256-GCM 加密
@@ -1200,9 +1403,41 @@ export const useSyncStore = create<SyncState>((set, get) => ({
           terminalType: (prefs.terminalType as string) ?? prev.terminalType,
           terminalBracketedPaste: (prefs.terminalBracketedPaste as boolean) ?? prev.terminalBracketedPaste,
           terminalRecordingMaxSizeMb: (prefs.terminalRecordingMaxSizeMb as number) ?? prev.terminalRecordingMaxSizeMb,
+          terminalQuickCommandBarVisible:
+            (prefs.terminalQuickCommandBarVisible as boolean) ?? prev.terminalQuickCommandBarVisible,
+          terminalQuickCommandBarCollapsed:
+            (prefs.terminalQuickCommandBarCollapsed as boolean) ?? prev.terminalQuickCommandBarCollapsed,
+          globalLogonScriptsConfig:
+            (prefs.globalLogonScriptsConfig as typeof prev.globalLogonScriptsConfig) ??
+            prev.globalLogonScriptsConfig,
+          terminalShowTimestamps: (prefs.terminalShowTimestamps as boolean) ?? prev.terminalShowTimestamps,
+          terminalAutoLogSession: (prefs.terminalAutoLogSession as boolean) ?? prev.terminalAutoLogSession,
+          terminalSessionLogFormat:
+            (prefs.terminalSessionLogFormat as typeof prev.terminalSessionLogFormat) ??
+            prev.terminalSessionLogFormat,
+          terminalComposeBarVisible:
+            (prefs.terminalComposeBarVisible as boolean) ?? prev.terminalComposeBarVisible,
+          terminalComposeBarExpanded:
+            (prefs.terminalComposeBarExpanded as boolean) ?? prev.terminalComposeBarExpanded,
+          terminalComposeBarHeight:
+            (prefs.terminalComposeBarHeight as number) ?? prev.terminalComposeBarHeight,
+          terminalComposeTarget:
+            (prefs.terminalComposeTarget as typeof prev.terminalComposeTarget) ?? prev.terminalComposeTarget,
+          terminalComposeSendMode:
+            (prefs.terminalComposeSendMode as typeof prev.terminalComposeSendMode) ?? prev.terminalComposeSendMode,
+          terminalComposeLineByLine:
+            (prefs.terminalComposeLineByLine as boolean) ?? prev.terminalComposeLineByLine,
+          terminalComposeConvertEscapes:
+            (prefs.terminalComposeConvertEscapes as boolean) ?? prev.terminalComposeConvertEscapes,
+          terminalComposeHistory: Array.isArray(prefs.terminalComposeHistory)
+            ? (prefs.terminalComposeHistory as string[])
+            : prev.terminalComposeHistory,
           sftpDefaultViewMode: (prefs.sftpDefaultViewMode as typeof prev.sftpDefaultViewMode) ?? prev.sftpDefaultViewMode,
           sftpLocalViewMode: (prefs.sftpLocalViewMode as typeof prev.sftpLocalViewMode) ?? prev.sftpLocalViewMode,
           sftpRemoteViewMode: (prefs.sftpRemoteViewMode as typeof prev.sftpRemoteViewMode) ?? prev.sftpRemoteViewMode,
+          sftpShowHidden: (prefs.sftpShowHidden as boolean) ?? prev.sftpShowHidden,
+          sftpThumbnailsLocal: (prefs.sftpThumbnailsLocal as boolean) ?? prev.sftpThumbnailsLocal,
+          sftpThumbnailsRemote: (prefs.sftpThumbnailsRemote as boolean) ?? prev.sftpThumbnailsRemote,
           sftpLocalShowHidden: (prefs.sftpLocalShowHidden as boolean) ?? prev.sftpLocalShowHidden,
           sftpRemoteShowHidden: (prefs.sftpRemoteShowHidden as boolean) ?? prev.sftpRemoteShowHidden,
           sftpFileIconTheme: (prefs.sftpFileIconTheme as typeof prev.sftpFileIconTheme) ?? prev.sftpFileIconTheme,
@@ -1211,6 +1446,14 @@ export const useSyncStore = create<SyncState>((set, get) => ({
           sftpExclusionEnabled: (prefs.sftpExclusionEnabled as boolean) ?? prev.sftpExclusionEnabled,
           sftpExclusionPatterns: (prefs.sftpExclusionPatterns as string[]) ?? prev.sftpExclusionPatterns,
           sftpRespectGitignore: (prefs.sftpRespectGitignore as boolean) ?? prev.sftpRespectGitignore,
+          sftpSymlinkPolicy:
+            (prefs.sftpSymlinkPolicy as typeof prev.sftpSymlinkPolicy) ?? prev.sftpSymlinkPolicy,
+          sftpPaneMode: (prefs.sftpPaneMode as typeof prev.sftpPaneMode) ?? prev.sftpPaneMode,
+          sftpShowDirectoryTree: (prefs.sftpShowDirectoryTree as boolean) ?? prev.sftpShowDirectoryTree,
+          externalEditMaxSizeMb: (prefs.externalEditMaxSizeMb as number) ?? prev.externalEditMaxSizeMb,
+          sftpIncludePatterns: (prefs.sftpIncludePatterns as string[]) ?? prev.sftpIncludePatterns,
+          sftpMinSizeKb: (prefs.sftpMinSizeKb as number) ?? prev.sftpMinSizeKb,
+          sftpMaxSizeKb: (prefs.sftpMaxSizeKb as number) ?? prev.sftpMaxSizeKb,
           sftpLocalSortField: (prefs.sftpLocalSortField as typeof prev.sftpLocalSortField) ?? prev.sftpLocalSortField,
           sftpLocalSortOrder: (prefs.sftpLocalSortOrder as typeof prev.sftpLocalSortOrder) ?? prev.sftpLocalSortOrder,
           sftpRemoteSortField: (prefs.sftpRemoteSortField as typeof prev.sftpRemoteSortField) ?? prev.sftpRemoteSortField,
@@ -1255,7 +1498,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         }
       }
 
-      // 5.6 还原 AI 配置与偏好同步回写
+      // 5.6 还原 AI 配置、更新器偏好与 localStorage 兼容回写
       if (payload.preferences) {
         try {
           const p = payload.preferences
@@ -1267,62 +1510,129 @@ export const useSyncStore = create<SyncState>((set, get) => ({
           if (p.workspaceFileSortDirection) localStorage.setItem('qshell.workspace.files.sortDirection', String(p.workspaceFileSortDirection))
           if (typeof p.workspaceFileShowHidden === 'boolean') localStorage.setItem('qshell.workspace.files.showHidden', String(p.workspaceFileShowHidden))
           if (typeof p.floatingMonitorVisible === 'boolean') localStorage.setItem('qshell_floating_monitor_visible_v1', String(p.floatingMonitorVisible))
+          if (typeof p.aiShowFloatingMascot === 'boolean') {
+            localStorage.setItem('qshell_ai_show_floating_mascot_v1', String(p.aiShowFloatingMascot))
+            useAIStore.setState({ showFloatingMascot: p.aiShowFloatingMascot })
+          }
+          if (typeof p.updaterAutoCheck === 'boolean') {
+            localStorage.setItem('qshell_updater_auto_check', String(p.updaterAutoCheck))
+            useUpdaterStore.setState({ autoCheckOnStartup: p.updaterAutoCheck })
+          }
+          if (
+            p.updaterPreferredMirror === 'auto' ||
+            p.updaterPreferredMirror === 'gitee' ||
+            p.updaterPreferredMirror === 'github'
+          ) {
+            localStorage.setItem('qshell_updater_preferred_mirror', p.updaterPreferredMirror)
+            useUpdaterStore.setState({ preferredMirror: p.updaterPreferredMirror as PreferredMirror })
+          }
         } catch { /* ignore */ }
       }
-      if (payload.aiSettings) {
-        try {
-          localStorage.setItem('qshell_ai_settings', JSON.stringify(payload.aiSettings))
-        } catch { /* ignore */ }
+      if (payload.aiSettings && typeof payload.aiSettings === 'object') {
+        writeJsonStorage('qshell_ai_settings_v1', payload.aiSettings)
+        writeJsonStorage('qshell_ai_settings', payload.aiSettings)
+        useAIStore.setState((prev) => ({
+          settings: {
+            ...prev.settings,
+            ...(payload.aiSettings as Partial<typeof prev.settings>),
+          },
+        }))
       }
       if (Array.isArray(payload.aiConfiguredProviders)) {
-        try {
-          localStorage.setItem('qshell_ai_configured_providers', JSON.stringify(payload.aiConfiguredProviders))
-        } catch { /* ignore */ }
+        writeJsonStorage('qshell_ai_configured_providers_v1', payload.aiConfiguredProviders)
+        writeJsonStorage('qshell_ai_configured_providers', payload.aiConfiguredProviders)
+        useAIStore.setState({
+          configuredProviders: payload.aiConfiguredProviders as ReturnType<
+            typeof useAIStore.getState
+          >['configuredProviders'],
+        })
       }
       if (typeof payload.aiMasterEnabled === 'boolean') {
         try {
+          localStorage.setItem('qshell_ai_master_enabled_v1', String(payload.aiMasterEnabled))
           localStorage.setItem('qshell_ai_master_enabled', String(payload.aiMasterEnabled))
+          useAIStore.setState({ enableAiGlobal: payload.aiMasterEnabled })
         } catch { /* ignore */ }
       }
 
-      // 6. 还原命令收藏、最近连接与历史记录到本地
+      // 6. 还原命令收藏、自定义排序、最近连接与历史记录到本地
       if (Array.isArray(payload.favorites)) {
-        try {
-          localStorage.setItem('qshell_cmd_favorites', JSON.stringify(payload.favorites))
-        } catch {
-          /* ignore */
-        }
+        writeJsonStorage('qshell_cmd_favorites', payload.favorites)
+      }
+      if (Array.isArray(payload.favCmdsCustomOrder)) {
+        writeJsonStorage('qshell:fav_cmds_custom_order', payload.favCmdsCustomOrder)
       }
       if (Array.isArray(payload.recentConnections)) {
-        try {
-          localStorage.setItem('trae:recent-connections', JSON.stringify(payload.recentConnections))
-        } catch {
-          /* ignore */
-        }
+        writeJsonStorage('trae:recent-connections', payload.recentConnections)
       }
       if (Array.isArray(payload.commandHistory)) {
-        try {
-          localStorage.setItem('trae:command-history', JSON.stringify(payload.commandHistory))
-        } catch {
-          /* ignore */
-        }
+        writeJsonStorage('trae:command-history', payload.commandHistory)
       }
 
-      // 6.5 还原串口宏指令与历史记录
+      // 6.5 还原自动化中心（触发器/宏/脚本）、自定义快捷键、串口工作台配置与历史
+      let restoredAutomationRulesCount = 0
+      if (Array.isArray(payload.automationTriggers)) {
+        writeJsonStorage('qshell-automation-triggers', payload.automationTriggers)
+        restoredAutomationRulesCount += payload.automationTriggers.length
+      }
+      if (Array.isArray(payload.automationMacros)) {
+        writeJsonStorage('qshell-automation-macros', payload.automationMacros)
+        restoredAutomationRulesCount += payload.automationMacros.length
+      }
+      if (Array.isArray(payload.automationScripts)) {
+        writeJsonStorage('qshell-automation-scripts', payload.automationScripts)
+        restoredAutomationRulesCount += payload.automationScripts.length
+      }
+
+      let restoredCustomShortcutsCount = 0
+      if (payload.customShortcuts && typeof payload.customShortcuts === 'object') {
+        useShortcutStore.setState({ customBindings: payload.customShortcuts })
+        restoredCustomShortcutsCount = Object.keys(payload.customShortcuts).length
+      }
+
       let restoredSerialMacrosCount = 0
       if (Array.isArray(payload.serialMacroSequences)) {
-        try {
-          localStorage.setItem('serial-macro-sequences', JSON.stringify(payload.serialMacroSequences))
-          restoredSerialMacrosCount = payload.serialMacroSequences.length
-        } catch {
-          /* ignore */
+        writeJsonStorage('serial-macro-sequences', payload.serialMacroSequences)
+        restoredSerialMacrosCount += payload.serialMacroSequences.length
+      }
+      if (payload.serialMacrosByScope && typeof payload.serialMacrosByScope === 'object') {
+        for (const [scope, list] of Object.entries(payload.serialMacrosByScope)) {
+          if (!scope || !Array.isArray(list)) continue
+          writeJsonStorage(`qshell_serial_macros:${scope}`, list)
+          restoredSerialMacrosCount += list.length
         }
       }
       if (Array.isArray(payload.serialSendHistory)) {
-        try {
-          localStorage.setItem('serial-send-history', JSON.stringify(payload.serialSendHistory))
-        } catch {
-          /* ignore */
+        writeJsonStorage('serial-send-history', payload.serialSendHistory)
+      }
+      if (payload.serialWorkbenchPrefs && typeof payload.serialWorkbenchPrefs === 'object') {
+        const swp = payload.serialWorkbenchPrefs
+        if (swp.binaryFrameConfig !== undefined) {
+          writeJsonStorage('qshell_serial_binary_frame_cfg', swp.binaryFrameConfig)
+        }
+        if (typeof swp.logHighlightEnabled === 'boolean') {
+          try {
+            localStorage.setItem('qshell_serial_log_hl_enabled', swp.logHighlightEnabled ? '1' : '0')
+          } catch { /* ignore */ }
+        }
+        if (Array.isArray(swp.logHighlightRules)) {
+          writeJsonStorage('qshell_serial_log_hl_rules', swp.logHighlightRules)
+        }
+        if (swp.sidebarSections && typeof swp.sidebarSections === 'object') {
+          writeJsonStorage('qshell_serial_sidebar_sections', swp.sidebarSections)
+        }
+        if (typeof swp.usbAutoReconnect === 'boolean') {
+          try {
+            localStorage.setItem('qshell_serial_usb_auto_reconnect', swp.usbAutoReconnect ? '1' : '0')
+          } catch { /* ignore */ }
+        }
+        if (typeof swp.sendExpanded === 'boolean') {
+          try {
+            localStorage.setItem('qshell_serial_send_expanded', swp.sendExpanded ? '1' : '0')
+          } catch { /* ignore */ }
+        }
+        if (swp.quickSerialDefaults && typeof swp.quickSerialDefaults === 'object') {
+          writeJsonStorage('qshell_quick_serial_defaults', swp.quickSerialDefaults)
         }
       }
 
@@ -1378,6 +1688,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
           bookmarks: restoredBookmarksCount,
           backgrounds: restoredBgCount,
           serialMacros: restoredSerialMacrosCount,
+          automationRules: restoredAutomationRulesCount,
+          customShortcuts: restoredCustomShortcutsCount,
         },
       }
     } catch (err: unknown) {

@@ -21,6 +21,7 @@ import type {
 import { WorkspacePage } from "@/pages/workspace";
 import { SftpPanel } from "@/components/layout/sftp-panel";
 import { AutomationPopover } from "@/components/workspace/automation-popover";
+import { LocalShellSwitcher } from "@/components/workspace/local-shell-switcher";
 import { cn } from "@/lib/utils";
 import { collectGroupIds, removeGroupNode } from "@/utils/split-layout";
 import { getTerminalTheme } from "@/utils/terminal-themes";
@@ -313,9 +314,17 @@ const PersistentTabSlot = memo(function PersistentTabSlot({
   return createPortal(
     <div
       className={isVisible ? "h-full w-full relative" : "hidden"}
-      onMouseDownCapture={() => {
+      onMouseDownCapture={(e) => {
         if (tab.groupId) {
           useAppStore.getState().focusGroup(tab.groupId);
+        }
+        const targetEl = e.target as Element | null;
+        if (
+          targetEl?.closest?.(
+            'input, textarea, select, button, aside, [contenteditable="true"], [role="dialog"], .terminal-search-bar, .terminal-compose-bar, .serial-log-filter-bar',
+          )
+        ) {
+          return;
         }
         window.dispatchEvent(new CustomEvent("focus-active-terminal"));
       }}
@@ -788,6 +797,14 @@ function TabGroupView({ groupId }: { groupId: string }) {
           </div>
 
           <div className="flex items-center gap-1 shrink-0" data-no-drag>
+            {activeTab.module === "terminal" && paneFlags.isLocalServer && (
+              <LocalShellSwitcher
+                tabId={activeTab.id}
+                currentProfileId={activeTab.localProfileId}
+                compact
+                isDarkTheme={isDarkTheme}
+              />
+            )}
             {activeTab.module === "terminal" && activeTab.serverId !== "sftp" && (
               <AutomationPopover
                 tabId={activeTab.id}

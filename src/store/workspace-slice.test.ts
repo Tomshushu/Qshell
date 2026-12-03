@@ -277,6 +277,15 @@ describe('workspace-slice', () => {
       expect(state().tabs[0].module).toBe('terminal')
       expect(state().servers).toHaveLength(0)
     })
+
+    it('updates active local shell profile and tab title cleanly via updateTabLocalProfile', () => {
+      const tabId = state().openLocalTab()
+      expect(state().tabs[0].localProfileId).toBeUndefined()
+      state().updateTabLocalProfile(tabId, 'cmd', 'Command Prompt (cmd)')
+      expect(state().tabs[0].localProfileId).toBe('cmd')
+      expect(state().tabs[0].title).toBe('Command Prompt (cmd)')
+      expect(state().tabs[0].serverName).toBe('Command Prompt (cmd)')
+    })
   })
 
   describe('openSftpWithServers', () => {

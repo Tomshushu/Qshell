@@ -17,6 +17,8 @@ import { useAppStore } from '@/store'
 vi.mock('@/services/api', () => ({
   backend: {
     ssh: {
+      getShellHistory: vi.fn().mockResolvedValue('Booting...\r\nAT+GMR\r\nOK\r\n'),
+      writeToShell: vi.fn().mockResolvedValue(undefined),
       execute: vi.fn().mockImplementation((_connId: string, cmd: string) => {
         return Promise.resolve({
           exitCode: 0,
@@ -62,6 +64,10 @@ vi.mock('@/services/api', () => ({
     },
     metrics: {
       collect: vi.fn(),
+    },
+    serial: {
+      getSignals: vi.fn().mockResolvedValue({ cts: true, dsr: true, ri: false, cd: false }),
+      getStats: vi.fn().mockResolvedValue({ rxBytes: 128, txBytes: 16 }),
     },
     mcpClient: {
       listActiveTools: vi.fn().mockResolvedValue([
@@ -123,7 +129,7 @@ vi.mock('@/services/api', () => ({
 
 describe('AGENT_TOOLS schema', () => {
   it('defines standard OpenAI-compatible tool specifications', () => {
-    expect(AGENT_TOOLS).toHaveLength(3)
+    expect(AGENT_TOOLS).toHaveLength(5)
 
     const probeTool = AGENT_TOOLS.find((t) => t.function.name === 'probe_server')
     expect(probeTool).toBeDefined()
@@ -692,5 +698,99 @@ df -h /tmp
     expect(clean).not.toContain('<parameter')
     expect(clean).toContain('排查思路：用户询问 /tmp 分区')
     expect(clean).toContain('经排查，/tmp 分区主要占用为日志文件。')
+  })
+
+  it('reads active serial workbench output and signals via serial_read_output', async () => {
+    const { sshService } = await import('@/services/ssh-service')
+    const prevState = useAppStore.getState()
+    useAppStore.setState({
+      activeTabId: 'tab-serial-1',
+      tabs: [{ id: 'tab-serial-1', serverId: '__serial__:abc', title: 'COM3', protocol: 'serial' } as never],
+    })
+    sshService.registerTabSession('tab-serial-1', 'serial-test-1')
+    try {
+      const res = await executeAgentTool('serial_read_output', { maxLines: 50 }, {
+        servers: [],
+        serverGroups: [],
+        activeServerId: '__serial__:abc',
+        executionMode: 'auto_readonly',
+      })
+      expect(res.success).toBe(true)
+      expect(res.output).toContain('serial-test-1')
+      expect(res.output).toContain('CTS=1 DSR=1')
+      expect(res.output).toContain('AT+GMR')
+    } finally {
+      sshService.clearTabSessions('tab-serial-1')
+      useAppStore.setState({ activeTabId: prevState.activeTabId, tabs: prevState.tabs })
+    }
+  })
+
+  it('blocks destructive serial commands in non-danger mode', async () => {
+    const { sshService } = await import('@/services/ssh-service')
+    const prevState = useAppStore.getState()
+    useAppStore.setState({
+      activeTabId: 'tab-serial-2',
+      tabs: [{ id: 'tab-serial-2', serverId: '__serial__:def', title: 'COM4', protocol: 'serial' } as never],
+    })
+    sshService.registerTabSession('tab-serial-2', 'serial-test-2')
+    try {
+      const res = await executeAgentTool('serial_send_command', { command: 'erase_flash all' }, {
+        servers: [],
+        serverGroups: [],
+        activeServerId: '__serial__:def',
+        executionMode: 'auto_readonly',
+      })
+      expect(res.success).toBe(false)
+      expect(res.output).toContain('安全网关拦截')
+    } finally {
+      sshService.clearTabSessions('tab-serial-2')
+      useAppStore.setState({ activeTabId: prevState.activeTabId, tabs: prevState.tabs })
+    }
+  })
+
+  it('sends controlled serial commands via serial_send_command', async () => {
+    const { sshService } = await import('@/services/ssh-service')
+    const prevState = useAppStore.getState()
+    useAppStore.setState({
+      activeTabId: 'tab-serial-3',
+      tabs: [{ id: 'tab-serial-3', serverId: '__serial__:ghi', title: 'COM5', protocol: 'serial' } as never],
+    })
+    sshService.registerTabSession('tab-serial-3', 'serial-test-3')
+    try {
+      const res = await executeAgentTool('serial_send_command', { command: 'AT+GMR', waitMs: 200 }, {
+        servers: [],
+        serverGroups: [],
+        activeServerId: '__serial__:ghi',
+        executionMode: 'auto_readonly',
+      })
+      expect(res.success).toBe(true)
+      expect(backend?.ssh.writeToShell).toHaveBeenCalledWith('serial-test-3', 'AT+GMR\r\n')
+    } finally {
+      sshService.clearTabSessions('tab-serial-3')
+      useAppStore.setState({ activeTabId: prevState.activeTabId, tabs: prevState.tabs })
+    }
+  })
+
+  it('blocks multiline command injection in serial_send_command', async () => {
+    const { sshService } = await import('@/services/ssh-service')
+    const prevState = useAppStore.getState()
+    useAppStore.setState({
+      activeTabId: 'tab-serial-4',
+      tabs: [{ id: 'tab-serial-4', serverId: '__serial__:jkl', title: 'COM6', protocol: 'serial' } as never],
+    })
+    sshService.registerTabSession('tab-serial-4', 'serial-test-4')
+    try {
+      const res = await executeAgentTool('serial_send_command', { command: 'AT\nerase_flash', waitMs: 200 }, {
+        servers: [],
+        serverGroups: [],
+        activeServerId: '__serial__:jkl',
+        executionMode: 'auto_readonly',
+      })
+      expect(res.success).toBe(false)
+      expect(res.output).toContain('单行指令')
+    } finally {
+      sshService.clearTabSessions('tab-serial-4')
+      useAppStore.setState({ activeTabId: prevState.activeTabId, tabs: prevState.tabs })
+    }
   })
 })

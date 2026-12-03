@@ -46,7 +46,7 @@ import { cn } from "@/lib/utils";
 import { sshService } from "@/services/ssh-service";
 import { notifySystem } from "@/services/system-notification";
 import type { AuthInteractionRequest } from "@/services/api/types";
-import { ConnectionState, SshErrorKind } from "@/services/ssh-connection-state";
+import { ConnectionState, SshErrorKind, shouldRetry } from "@/services/ssh-connection-state";
 import { reconnectManager, useReconnectState } from "@/services/reconnect-manager";
 import { backend } from "@/services/api";
 import { useTranslation } from "@/i18n";
@@ -279,6 +279,27 @@ export function WorkspacePage({
 
 
   const reconnectState = useReconnectState(connId);
+  const prevReconnectStatusRef = useRef(reconnectState.status);
+  useEffect(() => {
+    const prev = prevReconnectStatusRef.current;
+    prevReconnectStatusRef.current = reconnectState.status;
+    if (prev !== 'exhausted' && reconnectState.status === 'exhausted') {
+      const appState = useAppStore.getState();
+      const isManual = Boolean(appState.manualDisconnect[connId] ?? appState.manualDisconnect[serverId]);
+      if (!isManual) {
+        const targetLabel = server?.name ?? String(serverId);
+        void notifySystem(
+          t("notify_disconnected"),
+          t("notify_disconnected_body", { name: targetLabel }),
+          {
+            category: "disconnect",
+            dedupeKey: `disconnect:${serverId || connId}`,
+            itemLabel: targetLabel,
+          },
+        );
+      }
+    }
+  }, [reconnectState.status, connId, serverId, server?.name, t]);
   const isConnected = useAppStore((s) =>
     connId ? (s.connectedServers[connId] ?? false) : false,
   );
@@ -509,11 +530,26 @@ export function WorkspacePage({
         setAuthInteractionSubmitting(false);
         // 连接被远端/网络断开；保留 wasConnected 以触发自动重连
         setConnectError(data.error ?? null);
-        // P1-10：异常断线在后台时通过系统通知提示（前台仍有音效与错误条）
-        void notifySystem(
-          t("notify_disconnected"),
-          t("notify_disconnected_body", { name: server?.name ?? String(serverId) }),
-        );
+        // P1-10：手动断开或由自动重连瞬时接管时不急发系统通知，避免切网瞬间弹出系统弹窗；
+        // 仅当不满足自动重连条件时立即提醒，若自动重连耗尽则由 exhausted 监听兜底通知
+        const appState = useAppStore.getState();
+        const isManual = Boolean(appState.manualDisconnect[connId] ?? appState.manualDisconnect[serverId]);
+        const autoReconnectWillRetry =
+          !isManual &&
+          Boolean(appState.terminalAutoReconnect) &&
+          shouldRetry(data.errorKind as SshErrorKind | undefined);
+        if (!isManual && !autoReconnectWillRetry) {
+          const targetLabel = server?.name ?? String(serverId);
+          void notifySystem(
+            t("notify_disconnected"),
+            t("notify_disconnected_body", { name: targetLabel }),
+            {
+              category: "disconnect",
+              dedupeKey: `disconnect:${serverId || connId}`,
+              itemLabel: targetLabel,
+            },
+          );
+        }
         // 被动断开：Submarine 深沉声纳
         // 同样用 3 秒节流，避免网络抖动时反复响
         const now = Date.now();
@@ -760,7 +796,10 @@ export function WorkspacePage({
       return;
     }
     if (serverId) {
-      useAppStore.getState().openSftpWithServers([serverId]);
+      const cwd = terminalGetCwdRef.current?.();
+      useAppStore
+        .getState()
+        .openSftpWithServers([serverId], cwd ? { [serverId]: cwd } : undefined);
     }
   };
 
@@ -1362,7 +1401,15 @@ export function WorkspacePage({
               "flex-1 min-h-0 w-full relative",
               (isRdpModule || isBmcModule || isVncModule) && "hidden",
             )}
-            onMouseDown={() => {
+            onMouseDown={(e) => {
+              const targetEl = e.target as Element | null;
+              if (
+                targetEl?.closest?.(
+                  'input, textarea:not(.xterm-helper-textarea), select, button, aside, [contenteditable="true"], [role="dialog"], .terminal-search-bar, .terminal-compose-bar',
+                )
+              ) {
+                return;
+              }
               window.dispatchEvent(new CustomEvent("focus-active-terminal"));
             }}
           >
@@ -1388,7 +1435,7 @@ export function WorkspacePage({
               onOpenSftpPanel={handleOpenSftpFromTerminal}
             />
 
-            {/* 实时性能悬浮监控卡片 (原生拖拽、FinalShell 经典监控、全交互波形与进程) */}
+            {/* 实时性能悬浮监控卡片 (原生拖拽、紧凑条状监控、全交互波形与进程) */}
             {!isSerialServer && !isRdpServer && !isBmcServer && supportsMetrics && (
               <FloatingMetricsHud
                 serverId={connId}

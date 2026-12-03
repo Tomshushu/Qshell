@@ -15,6 +15,10 @@ function notifyTransferOutcome(
     void notifySystem(
       translate("notify_transfer_completed"),
       translate("notify_transfer_completed_body", { name: fileName }),
+      {
+        category: "transfer_completed",
+        itemLabel: fileName,
+      },
     );
   } else if (status === "failed" || status === "partial") {
     void notifySystem(
@@ -23,6 +27,10 @@ function notifyTransferOutcome(
         name: fileName,
         error: error || "Transfer failed",
       }),
+      {
+        category: "transfer_failed",
+        itemLabel: fileName,
+      },
     );
   }
 }

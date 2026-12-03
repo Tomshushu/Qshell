@@ -763,9 +763,18 @@ export function inferServerProtocols(input: ProtocolInferenceInput): string[] {
 }
 
 export const EPHEMERAL_LOCAL_SERVER_PREFIX = '__local__:'
+export const EPHEMERAL_SERIAL_SERVER_PREFIX = '__serial__:'
 
 export function isEphemeralLocalServerId(serverId?: string | null): boolean {
   return Boolean(serverId && serverId.startsWith(EPHEMERAL_LOCAL_SERVER_PREFIX))
+}
+
+export function isEphemeralSerialServerId(serverId?: string | null): boolean {
+  return Boolean(serverId && serverId.startsWith(EPHEMERAL_SERIAL_SERVER_PREFIX))
+}
+
+export function isEphemeralVirtualServerId(serverId?: string | null): boolean {
+  return isEphemeralLocalServerId(serverId) || isEphemeralSerialServerId(serverId)
 }
 
 export function extractLocalProfileId(serverId?: string | null): string | undefined {
@@ -795,16 +804,78 @@ export function parseLocalShellConfig(raw?: string | null): LocalShellConfig {
 const ephemeralLocalServerCache = new Map<string, ServerModel>()
 
 /**
- * 解析 tab 对应的 Server 配置（支持 __local__:<profileId> 临时本地终端，不写入持久化列表）
+ * 解析 tab 对应的 Server 配置（支持 __local__:<profileId> 与 __serial__:<id> 临时工作台，不写入持久化列表）
  */
 export function resolveServerForTab(
   servers: ServerModel[],
   serverId?: string | null,
-  tab?: { localProfileId?: string | null; localCwd?: string | null; title?: string } | null,
+  tab?: {
+    localProfileId?: string | null
+    localCwd?: string | null
+    serialConfig?: string | null
+    title?: string
+  } | null,
 ): ServerModel | undefined {
   if (!serverId) return undefined
   const found = servers.find((s) => s.id === serverId)
   if (found) return found
+
+  if (isEphemeralSerialServerId(serverId)) {
+    let parsedSerial: {
+      portName?: string
+      baudRate?: number
+      dataBits?: number
+      stopBits?: number
+      parity?: string
+      flowControl?: string
+    } = {}
+    if (tab?.serialConfig) {
+      try {
+        parsedSerial = JSON.parse(tab.serialConfig)
+      } catch {
+        parsedSerial = {}
+      }
+    }
+    const portName = typeof parsedSerial.portName === 'string' ? parsedSerial.portName : ''
+    const baudRate = typeof parsedSerial.baudRate === 'number' && parsedSerial.baudRate > 0 ? parsedSerial.baudRate : 115200
+    const normalizedSerialJson = JSON.stringify({
+      ...parsedSerial,
+      portName,
+      baudRate,
+      dataBits: parsedSerial.dataBits ?? 8,
+      stopBits: parsedSerial.stopBits ?? 1,
+      parity: parsedSerial.parity ?? 'none',
+      flowControl: parsedSerial.flowControl ?? 'none',
+    })
+    const title = tab?.title || (portName ? `${portName} · ${baudRate}` : 'Serial')
+    const cacheKey = JSON.stringify([serverId, normalizedSerialJson, title])
+    const cached = ephemeralLocalServerCache.get(cacheKey)
+    if (cached) return cached
+
+    const synthesized: ServerModel = {
+      id: serverId,
+      name: title,
+      host: portName,
+      port: baudRate,
+      username: '',
+      authType: 'password',
+      tags: [],
+      favorite: false,
+      status: 'online',
+      targetType: 'serial',
+      protocol: 'serial',
+      protocols: ['serial'],
+      serialConfig: normalizedSerialJson,
+      createdAt: 0,
+      updatedAt: 0,
+    }
+    if (ephemeralLocalServerCache.size >= 64) {
+      ephemeralLocalServerCache.clear()
+    }
+    ephemeralLocalServerCache.set(cacheKey, synthesized)
+    return synthesized
+  }
+
   if (!isEphemeralLocalServerId(serverId)) return undefined
   const profileId = tab?.localProfileId ?? extractLocalProfileId(serverId)
   const cwd = tab?.localCwd ?? undefined

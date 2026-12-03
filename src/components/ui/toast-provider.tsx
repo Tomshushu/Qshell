@@ -98,10 +98,10 @@ function ToastCard({ item, onClose }: { item: ToastItem; onClose: () => void }) 
   }, [])
 
   const config = {
-    success: { icon: CheckCircle2, bar: 'bg-emerald-500', iconColor: 'text-emerald-500' },
-    error: { icon: XCircle, bar: 'bg-red-500', iconColor: 'text-red-500' },
-    info: { icon: Info, bar: 'bg-blue-500', iconColor: 'text-blue-500' },
-    warning: { icon: AlertTriangle, bar: 'bg-amber-500', iconColor: 'text-amber-500' },
+    success: { icon: CheckCircle2, bar: 'bg-success', iconColor: 'text-success' },
+    error: { icon: XCircle, bar: 'bg-destructive', iconColor: 'text-destructive' },
+    info: { icon: Info, bar: 'bg-primary', iconColor: 'text-primary' },
+    warning: { icon: AlertTriangle, bar: 'bg-warning', iconColor: 'text-warning' },
   }[item.type]
   const Icon = config.icon
 

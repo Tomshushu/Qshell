@@ -912,7 +912,29 @@ describe('tauri-adapter IPC contract', () => {
   })
 
   describe('backgrounds', () => {
-    it('listForSync and restore use their own commands', async () => {
+    it('list, save, delete, listForSync and restore use their own commands', async () => {
+      invokeMock.mockResolvedValueOnce([])
+      await tauriAdapter.backgrounds!.list()
+      expect(invokeMock).toHaveBeenCalledWith('backgrounds_list', undefined)
+
+      invokeMock.mockResolvedValueOnce('/app/backgrounds/lib-1-wall.png')
+      const bytes = new Uint8Array([1, 2, 3])
+      const savedPath = await tauriAdapter.backgrounds!.save('image', '壁纸 wall.png', bytes)
+      expect(invokeMock).toHaveBeenCalledWith('backgrounds_save', bytes, {
+        headers: {
+          'x-bg-kind': 'image',
+          'x-bg-ext': '.png',
+          'x-bg-name-base': '___wall',
+        },
+      })
+      expect(savedPath).toBe('/app/backgrounds/lib-1-wall.png')
+
+      invokeMock.mockResolvedValueOnce(undefined)
+      await tauriAdapter.backgrounds!.delete('/app/backgrounds/lib-1-wall.png')
+      expect(invokeMock).toHaveBeenCalledWith('backgrounds_delete', {
+        path: '/app/backgrounds/lib-1-wall.png',
+      })
+
       invokeMock.mockResolvedValue([])
       await tauriAdapter.backgrounds!.listForSync()
       expect(invokeMock).toHaveBeenCalledWith('backgrounds_list_for_sync', undefined)
@@ -921,6 +943,94 @@ describe('tauri-adapter IPC contract', () => {
       const n = await tauriAdapter.backgrounds!.restore([{ id: 'x' }] as never)
       expect(invokeMock).toHaveBeenCalledWith('backgrounds_restore', { items: [{ id: 'x' }] })
       expect(n).toBe(2)
+    })
+  })
+
+  describe('appPaths', () => {
+    it('routes subdir resolution and local file I/O commands', async () => {
+      invokeMock.mockResolvedValueOnce('/home/u/.local/share/com.qshell.desktop/recordings')
+      const dir = await tauriAdapter.appPaths!.resolveSubdir('recordings', true)
+      expect(invokeMock).toHaveBeenCalledWith('app_resolve_subdir', {
+        subdir: 'recordings',
+        ensureExists: true,
+      })
+      expect(dir).toBe('/home/u/.local/share/com.qshell.desktop/recordings')
+
+      invokeMock.mockResolvedValueOnce(undefined)
+      await tauriAdapter.appPaths!.writeTextFile('/tmp/a.log', 'hi', true)
+      expect(invokeMock).toHaveBeenCalledWith('app_write_text_file', {
+        path: '/tmp/a.log',
+        content: 'hi',
+        append: true,
+      })
+    })
+  })
+
+  describe('recording', () => {
+    it('routes open, binary append, event, flush, and close commands cleanly', async () => {
+      invokeMock.mockResolvedValueOnce({
+        recordingId: 'rec-1',
+        part: 1,
+        path: '/tmp/rec-part-001.log.txt',
+        sessionPath: '/tmp/rec.session.jsonl',
+        bytes: 0,
+      })
+      const opened = await tauriAdapter.recording!.open({
+        recordingId: 'rec-1',
+        directory: '/tmp',
+        baseName: 'rec',
+        maxBytes: 1024,
+        startedAtMs: 1000,
+        initialEventLine: '{"v":1,"type":"session_start"}\n',
+      })
+      expect(invokeMock).toHaveBeenCalledWith('recording_open', {
+        recordingId: 'rec-1',
+        directory: '/tmp',
+        baseName: 'rec',
+        maxBytes: 1024,
+        startedAtMs: 1000,
+        initialEventLine: '{"v":1,"type":"session_start"}\n',
+      })
+      expect(opened.part).toBe(1)
+
+      const payload = new Uint8Array([104, 105])
+      invokeMock.mockResolvedValueOnce({
+        recordingId: 'rec-1',
+        part: 1,
+        path: '/tmp/rec-part-001.log.txt',
+        sessionPath: '/tmp/rec.session.jsonl',
+        bytes: 2,
+      })
+      const appended = await tauriAdapter.recording!.append('rec-1', payload, {
+        stripAnsi: true,
+        atMs: 42,
+      })
+      expect(invokeMock).toHaveBeenCalledWith('recording_append', payload, {
+        headers: {
+          'x-recording-id': 'rec-1',
+          'x-strip-ansi': '1',
+          'x-at-ms': '42',
+        },
+      })
+      expect(appended.bytes).toBe(2)
+
+      invokeMock.mockResolvedValueOnce(undefined)
+      await tauriAdapter.recording!.writeEvent('rec-1', '{"v":1,"type":"resize"}\n')
+      expect(invokeMock).toHaveBeenCalledWith('recording_event', {
+        recordingId: 'rec-1',
+        eventLine: '{"v":1,"type":"resize"}\n',
+      })
+
+      invokeMock.mockResolvedValueOnce(appended)
+      await tauriAdapter.recording!.flush('rec-1')
+      expect(invokeMock).toHaveBeenCalledWith('recording_flush', { recordingId: 'rec-1' })
+
+      invokeMock.mockResolvedValueOnce(appended)
+      await tauriAdapter.recording!.close('rec-1', '{"v":1,"type":"session_end"}\n')
+      expect(invokeMock).toHaveBeenCalledWith('recording_close', {
+        recordingId: 'rec-1',
+        finalEventLine: '{"v":1,"type":"session_end"}\n',
+      })
     })
   })
 

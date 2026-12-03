@@ -6,6 +6,8 @@ import {
   flattenGroupsForMenu,
   buildGroupTree,
   buildGroupPathMap,
+  resolveServerGroupDisplay,
+  shouldShowCardGroupBadge,
 } from './server-groups'
 import type { ServerGroup } from '@/types'
 
@@ -156,6 +158,53 @@ describe('server-groups utility', () => {
       expect(pathMap.get('c2')).toBeDefined()
       // Should include fallback host group name
       expect(pathMap.get('c1')).toContain(HOST_GROUP_NAME)
+    })
+  })
+
+  describe('resolveServerGroupDisplay', () => {
+    it('returns null for ungrouped, host default group, or missing group ids', () => {
+      const groups = [makeGroup('g1', 'Company')]
+      const groupById = new Map(groups.map((g) => [g.id, g]))
+      const pathMap = buildGroupPathMap(groups)
+
+      expect(resolveServerGroupDisplay(undefined, groupById, pathMap)).toBeNull()
+      expect(resolveServerGroupDisplay(null, groupById, pathMap)).toBeNull()
+      expect(resolveServerGroupDisplay(HOST_GROUP_ID, groupById, pathMap)).toBeNull()
+      expect(resolveServerGroupDisplay('non-existent', groupById, pathMap)).toBeNull()
+    })
+
+    it('returns leafName and fullPath for nested non-default groups', () => {
+      const groups = [
+        makeGroup('g1', 'Company'),
+        makeGroup('g2', 'Prod', 'g1'),
+        makeGroup('g3', 'Web', 'g2'),
+      ]
+      const groupById = new Map(groups.map((g) => [g.id, g]))
+      const pathMap = buildGroupPathMap(groups)
+
+      expect(resolveServerGroupDisplay('g1', groupById, pathMap)).toEqual({
+        leafName: 'Company',
+        fullPath: 'Company',
+      })
+      expect(resolveServerGroupDisplay('g3', groupById, pathMap)).toEqual({
+        leafName: 'Web',
+        fullPath: 'Company/Prod/Web',
+      })
+    })
+  })
+
+  describe('shouldShowCardGroupBadge', () => {
+    it('shows badge in all/favorites/recent scopes and parent groups with children, hides in leaf groups', () => {
+      const groups = [
+        makeGroup('parent', 'Company'),
+        makeGroup('leaf', 'Prod', 'parent'),
+      ]
+
+      expect(shouldShowCardGroupBadge(groups, null)).toBe(true)
+      expect(shouldShowCardGroupBadge(groups, 'favorites')).toBe(true)
+      expect(shouldShowCardGroupBadge(groups, 'recent')).toBe(true)
+      expect(shouldShowCardGroupBadge(groups, 'parent')).toBe(true)
+      expect(shouldShowCardGroupBadge(groups, 'leaf')).toBe(false)
     })
   })
 })

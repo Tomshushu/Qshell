@@ -1770,7 +1770,7 @@ pub async fn ssh_test_connect_with_config(
         )));
     }
 
-    // FinalShell 模式：测试连接支持内联 proxyConfig（JSON 字符串）
+    // 测试连接支持内联 proxyConfig（JSON 字符串）
     let proxy_config_json = config
         .get("proxyConfig")
         .and_then(|v| v.as_str())
@@ -1868,7 +1868,7 @@ pub async fn ssh_test_connect_with_config(
 
     let temp_id = format!("test-{}", now_ms() as u64);
 
-    // FinalShell 模式：若提供了内联 proxyConfig，解析并走 connect_with_jump_chain / connect_with_proxy
+    // 若提供了内联 proxyConfig，解析并走 connect_with_jump_chain / connect_with_proxy
     let routing = if let Some(ref cfg) = proxy_config_json {
         match resolve_inline_proxy_routing(cfg).await {
             Ok(r) => r,
@@ -2258,7 +2258,7 @@ pub async fn ssh_diagnose_endpoint(
 ///
 /// 返回 { serverId: bool } 映射
 ///
-/// 仅做 TCP 端口可达性检测（参考 Termius/FinalShell/MobaXterm 共识）：
+/// 仅做 TCP 端口可达性检测：
 /// - 不解密密码、不进行 SSH 握手、不认证
 /// - 已连接的服务器直接短路返回 true（避免不必要的 TCP 探测）
 /// - 未连接的仅做 TCP connect 测试（2 秒超时）
@@ -2593,8 +2593,9 @@ pub async fn ssh_set_shell_encoding(session_id: String, encoding: String) -> Res
     // 历史行为：仅 Local / Telnet 有独立编码通道，串口仍走 SSH 侧实现
     match route(&session_id) {
         SessionKind::Local => crate::local_shell::local_set_encoding(&session_id, &encoding),
+        SessionKind::Serial => crate::serial::set_serial_encoding(&session_id, &encoding),
         SessionKind::Telnet => crate::telnet::telnet_set_encoding(session_id, encoding).await,
-        _ => crate::ssh::shell::shell_set_encoding(session_id, encoding).await,
+        SessionKind::Ssh => crate::ssh::shell::shell_set_encoding(session_id, encoding).await,
     }
 }
 
@@ -2619,7 +2620,8 @@ pub async fn ssh_resize_shell(
 #[tauri::command]
 pub async fn ssh_pause_shell(session_id: String) -> Result<(), String> {
     match route(&session_id) {
-        SessionKind::Local | SessionKind::Serial | SessionKind::Telnet => Ok(()),
+        SessionKind::Local | SessionKind::Telnet => Ok(()),
+        SessionKind::Serial => crate::serial::set_serial_paused(&session_id, true),
         SessionKind::Ssh => crate::ssh::shell::shell_pause(String::new(), session_id).await,
     }
 }
@@ -2628,7 +2630,8 @@ pub async fn ssh_pause_shell(session_id: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn ssh_resume_shell(session_id: String) -> Result<(), String> {
     match route(&session_id) {
-        SessionKind::Local | SessionKind::Serial | SessionKind::Telnet => Ok(()),
+        SessionKind::Local | SessionKind::Telnet => Ok(()),
+        SessionKind::Serial => crate::serial::set_serial_paused(&session_id, false),
         SessionKind::Ssh => crate::ssh::shell::shell_resume(String::new(), session_id).await,
     }
 }
@@ -2651,7 +2654,7 @@ pub async fn ssh_shell_zmodem_write(
                 data.as_bytes(),
             )
             .map_err(|e| format!("Base64 解码失败: {}", e))?;
-            crate::serial::write_raw_to_serial(&session_id, &bytes).await
+            crate::serial::write_zmodem_to_serial(&session_id, &bytes).await
         }
         _ => crate::ssh::shell::shell_zmodem_write(String::new(), session_id, data).await,
     }
@@ -2664,7 +2667,11 @@ pub async fn ssh_shell_zmodem_write(
 pub async fn ssh_shell_zmodem_end(session_id: String) -> Result<OperationResult, String> {
     // 历史行为：仅串口直接退出 passthrough，Telnet 与 SSH 共用同一实现
     match route(&session_id) {
-        SessionKind::Local | SessionKind::Serial => Ok(OperationResult::ok()),
+        SessionKind::Local => Ok(OperationResult::ok()),
+        SessionKind::Serial => {
+            crate::serial::exit_serial_zmodem(&session_id);
+            Ok(OperationResult::ok())
+        }
         _ => match crate::ssh::shell::shell_zmodem_end(String::new(), session_id).await {
             Ok(()) => Ok(OperationResult::ok()),
             Err(e) => Ok(OperationResult::fail(e)),
@@ -2688,10 +2695,16 @@ pub async fn ssh_close_shell(session_id: String) -> Result<OperationResult, Stri
                 Err(e) => Ok(OperationResult::fail(e)),
             }
         }
-        SessionKind::Serial => match crate::serial::close_serial_shell(&session_id) {
-            Ok(()) => Ok(OperationResult::ok()),
-            Err(e) => Ok(OperationResult::fail(e)),
-        },
+        SessionKind::Serial => {
+            let sid = session_id;
+            match tokio::task::spawn_blocking(move || crate::serial::close_serial_shell(&sid))
+                .await
+                .map_err(|e| format!("Task join error: {}", e))?
+            {
+                Ok(()) => Ok(OperationResult::ok()),
+                Err(e) => Ok(OperationResult::fail(e)),
+            }
+        }
         SessionKind::Telnet => match crate::telnet::telnet_close(session_id).await {
             Ok(()) => Ok(OperationResult::ok()),
             Err(e) => Ok(OperationResult::fail(e)),
@@ -2717,7 +2730,7 @@ pub async fn ssh_get_shell_history(session_id: String) -> Result<String, String>
 }
 
 // ============================================================
-// SSH 密钥生成 / SSH Agent 状态查询（对齐 Termius/MobaXterm/SecureCRT）
+// SSH 密钥生成 / SSH Agent 状态查询
 // ============================================================
 
 /// 密钥生成请求参数

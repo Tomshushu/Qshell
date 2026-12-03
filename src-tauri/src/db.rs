@@ -173,7 +173,7 @@ pub struct Server {
     /// 遗留的隧道 ID 列表字段。为兼容旧数据库保留，但连接流程不再读取。
     #[serde(default = "default_empty_array")]
     pub tunnel_ids: String,
-    /// 内联代理配置（JSON 字符串，加密存储于 DB）。FinalShell 模式：代理随服务器内联配置。
+    /// 内联代理配置（JSON 字符串，加密存储于 DB，随服务器保存）。
     /// 形如 `{"type":"ssh_jump","host":"...","port":22,...}`，type=none 表示直连。
     /// 为空/缺失时表示直连，不再回退到独立代理资源。
     #[serde(default)]
@@ -1102,7 +1102,7 @@ fn migrate_servers_table(conn: &Connection) -> SqliteResult<()> {
     add_column_if_missing(conn, "servers", "vnc_password", "ALTER TABLE servers ADD COLUMN vnc_password TEXT")?;
     add_column_if_missing(conn, "servers", "bmc_port", "ALTER TABLE servers ADD COLUMN bmc_port INTEGER DEFAULT 443")?;
     add_column_if_missing(conn, "servers", "bmc_allow_invalid_certs", "ALTER TABLE servers ADD COLUMN bmc_allow_invalid_certs INTEGER DEFAULT 0")?;
-    // SSH Agent / OpenSSH 证书认证（对齐 Termius/MobaXterm/SecureCRT）
+    // SSH Agent / OpenSSH 证书认证
     add_column_if_missing(conn, "servers", "agent_identity", "ALTER TABLE servers ADD COLUMN agent_identity TEXT")?;
     add_column_if_missing(conn, "servers", "certificate_path", "ALTER TABLE servers ADD COLUMN certificate_path TEXT")?;
     // 阶段 3：服务器关联 ssh_keys 表的密钥 id（content-based 连接）
@@ -1115,7 +1115,7 @@ fn migrate_servers_table(conn: &Connection) -> SqliteResult<()> {
     add_column_if_missing(conn, "servers", "default_proxy_id", "ALTER TABLE servers ADD COLUMN default_proxy_id TEXT")?;
     // 隧道（端口转发）作为独立资源，服务器可关联多个隧道，连接后自动启动
     add_column_if_missing(conn, "servers", "tunnel_ids", "ALTER TABLE servers ADD COLUMN tunnel_ids TEXT DEFAULT '[]'")?;
-    // FinalShell 模式：代理/隧道随服务器内联配置（加密/明文 JSON）
+    // 代理/隧道随服务器内联配置（加密/明文 JSON）
     add_column_if_missing(conn, "servers", "proxy_config", "ALTER TABLE servers ADD COLUMN proxy_config TEXT")?;
     add_column_if_missing(conn, "servers", "tunnels_config", "ALTER TABLE servers ADD COLUMN tunnels_config TEXT")?;
     add_column_if_missing(conn, "servers", "keys_config", "ALTER TABLE servers ADD COLUMN keys_config TEXT")?;

@@ -16,8 +16,10 @@ import {
 import { sshService } from "@/services/ssh-service";
 import {
   EPHEMERAL_LOCAL_SERVER_PREFIX,
+  EPHEMERAL_SERIAL_SERVER_PREFIX,
   getServerConnectionFlags,
   isEphemeralLocalServerId,
+  isEphemeralVirtualServerId,
   resolveServerForTab,
 } from "@/services/connection-targets";
 import { playSound, SoundType } from "@/lib/sound";
@@ -79,7 +81,7 @@ export const createWorkspaceSlice: StateCreator<
   splitDropTarget: null,
 
   openTab: (serverId, serverName, module, initialCommand) => {
-    if (!isEphemeralLocalServerId(serverId)) {
+    if (!isEphemeralVirtualServerId(serverId)) {
       recordConnection(serverId);
     }
     // SFTP 是全局单例工作台：已存在则直接跳转，不新建
@@ -188,6 +190,116 @@ export const createWorkspaceSlice: StateCreator<
       };
     });
     return tabId;
+  },
+
+  openSerialTab: (initialConfig) => {
+    let savedDefaults: Record<string, unknown> = {};
+    try {
+      const raw = localStorage.getItem("qshell_quick_serial_defaults");
+      if (raw) savedDefaults = JSON.parse(raw) || {};
+    } catch {
+      savedDefaults = {};
+    }
+    const cfg = {
+      portName: initialConfig?.portName ?? "",
+      baudRate:
+        initialConfig?.baudRate ??
+        (typeof savedDefaults.baudRate === "number" ? savedDefaults.baudRate : 115200),
+      dataBits:
+        initialConfig?.dataBits ??
+        (typeof savedDefaults.dataBits === "number" ? savedDefaults.dataBits : 8),
+      stopBits:
+        initialConfig?.stopBits ??
+        (typeof savedDefaults.stopBits === "number" ? savedDefaults.stopBits : 1),
+      parity:
+        initialConfig?.parity ??
+        (typeof savedDefaults.parity === "string" ? savedDefaults.parity : "none"),
+      flowControl:
+        initialConfig?.flowControl ??
+        (typeof savedDefaults.flowControl === "string" ? savedDefaults.flowControl : "none"),
+    };
+    const serialConfig = JSON.stringify(cfg);
+    const serverId = `${EPHEMERAL_SERIAL_SERVER_PREFIX}${crypto.randomUUID()}`;
+    const existingSerialCount = get().tabs.filter((t) =>
+      t.serverId.startsWith(EPHEMERAL_SERIAL_SERVER_PREFIX),
+    ).length;
+    const title = cfg.portName
+      ? `${cfg.portName} · ${cfg.baudRate}`
+      : existingSerialCount > 0
+        ? `串口调试 #${existingSerialCount + 1}`
+        : "串口调试";
+    const tabId = `${serverId}-terminal-${crypto.randomUUID()}`;
+    playSound(SoundType.Click);
+    set((state) => {
+      const gid = newGroupId();
+      const groups = {
+        ...state.groups,
+        [gid]: { id: gid, activeTabId: tabId },
+      };
+      const layout = createGroupLeaf(gid);
+      const tab: WorkspaceTab = {
+        id: tabId,
+        serverId,
+        serverName: title,
+        module: "terminal",
+        title,
+        groupId: gid,
+        serialConfig,
+      };
+      return {
+        tabs: [...state.tabs, tab],
+        groups,
+        layout,
+        activeTabId: tabId,
+        lastActiveGroupId: gid,
+      };
+    });
+    return tabId;
+  },
+
+  updateTabSerialConfig: (tabId, serialConfig, title) => {
+    try {
+      const parsed = JSON.parse(serialConfig);
+      if (parsed && typeof parsed === "object") {
+        localStorage.setItem(
+          "qshell_quick_serial_defaults",
+          JSON.stringify({
+            baudRate: parsed.baudRate ?? 115200,
+            dataBits: parsed.dataBits ?? 8,
+            stopBits: parsed.stopBits ?? 1,
+            parity: parsed.parity ?? "none",
+            flowControl: parsed.flowControl ?? "none",
+          }),
+        );
+      }
+    } catch {
+      /* ignore */
+    }
+    set((state) => ({
+      tabs: state.tabs.map((tab) =>
+        tab.id === tabId
+          ? {
+              ...tab,
+              serialConfig,
+              ...(title ? { title, serverName: title } : {}),
+            }
+          : tab,
+      ),
+    }));
+  },
+
+  updateTabLocalProfile: (tabId, localProfileId, title) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) =>
+        tab.id === tabId
+          ? {
+              ...tab,
+              localProfileId,
+              ...(title ? { title, serverName: title } : {}),
+            }
+          : tab,
+      ),
+    }));
   },
 
   openServersInSplit: (entries) => {

@@ -7,7 +7,7 @@ export interface TerminalTheme {
     foreground: string
     cursor: string
     /** 光标所在字符的前景色（xterm ITheme.cursorForeground）。
-     *  iTerm2/Windows Terminal/Termius 均支持，避免亮色光标 + 亮色背景时光标下字符看不清。
+     *  主流终端（如 iTerm2/Windows Terminal）均支持，避免亮色光标 + 亮色背景时光标下字符看不清。
      *  常见做法：设为背景色，让光标下字符"反色"显示。 */
     cursorForeground: string
     selection: string
@@ -347,7 +347,7 @@ export const PRESET_TERMINAL_THEMES: TerminalTheme[] = [
     },
   },
   // ─────────────────────────────────────────────────────────────
-  // 经典高人气主题（与 iTerm2/Termius 标配对齐）
+  // 经典高人气预设主题
   // ─────────────────────────────────────────────────────────────
 
   // Dracula —— 几乎所有终端标配的紫色暗色主题

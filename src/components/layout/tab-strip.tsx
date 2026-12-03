@@ -21,22 +21,14 @@ import {
   Radio,
   Search,
   Terminal,
+  Cpu,
 } from "lucide-react";
-import type { WorkspaceTab, WorkspaceDef, LocalShellProfile } from "@/types";
+import type { WorkspaceTab, WorkspaceDef } from "@/types";
 import { useTranslation } from "@/i18n";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { friendlyError } from "@/lib/error-messages";
 import { backend, isTauri } from "@/services/api";
-import { sshService } from "@/services/ssh-service";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   computeDropZone,
   zoneToSplit,
@@ -161,7 +153,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
   const closeOtherWorkspaces = useAppStore((s) => s.closeOtherWorkspaces);
   const openTab = useAppStore((s) => s.openTab);
   const openLocalTab = useAppStore((s) => s.openLocalTab);
-  const [localProfiles, setLocalProfiles] = useState<LocalShellProfile[]>([]);
+  const openSerialTab = useAppStore((s) => s.openSerialTab);
   const dragging = useAppStore((s) => s.dragging);
   const dragTabId = useAppStore((s) => s.dragTabId);
   const setDragState = useAppStore((s) => s.setDragState);
@@ -436,7 +428,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
 
   /**
    * 根据鼠标在容器内的 X 坐标，计算被拖拽 tab 应插入的"非拖拽"索引。
-   * 比较各 tab 的*原始*中心点 — 与 Chrome/FinalShell 行为一致。
+   * 比较各 tab 的*原始*中心点，保持与浏览器标签拖拽一致的交互手势。
    */
   const getDropIndex = useCallback(
     (mouseXInScrollContent: number, dragId: string): number => {
@@ -644,7 +636,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
         const activeTabObj = tabs.find((t) => t.id === activeTabId);
         const dragTabObj = tabs.find((t) => t.id === dragTabId);
 
-        // 校验 Termius 规则：
+        // 校验标签页规则：
         // 允许合并到同 Workspace 窗格，或当前活跃可视 Workspace 窗格，或任意独立服务器窗口
         const isTargetInActiveWs =
           targetTab?.workspaceId &&
@@ -668,7 +660,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
         const targetTabId = onTopTab.dataset.tabId;
         const targetTab = tabs.find((t) => t.id === targetTabId);
 
-        // 校验 Termius 规则：
+        // 校验标签页规则：
         // 当前窗口是服务器窗口时，拖拽可合并到另一个独立服务器标签页组成新 Workspace；
         // 绝不给 Workspace 标签页设置落点（禁止将服务器合并进非活跃 Workspace）
         if (
@@ -1479,71 +1471,21 @@ export function TabStrip({ tabs, className }: TabStripProps) {
 
           return renderedItems;
         })()}
-        <DropdownMenu
-          onOpenChange={(open) => {
-            if (open && localProfiles.length === 0) {
-              void sshService
-                .listLocalShellProfiles()
-                .then((profiles) => setLocalProfiles(profiles))
-                .catch(() => {});
-            }
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedServerId(null);
+            setServerQuery("");
+            setGroupFilter(null);
+            setTagFilter(null);
+            setShowServerPicker(true);
           }}
+          className="mx-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/50 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+          title={t("tb_open_other_servers")}
+          aria-label={t("tb_open_other_servers")}
         >
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="mx-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/50 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              title={t("tb_open_other_servers")}
-              aria-label={t("tb_open_other_servers")}
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-              {t("ls_section_title")}
-            </DropdownMenuLabel>
-            {localProfiles.length > 0 ? (
-              localProfiles.map((profile) => (
-                <DropdownMenuItem
-                  key={profile.id}
-                  className="gap-2 text-xs cursor-pointer"
-                  onClick={() => openLocalTab(profile.id, profile.label)}
-                >
-                  <Terminal className="h-3.5 w-3.5 text-emerald-500" />
-                  <span className="truncate flex-1">{profile.label}</span>
-                  {profile.isDefault && (
-                    <span className="text-[10px] text-muted-foreground">
-                      {t("ls_default_auto")}
-                    </span>
-                  )}
-                </DropdownMenuItem>
-              ))
-            ) : (
-              <DropdownMenuItem
-                className="gap-2 text-xs cursor-pointer"
-                onClick={() => openLocalTab()}
-              >
-                <Terminal className="h-3.5 w-3.5 text-emerald-500" />
-                <span>{t("ls_quick_btn")}</span>
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="gap-2 text-xs cursor-pointer"
-              onClick={() => {
-                setSelectedServerId(null);
-                setServerQuery("");
-                setGroupFilter(null);
-                setTagFilter(null);
-                setShowServerPicker(true);
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>{t("ls_open_saved_servers")}</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          <Plus className="h-3.5 w-3.5" />
+        </button>
       </div>
 
       {tabScrollState.left && (
@@ -1592,8 +1534,8 @@ export function TabStrip({ tabs, className }: TabStripProps) {
               onClick={(event) => event.stopPropagation()}
             >
               <div className="border-b border-border/60 px-4 py-3">
-                <div className="flex items-center justify-between">
-                  <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
                     <h2 className="text-sm font-semibold">
                       {t("tb_open_other_servers")}
                     </h2>
@@ -1601,14 +1543,40 @@ export function TabStrip({ tabs, className }: TabStripProps) {
                       {t("tb_open_other_servers_desc")}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
-                    onClick={() => setShowServerPicker(false)}
-                    aria-label={t("common_close")}
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowServerPicker(false);
+                        openLocalTab();
+                      }}
+                      title={t("ls_quick_btn")}
+                      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-2.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                    >
+                      <Terminal className="h-3.5 w-3.5 text-emerald-500" />
+                      <span>{t("ls_quick_btn")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowServerPicker(false);
+                        openSerialTab();
+                      }}
+                      title={t("serial_quick_btn")}
+                      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-2.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                    >
+                      <Cpu className="h-3.5 w-3.5 text-amber-500" />
+                      <span>{t("serial_quick_btn")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                      onClick={() => setShowServerPicker(false)}
+                      aria-label={t("common_close")}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
                 <div className="mt-3 flex h-8 items-center gap-2 rounded-md border border-border bg-muted/20 px-2">
                   <Search className="h-3.5 w-3.5 text-muted-foreground" />
@@ -1616,6 +1584,14 @@ export function TabStrip({ tabs, className }: TabStripProps) {
                     autoFocus
                     value={serverQuery}
                     onChange={(event) => setServerQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") {
+                        setShowServerPicker(false);
+                      } else if (event.key === "Enter") {
+                        const targetId = selectedServerId || filteredServers[0]?.id;
+                        if (targetId) openSelectedServer(targetId);
+                      }
+                    }}
                     placeholder={t("tb_server_search_placeholder")}
                     className="min-w-0 flex-1 bg-transparent text-xs outline-none"
                   />

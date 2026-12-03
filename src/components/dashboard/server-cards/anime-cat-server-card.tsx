@@ -26,6 +26,8 @@ export const AnimeCatServerCard = memo(function AnimeCatServerCard({
   onRenameValueChange,
   onRenameSubmit,
   onRenameCancel,
+  groupLabel,
+  groupPath,
   ...rest
 }: ServerCardSkinProps & React.HTMLAttributes<HTMLDivElement>) {
   const {
@@ -229,12 +231,20 @@ export const AnimeCatServerCard = memo(function AnimeCatServerCard({
               >
                 {copied ? <Check className="h-3 w-3 text-pink-500" /> : <Copy className="h-3 w-3" />}
               </button>
+              {groupLabel && (
+                <span
+                  className="ml-auto max-w-[42%] truncate px-1.5 py-px rounded-full bg-pink-500/8 text-[10px] text-pink-600/75 dark:text-pink-300/75 border border-pink-400/20 leading-tight flex-shrink-0"
+                  title={groupPath || groupLabel}
+                >
+                  {groupLabel}
+                </span>
+              )}
               {hasVnc && (
                 <button
                   type="button"
                   onClick={handleOpenVnc}
                   onDoubleClick={(e) => e.stopPropagation()}
-                  className="ml-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-pink-500/15 hover:bg-pink-500/25 text-pink-600 dark:text-pink-300 border border-pink-400/30 text-[10px] font-semibold transition-all active:scale-95 flex-shrink-0 cursor-pointer"
+                  className={`${groupLabel ? '' : 'ml-auto '}inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-pink-500/15 hover:bg-pink-500/25 text-pink-600 dark:text-pink-300 border border-pink-400/30 text-[10px] font-semibold transition-all active:scale-95 flex-shrink-0 cursor-pointer`}
                   title={t('dash_open_vnc') || '打开 VNC 桌面'}
                 >
                   <Monitor className="h-2.5 w-2.5" />
