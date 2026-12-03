@@ -103,12 +103,12 @@ const MEMORY_CHART_COLORS = [
   "#f59e0b",
   "#64748b",
 ];
-const MEMORY_LABELS: Record<string, string> = {
-  used: "应用占用",
-  systemReserved: "系统保留",
-  buffers: "缓冲区",
-  cache: "缓存",
-  free: "空闲",
+const MEMORY_LABEL_KEYS: Record<string, string> = {
+  used: "ov_ext_mem_used",
+  systemReserved: "ov_ext_mem_system_reserved",
+  buffers: "ov_ext_mem_buffers",
+  cache: "ov_ext_mem_cache",
+  free: "ov_ext_mem_free",
 };
 
 // 安全数值格式化：v 非有限数时返回 '0'，避免 undefined.toFixed 崩溃
@@ -312,13 +312,13 @@ export function OverviewModule({
   }, [metrics?.network]);
   const ifaceOptions = useMemo<IfaceOption[]>(() => {
     const list: IfaceOption[] = [
-      { value: "all", label: "全部 (总流量)" },
+      { value: "all", label: t("ov_ext_iface_all") },
     ];
     ifaceNames.forEach((name) => {
       list.push({ value: name, label: name });
     });
     return list;
-  }, [ifaceNames]);
+  }, [ifaceNames, t]);
 
   const sortedNetwork = useMemo(
     () =>
@@ -436,7 +436,7 @@ export function OverviewModule({
     const breakdown = Object.entries(metrics?.memBreakdown ?? {})
       .map(([key, value]) => ({
         key,
-        name: MEMORY_LABELS[key] ?? key,
+        name: MEMORY_LABEL_KEYS[key] ? t(MEMORY_LABEL_KEYS[key]) : key,
         value: Math.max(0, Number(value) || 0),
       }))
       .filter((item) => item.value > 0);
@@ -449,14 +449,15 @@ export function OverviewModule({
     );
     const used = Math.max(0, metrics?.memoryUsed ?? total - available);
     return [
-      { key: "used", name: "已使用", value: used },
-      { key: "free", name: "可用", value: available },
+      { key: "used", name: t("ov_ext_mem_fallback_used"), value: used },
+      { key: "free", name: t("ov_ext_mem_available_short"), value: available },
     ].filter((item) => item.value > 0);
   }, [
     metrics?.memBreakdown,
     metrics?.memoryTotal,
     metrics?.memoryUsed,
     metrics?.memAvailableBytes,
+    t,
   ]);
   const memoryBreakdownTotal = useMemo(
     () => memoryBreakdownData.reduce((sum, item) => sum + item.value, 0),
@@ -648,25 +649,25 @@ export function OverviewModule({
     if (metrics.cpuUsage >= 95)
       items.push({
         level: "P0",
-        label: "CPU 使用率",
+        label: t("ov_ext_alert_cpu_usage"),
         value: `${safeFixed(metrics.cpuUsage, 1)}%`,
       });
     else if (metrics.cpuUsage >= 85)
       items.push({
         level: "P1",
-        label: "CPU 使用率",
+        label: t("ov_ext_alert_cpu_usage"),
         value: `${safeFixed(metrics.cpuUsage, 1)}%`,
       });
     if (metrics.memPressure >= 0.9)
       items.push({
         level: "P1",
-        label: "内存可用率",
+        label: t("ov_ext_alert_mem_avail"),
         value: `${safeFixed((1 - metrics.memPressure) * 100, 1)}%`,
       });
     if (metrics.swapTotal > 0 && metrics.swapUsed / metrics.swapTotal >= 0.5)
       items.push({
         level: "P1",
-        label: "Swap 使用率",
+        label: t("ov_ext_alert_swap_usage"),
         value: `${safeFixed((metrics.swapUsed / metrics.swapTotal) * 100, 1)}%`,
       });
     const maxDisk = Math.max(
@@ -678,13 +679,13 @@ export function OverviewModule({
     if (maxDisk >= 90)
       items.push({
         level: "P1",
-        label: "磁盘使用率",
+        label: t("ov_ext_alert_disk_usage"),
         value: `${safeFixed(maxDisk, 1)}%`,
       });
     else if (maxDisk >= 80)
       items.push({
         level: "P3",
-        label: "磁盘使用率",
+        label: t("ov_ext_alert_disk_usage"),
         value: `${safeFixed(maxDisk, 1)}%`,
       });
     if (metrics.cpuIowait >= 20)
@@ -696,31 +697,31 @@ export function OverviewModule({
     if (metrics.cpuSteal >= 10)
       items.push({
         level: "P2",
-        label: "虚拟化 Steal",
+        label: t("ov_ext_alert_cpu_steal"),
         value: `${safeFixed(metrics.cpuSteal, 1)}%`,
       });
     if (metrics.tcpRetransRate >= 0.02)
       items.push({
         level: "P2",
-        label: "TCP 重传率",
+        label: t("ov_ext_alert_tcp_retrans"),
         value: `${safeFixed(metrics.tcpRetransRate * 100, 2)}%`,
       });
     for (const net of metrics.network ?? []) {
       if (net.rxErrors + net.txErrors > 0)
         items.push({
           level: "P2",
-          label: `${net.interface} 错包`,
+          label: t("ov_ext_alert_net_errors", { iface: net.interface }),
           value: String(net.rxErrors + net.txErrors),
         });
       if (net.dropRate > 0)
         items.push({
           level: "P2",
-          label: `${net.interface} 丢包`,
+          label: t("ov_ext_alert_net_drops", { iface: net.interface }),
           value: `${safeFixed(net.dropRate * 100, 3)}%`,
         });
     }
     return items;
-  }, [metrics]);
+  }, [metrics, t]);
 
   // 以下 useMemo 必须在所有提前 return 之前调用，保证 hooks 顺序稳定（rules-of-hooks）
   const diskItems = useMemo(() => {
@@ -798,7 +799,7 @@ export function OverviewModule({
           }}
           className="mt-2 px-3 py-1 text-xs bg-red-500/10 border border-red-500/30 rounded text-red-500 hover:bg-red-500/20 transition-colors"
         >
-          重试
+          {t("ov_ext_retry")}
         </button>
       </div>
     );
@@ -842,7 +843,7 @@ export function OverviewModule({
           </span>
           {(metrics?.uptime ?? 0) > 0 && (
             <span className="text-[11px] text-muted-foreground/80 font-mono shrink-0 hidden sm:inline">
-              运行 {formatUptime(metrics?.uptime ?? 0, t)}
+              {t("ov_ext_uptime_prefix", { uptime: formatUptime(metrics?.uptime ?? 0, t) })}
             </span>
           )}
           {metrics?.kernelVersion && (
@@ -856,7 +857,7 @@ export function OverviewModule({
         <div className="hidden lg:flex items-center gap-1.5 text-[11px] font-mono">
           <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/40 border border-border/40">
             <Activity className="h-3 w-3 text-emerald-500" />
-            <span className="text-muted-foreground text-[10px]">状态:</span>
+            <span className="text-muted-foreground text-[10px]">{t("ov_ext_status_label")}</span>
             <span className="text-emerald-500 font-semibold">{metrics ? "UP" : "DOWN"}</span>
           </span>
           <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/40 border border-border/40">
@@ -868,14 +869,14 @@ export function OverviewModule({
           </span>
           <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/40 border border-border/40">
             <MemoryStick className="h-3 w-3 text-emerald-500" />
-            <span className="text-muted-foreground text-[10px]">内存:</span>
+            <span className="text-muted-foreground text-[10px]">{t("ov_ext_mem_label")}</span>
             <span className={cn("font-semibold", getTextColor(memoryUse * 100))}>
               {safeFixed(memoryUse * 100, 0)}%
             </span>
           </span>
           <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/40 border border-border/40">
             <HardDrive className="h-3 w-3 text-orange-500" />
-            <span className="text-muted-foreground text-[10px]">磁盘:</span>
+            <span className="text-muted-foreground text-[10px]">{t("ov_ext_disk_label")}</span>
             <span className={cn("font-semibold", getTextColor(maxDiskUse))}>
               {safeFixed(maxDiskUse, 0)}%
             </span>
@@ -886,7 +887,7 @@ export function OverviewModule({
         <div className="flex items-center gap-2 text-[11px] text-muted-foreground shrink-0">
           <span className="hidden sm:flex items-center gap-1 text-muted-foreground/70 font-mono text-[10px]">
             <Clock3 className="h-3 w-3" />
-            {lastUpdatedAt ? `更新于 ${new Date(lastUpdatedAt).toLocaleTimeString()}` : "等待采集"}
+            {lastUpdatedAt ? t("ov_ext_updated_at", { time: new Date(lastUpdatedAt).toLocaleTimeString() }) : t("ov_ext_waiting_collect")}
           </span>
           <Button
             variant="ghost"
@@ -909,17 +910,17 @@ export function OverviewModule({
             <CardHeader className="flex-row items-center justify-between space-y-0 py-2 px-3 border-b border-border/40 shrink-0">
               <CardTitle className="flex items-center gap-1.5 text-xs">
                 <Cpu className="h-3.5 w-3.5 text-blue-400" />
-                <span>CPU 趋势与负载</span>
+                <span>{t("ov_ext_cpu_trend_load")}</span>
               </CardTitle>
               {cpuInfo.model ? (
                 <span className="text-[10px] text-muted-foreground truncate max-w-[150px] font-mono" title={cpuInfo.model}>
-                  {cpuInfo.cores > 0 ? `${cpuInfo.cores}核` : ""}{cpuInfo.threads > 0 ? `/${cpuInfo.threads}线程` : ""}
-                  {cpuInfo.isVirtual ? " · 虚机" : ""}
+                  {cpuInfo.cores > 0 ? t("ov_ext_cpu_cores", { cores: cpuInfo.cores }) : ""}{cpuInfo.threads > 0 ? t("ov_ext_cpu_threads", { threads: cpuInfo.threads }) : ""}
+                  {cpuInfo.isVirtual ? t("ov_ext_cpu_vm") : ""}
                 </span>
               ) : (
                 <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                   <span className="h-1.5 w-1.5 rounded-full bg-blue-400 shadow-[0_0_6px_rgba(96,165,250,0.9)]" />
-                  实时
+                  {t("ov_ext_realtime")}
                 </span>
               )}
             </CardHeader>
@@ -929,7 +930,7 @@ export function OverviewModule({
                   {safeFixed(metrics?.cpuUsage, 1)}%
                 </div>
                 <div className="text-[10.5px] text-muted-foreground font-mono">
-                  负载: {loadAvgLabels.map((v) => v.value).join(" / ")}
+                  {t("ov_ext_load_label", { loads: loadAvgLabels.map((v) => v.value).join(" / ") })}
                 </div>
               </div>
 
@@ -971,7 +972,7 @@ export function OverviewModule({
                           padding: "4px 8px",
                         }}
                         formatter={(value) => [`${safeFixed(Number(value), 1)}%`, "CPU"]}
-                        labelFormatter={() => "采样"}
+                        labelFormatter={() => t("ov_ext_sample")}
                       />
                       <Area
                         type="monotone"
@@ -988,22 +989,22 @@ export function OverviewModule({
                   </ResponsiveContainer>
                 ) : (
                   <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">
-                    等待 CPU 采样...
+                    {t("ov_ext_waiting_cpu")}
                   </div>
                 )}
               </div>
 
               <div className="grid grid-cols-4 gap-1 text-[10px] font-mono shrink-0 pt-1 border-t border-border/30">
                 <div className="text-center truncate">
-                  <span className="text-muted-foreground/70 block text-[9px]">用户态</span>
+                  <span className="text-muted-foreground/70 block text-[9px]">{t("ov_ext_cpu_user")}</span>
                   <span className="font-medium">{safeFixed(metrics?.cpuUsr, 0)}%</span>
                 </div>
                 <div className="text-center truncate">
-                  <span className="text-muted-foreground/70 block text-[9px]">系统态</span>
+                  <span className="text-muted-foreground/70 block text-[9px]">{t("ov_ext_cpu_sys")}</span>
                   <span className="font-medium">{safeFixed(metrics?.cpuSys, 0)}%</span>
                 </div>
                 <div className="text-center truncate">
-                  <span className="text-muted-foreground/70 block text-[9px]">IO等待</span>
+                  <span className="text-muted-foreground/70 block text-[9px]">{t("ov_ext_cpu_iowait")}</span>
                   <span className="font-medium">{safeFixed(metrics?.cpuIowait, 0)}%</span>
                 </div>
                 <div className="text-center truncate">
@@ -1019,10 +1020,10 @@ export function OverviewModule({
             <CardHeader className="flex-row items-center justify-between space-y-0 py-2 px-3 border-b border-border/40 shrink-0">
               <CardTitle className="flex items-center gap-1.5 text-xs">
                 <MemoryStick className="h-3.5 w-3.5 text-emerald-400" />
-                <span>内存与交换分区</span>
+                <span>{t("ov_ext_mem_swap_title")}</span>
               </CardTitle>
               <span className="text-[10px] text-muted-foreground tabular-nums font-mono">
-                总计 {formatGB(memTotalGB)}
+                {t("ov_ext_total_fmt", { total: formatGB(memTotalGB) })}
               </span>
             </CardHeader>
             <CardContent className="min-h-0 flex-1 flex flex-col p-2.5 overflow-hidden text-xs justify-between">
@@ -1031,45 +1032,45 @@ export function OverviewModule({
                   {safeFixed(memoryUse * 100, 1)}%
                 </div>
                 <div className="text-[10.5px] text-muted-foreground font-mono">
-                  可用: <span className="font-semibold text-foreground/90">{formatGB(memAvailableGB)}</span>
+                  {t("ov_ext_available_colon")} <span className="font-semibold text-foreground/90">{formatGB(memAvailableGB)}</span>
                 </div>
               </div>
 
               {/* 内存构成堆叠分段条 */}
               <div className="my-1.5 space-y-1.5">
                 <div className="h-2.5 w-full bg-muted/50 rounded-full overflow-hidden flex border border-border/30">
-                  <div style={{ width: `${memParts.usedPct}%` }} className="bg-emerald-500 transition-all duration-300" title={`应用占用: ${formatGB(memParts.used)}`} />
-                  <div style={{ width: `${memParts.cachePct}%` }} className="bg-violet-400 transition-all duration-300" title={`缓存: ${formatGB(memParts.cache)}`} />
-                  <div style={{ width: `${memParts.buffersPct}%` }} className="bg-sky-400 transition-all duration-300" title={`缓冲: ${formatGB(memParts.buffers)}`} />
-                  <div style={{ width: `${memParts.freePct}%` }} className="bg-muted-foreground/20 transition-all duration-300" title={`空闲: ${formatGB(memParts.free)}`} />
+                  <div style={{ width: `${memParts.usedPct}%` }} className="bg-emerald-500 transition-all duration-300" title={t("ov_ext_mem_used_tip", { val: formatGB(memParts.used) })} />
+                  <div style={{ width: `${memParts.cachePct}%` }} className="bg-violet-400 transition-all duration-300" title={t("ov_ext_mem_cache_tip", { val: formatGB(memParts.cache) })} />
+                  <div style={{ width: `${memParts.buffersPct}%` }} className="bg-sky-400 transition-all duration-300" title={t("ov_ext_mem_buffers_tip", { val: formatGB(memParts.buffers) })} />
+                  <div style={{ width: `${memParts.freePct}%` }} className="bg-muted-foreground/20 transition-all duration-300" title={t("ov_ext_mem_free_tip", { val: formatGB(memParts.free) })} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] font-mono">
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1 text-muted-foreground">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                      应用占用
+                      {t("ov_ext_mem_used")}
                     </span>
                     <span>{formatGB(memParts.used)}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1 text-muted-foreground">
                       <span className="w-1.5 h-1.5 rounded-full bg-violet-400 shrink-0" />
-                      缓存
+                      {t("ov_ext_mem_cache")}
                     </span>
                     <span>{formatGB(memParts.cache)}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1 text-muted-foreground">
                       <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
-                      缓冲区
+                      {t("ov_ext_mem_buffers")}
                     </span>
                     <span>{formatGB(memParts.buffers)}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1 text-muted-foreground">
                       <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 shrink-0" />
-                      空闲内存
+                      {t("ov_ext_mem_free_long")}
                     </span>
                     <span>{formatGB(memParts.free)}</span>
                   </div>
@@ -1080,13 +1081,13 @@ export function OverviewModule({
               <div className="border-t border-border/40 pt-1.5 shrink-0">
                 <div className="flex items-center justify-between text-[10.5px] font-mono mb-1">
                   <span className="text-muted-foreground">
-                    交换 (Swap): <span className="font-semibold text-foreground/90">{formatGB(swapUsedGB)} / {formatGB(swapTotalGB)}</span>
+                    {t("ov_ext_swap_colon")} <span className="font-semibold text-foreground/90">{formatGB(swapUsedGB)} / {formatGB(swapTotalGB)}</span>
                   </span>
                   <span className={cn(
                     "text-[9px] px-1.5 py-0.2 rounded font-sans",
                     swapUse >= 0.5 ? "bg-red-500/10 text-red-500 font-medium" : "bg-muted text-muted-foreground"
                   )}>
-                    {swapTotalGB > 0 ? `${safeFixed(swapUse * 100, 0)}%` : "未启用"}
+                    {swapTotalGB > 0 ? `${safeFixed(swapUse * 100, 0)}%` : t("ov_ext_swap_disabled")}
                   </span>
                 </div>
                 <div className="h-1.5 w-full bg-muted/50 rounded-full overflow-hidden border border-border/20">
@@ -1104,7 +1105,7 @@ export function OverviewModule({
             <CardHeader className="flex-row items-center justify-between space-y-0 py-2 px-3 border-b border-border/40 shrink-0">
               <CardTitle className="flex items-center gap-1.5 text-xs">
                 <Wifi className="h-3.5 w-3.5 text-emerald-400" />
-                <span>网卡流量与质量</span>
+                <span>{t("ov_ext_net_title")}</span>
               </CardTitle>
               <IfaceSelect
                 options={ifaceOptions}
@@ -1117,7 +1118,7 @@ export function OverviewModule({
                 <div className="rounded-md border border-emerald-400/25 bg-emerald-500/10 p-1.5">
                   <div className="flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                     <ArrowDown className="h-3 w-3" />
-                    <span>接收 (下载)</span>
+                    <span>{t("ov_ext_net_rx_label")}</span>
                   </div>
                   <div className="mt-0.5 text-base font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 leading-none">
                     {formatNetRate(selectedNet?.rxKbps ?? 0)}
@@ -1129,7 +1130,7 @@ export function OverviewModule({
                 <div className="rounded-md border border-orange-400/25 bg-orange-500/10 p-1.5">
                   <div className="flex items-center gap-1 text-[10px] font-medium text-orange-600 dark:text-orange-400">
                     <ArrowUp className="h-3 w-3" />
-                    <span>发送 (上传)</span>
+                    <span>{t("ov_ext_net_tx_label")}</span>
                   </div>
                   <div className="mt-0.5 text-base font-bold font-mono tabular-nums text-orange-600 dark:text-orange-400 leading-none">
                     {formatNetRate(selectedNet?.txKbps ?? 0)}
@@ -1181,9 +1182,9 @@ export function OverviewModule({
                       }}
                       formatter={(value, name) => [
                         `${formatNetRate(Number(value))} (${formatKbps(Number(value))})`,
-                        name === "rxKbps" ? "↓ 接收" : "↑ 发送",
+                        name === "rxKbps" ? t("ov_ext_net_rx_short") : t("ov_ext_net_tx_short"),
                       ]}
-                      labelFormatter={() => "采样"}
+                      labelFormatter={() => t("ov_ext_sample")}
                     />
                     <Bar dataKey="rxKbps" fill="url(#netRxFill)" radius={[2, 2, 0, 0]} maxBarSize={6} isAnimationActive={false} />
                     <Bar dataKey="txKbps" fill="url(#netTxFill)" radius={[2, 2, 0, 0]} maxBarSize={6} isAnimationActive={false} />
@@ -1192,9 +1193,9 @@ export function OverviewModule({
               </div>
 
               <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground shrink-0 pt-1 border-t border-border/30">
-                <span>TCP 重传: <span className="font-semibold text-foreground/90">{safeFixed((metrics?.tcpRetransRate ?? 0) * 100, 2)}%</span></span>
-                <span>连接: <span className="font-semibold text-foreground/90">{metrics?.tcpEstablished ?? "-"}</span></span>
-                <span>监听: <span className="font-semibold text-foreground/90">{metrics?.tcpListen ?? "-"}</span></span>
+                <span>{t("ov_ext_tcp_retrans")} <span className="font-semibold text-foreground/90">{safeFixed((metrics?.tcpRetransRate ?? 0) * 100, 2)}%</span></span>
+                <span>{t("ov_ext_tcp_estab")} <span className="font-semibold text-foreground/90">{metrics?.tcpEstablished ?? "-"}</span></span>
+                <span>{t("ov_ext_tcp_listen")} <span className="font-semibold text-foreground/90">{metrics?.tcpListen ?? "-"}</span></span>
               </div>
             </CardContent>
           </Card>
@@ -1204,31 +1205,31 @@ export function OverviewModule({
             <CardHeader className="flex-row items-center justify-between space-y-0 py-2 px-3 border-b border-border/40 shrink-0">
               <CardTitle className="flex items-center gap-1.5 text-xs">
                 <HardDrive className="h-3.5 w-3.5 text-orange-400" />
-                <span>文件系统容量</span>
+                <span>{t("ov_ext_fs_title")}</span>
               </CardTitle>
               <span className="text-[10px] text-muted-foreground tabular-nums">
-                共 {diskItems.length} 个挂载分区
+                {t("ov_ext_fs_count", { count: diskItems.length })}
               </span>
             </CardHeader>
             <CardContent className="min-h-0 flex-1 flex flex-col p-0 overflow-hidden text-xs">
               {/* 表头 (与外部悬浮小弹框完全一致) */}
               <div className="grid grid-cols-[1fr_110px] bg-muted/40 text-[10px] font-medium text-center border-b border-border/40 py-1 px-3 text-muted-foreground font-sans shrink-0">
-                <span className="text-left">路径</span>
-                <span className="text-right">可用/大小</span>
+                <span className="text-left">{t("ov_ext_fs_path")}</span>
+                <span className="text-right">{t("ov_ext_fs_avail_size")}</span>
               </div>
 
               {/* 列表区 (与外部悬浮小弹框完全一致：背景轻微进度条填充 + 可用/大小) */}
               <div className="divide-y divide-border/20 font-mono text-[11px] overflow-y-auto flex-1">
                 {diskItems.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground/60 text-xs">
-                    无磁盘挂载信息
+                    {t("ov_ext_fs_empty")}
                   </div>
                 ) : (
                   diskItems.map((d) => (
                     <div
                       key={d.mountPoint}
                       className="relative grid grid-cols-[1fr_110px] items-center px-3 py-1.5 hover:bg-muted/30 text-xs overflow-hidden"
-                      title={`${d.filesystem} -> ${d.mountPoint} | 占用率: ${safeFixed(d.usePercent, 1)}%`}
+                      title={t("ov_ext_fs_item_tip", { fs: d.filesystem, mount: d.mountPoint, pct: safeFixed(d.usePercent, 1) })}
                     >
                       {/* 背景占用率微量填充条 */}
                       <div
@@ -1257,7 +1258,7 @@ export function OverviewModule({
             <CardHeader className="flex-row items-center justify-between space-y-0 py-2 px-3 border-b border-border/40 shrink-0">
               <CardTitle className="flex items-center gap-1.5 text-xs">
                 <Zap className="h-3.5 w-3.5 text-amber-400" />
-                <span>磁盘 I/O</span>
+                <span>{t("ov_ext_disk_io_title")}</span>
               </CardTitle>
               <div className="flex rounded-md bg-muted/60 p-0.5 text-[10px]">
                 <button
@@ -1265,28 +1266,28 @@ export function OverviewModule({
                   onClick={() => setDiskIoView("throughput")}
                   className={cn("rounded px-1.5 py-0.5 transition-colors cursor-pointer", diskIoView === "throughput" ? "bg-background font-semibold shadow-xs" : "text-muted-foreground")}
                 >
-                  吞吐
+                  {t("ov_ext_disk_io_throughput")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDiskIoView("read")}
                   className={cn("rounded px-1.5 py-0.5 transition-colors cursor-pointer", diskIoView === "read" ? "bg-background font-semibold shadow-xs" : "text-muted-foreground")}
                 >
-                  读
+                  {t("ov_ext_disk_io_read")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDiskIoView("write")}
                   className={cn("rounded px-1.5 py-0.5 transition-colors cursor-pointer", diskIoView === "write" ? "bg-background font-semibold shadow-xs" : "text-muted-foreground")}
                 >
-                  写
+                  {t("ov_ext_disk_io_write")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDiskIoView("util")}
                   className={cn("rounded px-1.5 py-0.5 transition-colors cursor-pointer", diskIoView === "util" ? "bg-background font-semibold shadow-xs" : "text-muted-foreground")}
                 >
-                  利用率
+                  {t("ov_ext_disk_io_util")}
                 </button>
               </div>
             </CardHeader>
@@ -1328,7 +1329,7 @@ export function OverviewModule({
                           name,
                         ]}
                         labelFormatter={() =>
-                          diskIoView === "util" ? "磁盘利用率" : diskIoView === "read" ? "读取" : diskIoView === "write" ? "写入" : "读写吞吐"
+                          diskIoView === "util" ? t("ov_ext_disk_io_util_label") : diskIoView === "read" ? t("ov_ext_disk_io_read_label") : diskIoView === "write" ? t("ov_ext_disk_io_write_label") : t("ov_ext_disk_io_throughput_label")
                         }
                       />
                       {diskIoSeries.map(({ device, dataKey }, index) => (
@@ -1347,7 +1348,7 @@ export function OverviewModule({
                   </ResponsiveContainer>
                 ) : (
                   <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">
-                    等待磁盘 I/O 采样...
+                    {t("ov_ext_waiting_disk_io")}
                   </div>
                 )}
               </div>
@@ -1371,7 +1372,7 @@ export function OverviewModule({
             <CardHeader className="flex-row items-center justify-between space-y-0 py-2 px-3 border-b border-border/40 shrink-0">
               <CardTitle className="flex items-center gap-1.5 text-xs">
                 <Activity className="h-3.5 w-3.5 text-primary" />
-                <span>进程排行</span>
+                <span>{t("ov_ext_proc_title")}</span>
               </CardTitle>
               <div className="flex items-center gap-2">
                 <div className="flex rounded-md bg-muted/60 p-0.5 text-[10px]">
@@ -1389,7 +1390,7 @@ export function OverviewModule({
                     )}
                   >
                     <MemoryStick className="h-2.5 w-2.5" />
-                    内存
+                    {t("ov_ext_proc_mem")}
                   </button>
                   <button
                     type="button"
@@ -1434,22 +1435,22 @@ export function OverviewModule({
                   onClick={() => handleProcessSort("memory")}
                   className={cn("text-right pr-1", processSortKey === "memory" && "text-primary font-semibold")}
                 >
-                  内存{processSortMark("memory")}
+                  {t("ov_ext_proc_mem")}{processSortMark("memory")}
                 </button>
-                <span className="text-left pl-2">命令</span>
+                <span className="text-left pl-2">{t("ov_ext_proc_cmd")}</span>
               </div>
 
               <div className="divide-y divide-border/20 font-mono text-[11px] overflow-y-auto flex-1">
                 {sortedProcesses.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground/60 text-xs">
-                    {processLoading ? "正在拉取进程列表..." : "暂无进程数据"}
+                    {processLoading ? t("ov_ext_proc_loading") : t("ov_ext_proc_empty")}
                   </div>
                 ) : (
                   sortedProcesses.map((p) => (
                     <div
                       key={p.pid}
                       className="grid grid-cols-[52px_46px_54px_1fr] items-center px-2 py-1 hover:bg-muted/30 text-xs"
-                      title={`PID ${p.pid} | CPU: ${safeFixed(p.cpu, 1)}% | MEM: ${formatProcMem(p)}\n命令: ${p.command}`}
+                      title={t("ov_ext_proc_tip", { pid: p.pid, cpu: safeFixed(p.cpu, 1), mem: formatProcMem(p), cmd: p.command })}
                     >
                       <span className="text-left tabular-nums text-muted-foreground/75 text-[10px]">
                         {p.pid}

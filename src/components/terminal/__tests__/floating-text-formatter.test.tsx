@@ -6,8 +6,11 @@
 
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
+import { render as rtlRender, screen, fireEvent, act, cleanup } from "@testing-library/react";
+import { I18nProvider } from "@/i18n/i18n-provider";
 import { FloatingTextFormatter } from "../floating-text-formatter";
+
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: I18nProvider });
 import { useTextFormatterStore } from "@/store/text-formatter-store";
 import { useWindowLayerStore, WINDOW_Z_BASE } from "@/store/window-layer-store";
 import { useAppStore } from "@/store";

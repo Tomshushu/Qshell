@@ -4,6 +4,7 @@ import { X, Maximize2, Minimize2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Z_LAYER } from '@/lib/z-layer'
 import { useAppStore } from '@/store'
+import { useTranslation } from '@/i18n'
 import { formatFileSize } from '@/components/workspace/modules/local-file-picker-utils'
 
 export interface ResizablePreviewDialogProps {
@@ -41,6 +42,7 @@ export function ResizablePreviewDialog({
   className,
   contentClassName,
 }: ResizablePreviewDialogProps) {
+  const { t } = useTranslation()
   const uiStyle = useAppStore(s => s.uiStyle)
   const isAnime = uiStyle === 'anime'
 
@@ -314,7 +316,7 @@ export function ResizablePreviewDialog({
                   type="button"
                   onClick={toggleMaximize}
                   className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/80 active:scale-95 transition-all"
-                  title={isMaximized ? '还原窗口' : '最大化窗口'}
+                  title={isMaximized ? t('viewer_restore_window') : t('viewer_maximize_window')}
                 >
                   {isMaximized ? (
                     <Minimize2 className="h-3.5 w-3.5" />
@@ -328,7 +330,7 @@ export function ResizablePreviewDialog({
                   type="button"
                   onClick={() => onOpenChange(false)}
                   className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 active:scale-95 transition-all"
-                  title="关闭 (Esc)"
+                  title={t('viewer_close_esc')}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -377,7 +379,7 @@ export function ResizablePreviewDialog({
                 <div
                   className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize z-30 flex items-end justify-end p-0.5"
                   onMouseDown={(e) => handleResizeMouseDown('se', e)}
-                  title="拖动调整大小"
+                  title={t('viewer_drag_to_resize')}
                 >
                   {/* 右下角视觉拉伸把手（斜纹小把手） */}
                   <svg

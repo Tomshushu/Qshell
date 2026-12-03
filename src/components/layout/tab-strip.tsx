@@ -910,7 +910,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
           }
         })();
       } else {
-        toast.warning(t("server_no_port") || "未配置连接端口");
+        toast.warning(t("server_no_port"));
       }
       setSelectedServerId(null);
       setServerQuery("");
@@ -1116,14 +1116,14 @@ export function TabStrip({ tabs, className }: TabStripProps) {
                 const isWsVnc = wsFlags.isVncServer || activeWsTab?.module === "vnc";
                 const isWsOnline = isWsConnected || isWsBmc || isWsRdp;
                 const wsStatusTitle = isWsBmc
-                  ? (wsFlags.isBmcServer ? (t("bmc_ready") || "BMC 就绪") : t(deviceStatusKeys(wsServer?.targetType).readyKey))
+                  ? (wsFlags.isBmcServer ? t("bmc_ready") : t(deviceStatusKeys(wsServer?.targetType).readyKey))
                   : isWsRdp
-                    ? t("rdp_ready") || "远程桌面"
+                    ? t("rdp_ready")
                     : isWsConnecting
-                      ? t("btn_connecting") || "连接中..."
+                      ? t("btn_connecting")
                       : isWsConnected
-                        ? t("btn_connected") || "已连接"
-                        : t("status_disconnected") || "已断开";
+                        ? t("btn_connected")
+                        : t("status_disconnected");
 
                 const isRenamingWs = renamingWsId === wsId;
                 const wsColor = ws.color;
@@ -1316,14 +1316,14 @@ export function TabStrip({ tabs, className }: TabStripProps) {
 
             const isOnline = isConnected || isBmcTab || isRdpTab;
             const tabStatusTitle = isBmcTab
-              ? (tabFlags.isBmcServer ? (t("bmc_ready") || "BMC 就绪") : t(deviceStatusKeys(tabServer?.targetType).readyKey))
+              ? (tabFlags.isBmcServer ? t("bmc_ready") : t(deviceStatusKeys(tabServer?.targetType).readyKey))
               : isRdpTab
-                ? t("rdp_ready") || "远程桌面"
+                ? t("rdp_ready")
                 : isConnecting
-                  ? t("btn_connecting") || "连接中..."
+                  ? t("btn_connecting")
                   : isConnected
-                    ? t("btn_connected") || "已连接"
-                    : t("status_disconnected") || "已断开";
+                    ? t("btn_connected")
+                    : t("status_disconnected");
             const fullTabTitle = `${displayTitle} (${tabStatusTitle})`;
 
             renderedItems.push(
@@ -1746,7 +1746,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
                     className="h-6 text-xs px-3 cursor-pointer"
                     onClick={() => openSelectedServer(selectedServerId)}
                   >
-                    {t("dash_btn_connect") || "连接"}
+                    {t("dash_btn_connect")}
                   </Button>
                 )}
               </div>

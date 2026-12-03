@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ShieldCheck, CheckCircle2, Copy, Check, X, Sparkles, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useTranslation } from '@/i18n'
 import type { User } from '@/lib/supabase'
 
 interface OAuthCallbackLandingProps {
@@ -8,6 +9,7 @@ interface OAuthCallbackLandingProps {
 }
 
 export function OAuthCallbackLanding({ user }: OAuthCallbackLandingProps) {
+  const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   const [isSynced, setIsSynced] = useState(false)
   const [canClose, setCanClose] = useState(false)
@@ -97,12 +99,12 @@ export function OAuthCallbackLanding({ user }: OAuthCallbackLandingProps) {
         {/* 标题与说明 */}
         <div className="space-y-2">
           <h1 className="text-xl font-bold tracking-tight text-foreground">
-            {isSynced ? '🎉 登录成功，已唤起桌面应用' : 'GitHub 账号授权成功'}
+            {isSynced ? t('auth_dlg_oauth_synced_title') : t('auth_dlg_oauth_ready_title')}
           </h1>
           <p className="text-xs text-muted-foreground leading-relaxed">
             {isSynced
-              ? '登录凭据已自动注入 Qshell 桌面客户端，您可以直接切回客户端继续使用。'
-              : '您已成功通过身份验证。点击下方按钮即可一键打开并登录 Qshell 桌面应用。'}
+              ? t('auth_dlg_oauth_synced_desc')
+              : t('auth_dlg_oauth_ready_desc')}
           </p>
         </div>
 
@@ -114,14 +116,14 @@ export function OAuthCallbackLanding({ user }: OAuthCallbackLandingProps) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold truncate text-foreground">
-                {user.email || '已连接 GitHub 账号'}
+                {user.email || t('auth_dlg_oauth_connected_github')}
               </p>
               <p className="text-[11px] text-muted-foreground truncate font-mono">
                 ID: {user.id.slice(0, 8)}...
               </p>
             </div>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-medium">
-              {isSynced ? '已同步' : '已就绪'}
+              {isSynced ? t('auth_dlg_status_synced') : t('auth_dlg_oauth_status_ready')}
             </span>
           </div>
         )}
@@ -134,7 +136,7 @@ export function OAuthCallbackLanding({ user }: OAuthCallbackLandingProps) {
             onClick={handleOpenApp}
           >
             <Sparkles className="h-4 w-4" />
-            {isSynced ? '再次激活 Qshell 桌面窗口' : '打开 Qshell 桌面应用并完成登录'}
+            {isSynced ? t('auth_dlg_oauth_activate_again') : t('auth_dlg_oauth_open_app')}
             <ArrowRight className="h-3.5 w-3.5 ml-auto" />
           </Button>
 
@@ -147,12 +149,12 @@ export function OAuthCallbackLanding({ user }: OAuthCallbackLandingProps) {
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5 text-emerald-500" />
-                已复制凭据到剪贴板
+                {t('auth_dlg_oauth_copied')}
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" />
-                备用方案：复制凭据手动导入
+                {t('auth_dlg_oauth_copy_fallback')}
               </>
             )}
           </Button>
@@ -164,19 +166,21 @@ export function OAuthCallbackLanding({ user }: OAuthCallbackLandingProps) {
             onClick={handleClose}
           >
             <X className="h-3.5 w-3.5" />
-            关闭此浏览器页面
+            {t('auth_dlg_oauth_close_page')}
           </Button>
         </div>
 
         {canClose && (
           <p className="text-[11px] text-amber-500/90 bg-amber-500/10 p-2 rounded-lg border border-amber-500/20">
-            浏览器限制了网页自动关闭，请直接按快捷键 <kbd className="font-mono font-bold">Ctrl+W</kbd> 关闭此标签页。
+            {t('auth_dlg_oauth_close_hint_before')}
+            <kbd className="font-mono font-bold">Ctrl+W</kbd>
+            {t('auth_dlg_oauth_close_hint_after')}
           </p>
         )}
 
         {/* 底部小提示 */}
         <div className="pt-2 border-t border-border/40 text-[11px] text-muted-foreground/70">
-          Qshell 桌面服务器管理工作台 · 零知识安全架构
+          {t('auth_dlg_oauth_footer')}
         </div>
       </div>
     </div>

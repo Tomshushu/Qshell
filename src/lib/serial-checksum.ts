@@ -10,6 +10,8 @@
  * 6. XOR / BCC (8-bit 异或块校验)
  */
 
+import { translate } from "@/i18n";
+
 export type SerialChecksumType =
   | "none"
   | "modbus-crc16-le"
@@ -26,68 +28,118 @@ export interface ChecksumOption {
   type: SerialChecksumType;
   label: string;
   description: string;
+  labelKey?: string;
+  descriptionKey?: string;
   byteLength: number;
 }
 
 export const SERIAL_CHECKSUM_OPTIONS: ChecksumOption[] = [
   {
     type: "none",
-    label: "无校验",
-    description: "不自动追加任何校验码",
+    labelKey: "serial_ui_checksum_none_label",
+    descriptionKey: "serial_ui_checksum_none_desc",
+    get label() {
+      return translate("serial_ui_checksum_none_label");
+    },
+    get description() {
+      return translate("serial_ui_checksum_none_desc");
+    },
     byteLength: 0,
   },
   {
     type: "modbus-crc16-le",
-    label: "Modbus CRC-16 (低字节在前)",
-    description: "标准 Modbus RTU 协议校验 (Poly 0xA001, Init 0xFFFF, 低位在前)",
+    labelKey: "serial_ui_checksum_modbus_le_label",
+    descriptionKey: "serial_ui_checksum_modbus_le_desc",
+    get label() {
+      return translate("serial_ui_checksum_modbus_le_label");
+    },
+    get description() {
+      return translate("serial_ui_checksum_modbus_le_desc");
+    },
     byteLength: 2,
   },
   {
     type: "modbus-crc16-be",
-    label: "Modbus CRC-16 (高字节在前)",
-    description: "Modbus CRC-16 逆序 (Poly 0xA001, Init 0xFFFF, 高位在前)",
+    labelKey: "serial_ui_checksum_modbus_be_label",
+    descriptionKey: "serial_ui_checksum_modbus_be_desc",
+    get label() {
+      return translate("serial_ui_checksum_modbus_be_label");
+    },
+    get description() {
+      return translate("serial_ui_checksum_modbus_be_desc");
+    },
     byteLength: 2,
   },
   {
     type: "crc16-ccitt-xmodem",
+    descriptionKey: "serial_ui_checksum_ccitt_xmodem_desc",
     label: "CRC-16 / XMODEM",
-    description: "Poly 0x1021, Init 0x0000, 高位在前",
+    get description() {
+      return translate("serial_ui_checksum_ccitt_xmodem_desc");
+    },
     byteLength: 2,
   },
   {
     type: "crc16-ccitt-ffff",
+    descriptionKey: "serial_ui_checksum_ccitt_ffff_desc",
     label: "CRC-16 / CCITT (0xFFFF)",
-    description: "Poly 0x1021, Init 0xFFFF, 高位在前",
+    get description() {
+      return translate("serial_ui_checksum_ccitt_ffff_desc");
+    },
     byteLength: 2,
   },
   {
     type: "crc32",
+    descriptionKey: "serial_ui_checksum_crc32_desc",
     label: "CRC-32 (IEEE 802.3)",
-    description: "标准以太网 / Zip CRC-32 校验 (4 字节)",
+    get description() {
+      return translate("serial_ui_checksum_crc32_desc");
+    },
     byteLength: 4,
   },
   {
     type: "sum8",
-    label: "8-bit 累加和 (Sum)",
-    description: "所有字节求和取低 8 位 (Sum % 256)",
+    labelKey: "serial_ui_checksum_sum8_label",
+    descriptionKey: "serial_ui_checksum_sum8_desc",
+    get label() {
+      return translate("serial_ui_checksum_sum8_label");
+    },
+    get description() {
+      return translate("serial_ui_checksum_sum8_desc");
+    },
     byteLength: 1,
   },
   {
     type: "sum8-2s-compl",
-    label: "8-bit 补码求和 (2's Comp)",
-    description: "累加和取反加一 ((~Sum + 1) & 0xFF)",
+    labelKey: "serial_ui_checksum_sum8_2s_label",
+    descriptionKey: "serial_ui_checksum_sum8_2s_desc",
+    get label() {
+      return translate("serial_ui_checksum_sum8_2s_label");
+    },
+    get description() {
+      return translate("serial_ui_checksum_sum8_2s_desc");
+    },
     byteLength: 1,
   },
   {
     type: "lrc",
+    descriptionKey: "serial_ui_checksum_lrc_desc",
     label: "LRC (Modbus ASCII)",
-    description: "纵向冗余校验码 ((0x100 - (Sum & 0xFF)) & 0xFF)",
+    get description() {
+      return translate("serial_ui_checksum_lrc_desc");
+    },
     byteLength: 1,
   },
   {
     type: "xor8",
-    label: "XOR / BCC (异或校验)",
-    description: "所有字节逐个异或求和",
+    labelKey: "serial_ui_checksum_xor8_label",
+    descriptionKey: "serial_ui_checksum_xor8_desc",
+    get label() {
+      return translate("serial_ui_checksum_xor8_label");
+    },
+    get description() {
+      return translate("serial_ui_checksum_xor8_desc");
+    },
     byteLength: 1,
   },
 ];
@@ -300,7 +352,12 @@ export function appendChecksumToHex(
 } {
   const cleanHex = rawHexString.replace(/[^0-9a-fA-F]/g, "");
   if (!cleanHex) {
-    return { resultHex: "", checksumHex: "", valid: false, error: "内容为空" };
+    return {
+      resultHex: "",
+      checksumHex: "",
+      valid: false,
+      error: translate("serial_ui_checksum_err_empty"),
+    };
   }
 
   if (cleanHex.length % 2 !== 0) {
@@ -308,7 +365,7 @@ export function appendChecksumToHex(
       resultHex: rawHexString,
       checksumHex: "",
       valid: false,
-      error: "存在奇数半字节",
+      error: translate("serial_ui_checksum_err_odd_nibbles"),
     };
   }
 

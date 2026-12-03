@@ -147,7 +147,7 @@ function InlineHopForm({
             <Input
               className="h-8 flex-1 pr-8 bg-background font-mono text-xs"
               type={showPassword ? 'text' : 'password'}
-              placeholder="请输入密码"
+              placeholder={t('srv_ext_enter_password')}
               maxLength={256}
               value={hop.password ?? ''}
               onChange={(e) => onChange({ password: e.target.value })}
@@ -173,7 +173,7 @@ function InlineHopForm({
         <>
           <div className="flex items-center gap-2 col-span-2">
             <span className={`${labelCls} w-14 shrink-0`}>
-              {authType === 'certificate' ? '证书/私钥' : t('auth_private_key') || '私钥'}
+              {authType === 'certificate' ? t('srv_ext_cert_or_key') : t('auth_private_key')}
             </span>
             <div className="flex-1 flex gap-2 items-center">
               <Input
@@ -193,7 +193,7 @@ function InlineHopForm({
                     ? maskPath(hop.privateKeyPath)
                     : ''
                 }
-                placeholder="请选择私钥"
+                placeholder={t('srv_ext_select_private_key')}
                 className="h-8 text-xs font-mono flex-1 bg-muted/20 cursor-pointer"
                 onClick={() => setSelectKeyDialogOpen(true)}
               />
@@ -204,7 +204,7 @@ function InlineHopForm({
                 onClick={() => setSelectKeyDialogOpen(true)}
                 className="h-8 px-3 text-xs shrink-0 cursor-pointer"
               >
-                浏览...
+                {t('srv_ext_browse')}
               </Button>
             </div>
           </div>
@@ -239,7 +239,7 @@ function InlineHopForm({
                 value={hop.agentIdentity ?? ''}
                 onChange={(v) => onChange({ agentIdentity: v ?? '' })}
                 options={[
-                  { value: '', label: '-- 使用 Agent 默认第一个身份 --' },
+                  { value: '', label: t('srv_ext_agent_default_first') },
                   ...agentIdentities.map((id) => ({
                     value: id.publicKeyBase64,
                     label: `${id.algorithm} (${id.publicKeyBase64.slice(0, 24)}...)`,
@@ -254,14 +254,14 @@ function InlineHopForm({
                 disabled={loadingAgent}
                 onClick={() => void loadAgentIdentities()}
                 className="h-8 w-8 shrink-0 cursor-pointer"
-                title="刷新 Agent 身份列表"
+                title={t('srv_ext_refresh_agent_list')}
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loadingAgent ? 'animate-spin' : ''}`} />
               </Button>
             </div>
           ) : (
             <div className="flex-1 flex items-center justify-between px-2.5 py-1.5 bg-amber-500/10 rounded-md border border-amber-500/20 text-xs text-amber-600 dark:text-amber-400">
-              <span>未检测到正在运行的 SSH Agent 服务</span>
+              <span>{t('srv_ext_no_ssh_agent')}</span>
               <Button
                 type="button"
                 variant="outline"
@@ -270,7 +270,7 @@ function InlineHopForm({
                 onClick={() => void loadAgentIdentities()}
                 className="h-6 px-2 text-[11px] shrink-0 ml-2 cursor-pointer"
               >
-                重试
+                {t('srv_ext_retry')}
               </Button>
             </div>
           )}
@@ -419,7 +419,7 @@ export function InlineProxyEditor({
           onChange={(v) => handleTypeChange((v ?? 'none') as ProxyConfig['type'])}
           options={[
             { value: 'none', label: t('db_proxy_none') },
-            { value: 'chain', label: t('db_proxy_chain') || '链式跳板机' },
+            { value: 'chain', label: t('db_proxy_chain') },
             { value: 'socks5', label: t('db_proxy_socks5') },
             { value: 'http', label: t('db_proxy_http') },
           ]}
@@ -433,7 +433,7 @@ export function InlineProxyEditor({
           {hops.length === 0 ? (
             <div className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed border-border/70 text-center bg-muted/15 space-y-2">
               <ServerIcon className="h-6 w-6 text-muted-foreground/60" />
-              <p className="text-xs text-muted-foreground">尚未配置跳板机节点</p>
+              <p className="text-xs text-muted-foreground">{t('srv_ext_no_jump_hosts')}</p>
               <Button
                 type="button"
                 variant="outline"
@@ -442,7 +442,7 @@ export function InlineProxyEditor({
                 className="h-7 text-xs gap-1 cursor-pointer"
               >
                 <Plus className="h-3 w-3" />
-                添加第 1 级跳板机
+                {t('srv_ext_add_first_hop')}
               </Button>
             </div>
           ) : (
@@ -461,7 +461,7 @@ export function InlineProxyEditor({
                     <div className="flex items-center justify-between pb-1.5 border-b border-border/40">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold px-2 py-0.5 rounded bg-primary/15 text-primary">
-                          {`第 ${idx + 1} 跳${idx === 0 ? ' (入口跳板)' : ''}`}
+                          {idx === 0 ? t('srv_ext_hop_entry', { index: idx + 1 }) : t('srv_ext_hop_index', { index: idx + 1 })}
                         </span>
 
                         <div className="flex rounded-md bg-muted/60 p-0.5 text-[11px] border border-border/40">
@@ -474,7 +474,7 @@ export function InlineProxyEditor({
                                 : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
-                            已有服务器
+                            {t('srv_ext_hop_mode_existing')}
                           </button>
                           <button
                             type="button"
@@ -485,7 +485,7 @@ export function InlineProxyEditor({
                                 : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
-                            手动配置
+                            {t('srv_ext_hop_mode_manual')}
                           </button>
                         </div>
                       </div>
@@ -498,7 +498,7 @@ export function InlineProxyEditor({
                           disabled={idx === 0}
                           onClick={() => handleMoveHopUp(idx)}
                           className="h-6 w-6 text-muted-foreground hover:text-foreground disabled:opacity-20 cursor-pointer"
-                          title="上移此跳"
+                          title={t('srv_ext_move_hop_up')}
                         >
                           <ArrowUp className="h-3.5 w-3.5" />
                         </Button>
@@ -509,7 +509,7 @@ export function InlineProxyEditor({
                           disabled={idx === hops.length - 1}
                           onClick={() => handleMoveHopDown(idx)}
                           className="h-6 w-6 text-muted-foreground hover:text-foreground disabled:opacity-20 cursor-pointer"
-                          title="下移此跳"
+                          title={t('srv_ext_move_hop_down')}
                         >
                           <ArrowDown className="h-3.5 w-3.5" />
                         </Button>
@@ -519,7 +519,7 @@ export function InlineProxyEditor({
                           size="icon"
                           onClick={() => handleRemoveHop(idx)}
                           className="h-6 w-6 text-muted-foreground hover:text-destructive cursor-pointer"
-                          title="删除此跳"
+                          title={t('srv_ext_delete_hop')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -532,12 +532,12 @@ export function InlineProxyEditor({
                         {candidateServers.length === 0 ? (
                           <div className="flex items-center gap-2 p-2 bg-amber-500/10 rounded-md border border-amber-500/20 text-xs text-amber-600 dark:text-amber-400">
                             <AlertCircle className="h-4 w-4 shrink-0" />
-                            <span>暂无其他可引用的 SSH 服务器，请切换至「手动配置」直接输入跳板机参数。</span>
+                            <span>{t('srv_ext_no_ref_servers')}</span>
                           </div>
                         ) : (
                           <>
                             <div className="flex items-center gap-2">
-                              <span className={`${labelCls} w-14 shrink-0`}>选择跳板</span>
+                              <span className={`${labelCls} w-14 shrink-0`}>{t('srv_ext_select_jump')}</span>
                               <SelectPopover
                                 value={hop.targetServerId ?? ''}
                                 onChange={(v) => handleUpdateHop(idx, { targetServerId: v ?? '' })}
@@ -547,7 +547,7 @@ export function InlineProxyEditor({
                                     ? `${s.name} (${s.username ? `${s.username}@` : ''}${s.host}:${s.port})`
                                     : `${s.username ? `${s.username}@` : ''}${s.host}:${s.port}`,
                                 }))}
-                                placeholder="请选择服务器"
+                                placeholder={t('srv_ext_select_server')}
                                 className="h-8 w-72 shrink-0"
                                 panelClassName="w-[340px]"
                                 searchable={candidateServers.length > 5}
@@ -555,18 +555,18 @@ export function InlineProxyEditor({
                               {referencedServer && (
                                 <div
                                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium border border-emerald-500/20 shrink-0 select-none"
-                                  title={`已直接关联并继承该服务器的登录凭据（${
-                                    referencedServer.authType === 'privateKey'
-                                      ? '私钥'
+                                  title={t('srv_ext_inherit_creds_title', {
+                                    auth: referencedServer.authType === 'privateKey'
+                                      ? t('srv_ext_auth_private_key')
                                       : referencedServer.authType === 'certificate'
-                                      ? '证书'
+                                      ? t('srv_ext_auth_certificate')
                                       : referencedServer.authType === 'sshAgent'
                                       ? 'SSH Agent'
-                                      : '密码'
-                                  }）`}
+                                      : t('srv_ext_auth_password'),
+                                  })}
                                 >
                                   <ShieldCheck className="h-3.5 w-3.5" />
-                                  <span>自动继承凭据</span>
+                                  <span>{t('srv_ext_inherit_creds_badge')}</span>
                                 </div>
                               )}
                             </div>
@@ -574,7 +574,7 @@ export function InlineProxyEditor({
                             {hop.targetServerId && !referencedServer && (
                               <div className="flex items-center gap-1.5 ml-16 text-xs text-destructive">
                                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                                <span>引用的跳板机服务器已被删除或不存在，请重新选择。</span>
+                                <span>{t('srv_ext_ref_server_missing')}</span>
                               </div>
                             )}
                           </>
@@ -602,7 +602,7 @@ export function InlineProxyEditor({
                 className="h-7 text-xs gap-1 cursor-pointer w-full border-dashed"
               >
                 <Plus className="h-3.5 w-3.5" />
-                添加下一级跳板 ({`第 ${hops.length + 1} 跳`})
+                {t('srv_ext_add_next_hop', { index: hops.length + 1 })}
               </Button>
             </div>
           )}
@@ -610,16 +610,16 @@ export function InlineProxyEditor({
           {/* 链路流程可视化预览 */}
           {hops.length > 0 && (
             <div className="flex items-center gap-1.5 flex-wrap p-2 rounded-md bg-muted/30 border border-border/50 text-[11px] text-muted-foreground">
-              <span className="font-medium text-foreground">穿透链路：</span>
+              <span className="font-medium text-foreground">{t('srv_ext_jump_chain_label')}</span>
               <span className="px-1.5 py-0.5 rounded bg-background border border-border text-foreground font-mono">
-                我的电脑
+                {t('srv_ext_local_machine')}
               </span>
               {hops.map((h, i) => {
                 const s = h.mode === 'reference' ? candidateServers.find((srv) => srv.id === h.targetServerId) : null
                 const isUnset = h.mode === 'reference' && !h.targetServerId
                 const name = h.mode === 'reference'
-                  ? (s?.name || s?.host || (h.targetServerId ? `跳板 #${i + 1}` : '请选择跳板'))
-                  : (h.host ? `${h.host}:${h.port || 22}` : `跳板 #${i + 1}`)
+                  ? (s?.name || s?.host || (h.targetServerId ? t('srv_ext_hop_placeholder', { index: i + 1 }) : t('srv_ext_select_jump')))
+                  : (h.host ? `${h.host}:${h.port || 22}` : t('srv_ext_hop_placeholder', { index: i + 1 }))
                 return (
                   <span key={h.id || i} className="flex items-center gap-1.5">
                     <ArrowRight className="h-3 w-3 text-muted-foreground/70" />
@@ -630,14 +630,14 @@ export function InlineProxyEditor({
                           : 'bg-primary/10 border-primary/20 text-primary'
                       }`}
                     >
-                      {`第 ${i + 1} 跳: ${name}`}
+                      {t('srv_ext_hop_named', { index: i + 1, name })}
                     </span>
                   </span>
                 )
               })}
               <ArrowRight className="h-3 w-3 text-muted-foreground/70" />
               <span className="px-1.5 py-0.5 rounded bg-background border border-border text-foreground font-mono">
-                目标服务器
+                {t('srv_ext_target_server')}
               </span>
             </div>
           )}

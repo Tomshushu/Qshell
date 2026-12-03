@@ -107,8 +107,8 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
   const friendly = useMemo(() => friendlyError(error || ''), [error])
   const backHandler = onCancel || onBack
   const backLabel = onBack
-    ? (t('ws_back_to_dashboard') || '返回服务器列表')
-    : (t('common_cancel') || '取消')
+    ? t('ws_back_to_dashboard')
+    : t('common_cancel')
 
   const [collapsed, setCollapsed] = useState(false)
   const [prevStatus, setPrevStatus] = useState(status)
@@ -175,7 +175,10 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
     if (!server) return termName || 'Terminal'
     const isSerial = server.targetType === 'serial' || server.protocol === 'serial'
     if (isSerial) {
-      return `串口 ${server.host || 'COM'} (${server.port || 115200} baud)`
+      return t('lock_dlg_serial_target', {
+        host: server.host || 'COM',
+        port: server.port || 115200,
+      })
     }
     const isTelnet = server.protocol === 'telnet'
     const protocolStr = isTelnet ? 'Telnet' : 'SSH'
@@ -183,7 +186,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
     const host = server.host || 'server'
     const port = server.port || 22
     return `${username}@${host}:${port} (${protocolStr})`
-  }, [server, termName])
+  }, [server, termName, t])
 
   // 已连接成功则彻底隐藏所有遮罩与浮窗
   if (status === 'connected') {
@@ -207,15 +210,15 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
 
     const cardTitle =
       status === 'error'
-        ? t('tm_connection_failed') || '终端连接失败'
-        : t('ws_disconnected') || '连接已断开'
+        ? t('tm_connection_failed')
+        : t('ws_disconnected')
 
     const cardSubtitle = isCountdown
       ? `${retryProgressText} · ${countdownText}`
       : isDialing
         ? reconnectAttempt
           ? retryProgressText
-          : t('term_reconnecting_server') || '正在重连...'
+          : t('term_reconnecting_server')
         : status === 'error'
           ? friendly.message || targetLabel
           : targetLabel
@@ -250,9 +253,9 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
             />
             <span className="font-medium">
               {isCountdown
-                ? `${t('term_reconnecting') || '重连中'} ${reconnectRemainingSec}s`
+                ? `${t('term_reconnecting')} ${reconnectRemainingSec}s`
                 : isDialing
-                  ? t('term_reconnecting') || '重连中'
+                  ? t('term_reconnecting')
                   : cardTitle}
             </span>
           </button>
@@ -270,7 +273,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
                 )}
               >
                 <RotateCcw className="h-3 w-3" />
-                <span>{isCountdown ? t('reconnect_now') || '立即重试' : t('ws_reconnect') || '重新连接'}</span>
+                <span>{isCountdown ? t('reconnect_now') : t('ws_reconnect')}</span>
               </button>
             </>
           )}
@@ -293,8 +296,8 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
           type="button"
           onClick={() => setCollapsed(true)}
           className="absolute right-2 top-2 inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
-          title={t('common_hide') || '收起'}
-          aria-label={t('common_hide') || '收起'}
+          title={t('common_hide')}
+          aria-label={t('common_hide')}
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -355,7 +358,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
               className="h-7 px-2.5 text-[11px] font-medium gap-1.5"
             >
               <RefreshCw className="h-3 w-3 animate-spin" />
-              <span>{t('term_reconnecting') || '重连中'}</span>
+              <span>{t('term_reconnecting')}</span>
             </Button>
           ) : (
             <Button
@@ -370,8 +373,8 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
               <RotateCcw className="h-3 w-3" />
               <span>
                 {isCountdown
-                  ? t('reconnect_now') || '立即重试'
-                  : t('ws_reconnect') || '重新连接'}
+                  ? t('reconnect_now')
+                  : t('ws_reconnect')}
               </span>
               <kbd className="ml-0.5 rounded bg-primary-foreground/15 px-1 py-px font-mono text-[9px] leading-none">
                 ↵
@@ -387,7 +390,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
               className="h-7 px-2.5 text-[11px]"
               onClick={onCancelReconnect}
             >
-              {t('reconnect_cancel') || '取消'}
+              {t('reconnect_cancel')}
             </Button>
           )}
 
@@ -398,7 +401,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
               size="sm"
               className="h-7 px-2 text-[11px] gap-1"
               onClick={onEditServer}
-              title={t('db_edit_server') || '编辑配置'}
+              title={t('db_edit_server')}
             >
               <Settings2 className="h-3 w-3" />
             </Button>
@@ -412,7 +415,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
               className="h-7 px-2.5 text-[11px] text-muted-foreground hover:text-foreground"
               onClick={backHandler}
             >
-              {onCancel ? t('common_cancel') || '取消' : t('common_close') || '关闭'}
+              {onCancel ? t('common_cancel') : t('common_close')}
             </Button>
           )}
         </div>
@@ -435,7 +438,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
             text={
               <div className="flex flex-col items-center gap-1.5 mt-2">
                 <span className="text-sm font-semibold text-foreground">
-                  {t('tm_connecting') || '正在建立终端连接...'}
+                  {t('tm_connecting')}
                 </span>
                 <span className="text-xs text-muted-foreground font-mono truncate max-w-[280px]">
                   {targetLabel}
@@ -471,10 +474,10 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
               <div className="flex flex-col items-center gap-1.5 mt-2">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-500 text-xs font-medium">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                  <span>{t('term_reconnecting') || '正在重新连接...'}</span>
+                  <span>{t('term_reconnecting')}</span>
                 </div>
                 <span className="text-xs text-muted-foreground font-mono truncate max-w-[280px]">
-                  {reconnectAttempt ? `已尝试第 ${reconnectAttempt} 次自动重连` : targetLabel}
+                  {reconnectAttempt ? t('lock_dlg_reconnect_attempt', { count: reconnectAttempt }) : targetLabel}
                 </span>
               </div>
             }
@@ -510,7 +513,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-destructive shrink-0" />
             <span className="text-sm font-semibold text-foreground">
-              {t('tm_connection_failed') || '终端连接失败'}
+              {t('tm_connection_failed')}
             </span>
             <span className="text-xs text-muted-foreground font-mono truncate max-w-[220px]">
               {targetLabel}
@@ -530,7 +533,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
               onClick={onReconnect}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>{t('ws_reconnect') || '重新连接'} (Enter)</span>
+              <span>{t('ws_reconnect')} (Enter)</span>
             </Button>
 
             {onEditServer && (
@@ -541,7 +544,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
                 onClick={onEditServer}
               >
                 <Settings2 className="h-3.5 w-3.5" />
-                <span>{t('db_edit_server') || '编辑配置'}</span>
+                <span>{t('db_edit_server')}</span>
               </Button>
             )}
 
@@ -552,7 +555,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
                 className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
                 onClick={onCancel}
               >
-                {t('common_cancel') || '取消'}
+                {t('common_cancel')}
               </Button>
             )}
 
@@ -563,7 +566,7 @@ export const TerminalConnectionOverlay = memo(function TerminalConnectionOverlay
                 className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
                 onClick={onBack}
               >
-                {t('ws_back_to_dashboard') || '返回服务器列表'}
+                {t('ws_back_to_dashboard')}
               </Button>
             )}
           </div>

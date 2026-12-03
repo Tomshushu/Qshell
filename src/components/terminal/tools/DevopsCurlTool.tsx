@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Copy, Check, Terminal, Globe, FileCode, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/i18n";
 import { parseCurlCommand, type ParsedCurl } from "./tool-curl";
 
 interface DevopsCurlToolProps {
@@ -14,6 +15,7 @@ const SAMPLE_CURL = `curl -X POST "https://api.example.com/v1/deploy?env=product
   -d '{"service":"gateway","replicas":3,"canary":true}'`;
 
 export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
+  const { t, language } = useTranslation();
   const [cmd, setCmd] = useState(initialCmd.trim() || SAMPLE_CURL);
   const [parsed, setParsed] = useState<ParsedCurl>(() => parseCurlCommand(cmd));
   const [activeTab, setActiveTab] = useState<"structure" | "python" | "node">("structure");
@@ -22,7 +24,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
 
   useEffect(() => {
     setParsed(parseCurlCommand(cmd));
-  }, [cmd]);
+  }, [cmd, language]);
 
   const copyText = async (text: string, cb: (v: boolean) => void) => {
     if (!text) return;
@@ -41,7 +43,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
       <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-3 space-y-2">
         <div className="flex items-center justify-between">
           <label className="font-medium text-foreground flex items-center gap-1.5 text-xs">
-            <Terminal className="h-3.5 w-3.5 text-primary/80" /> cURL 命令输入
+            <Terminal className="h-3.5 w-3.5 text-primary/80" /> {t("dt_curl_input_label")}
           </label>
           <div className="flex items-center gap-1.5">
             <Button
@@ -50,7 +52,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
               className="h-6 text-[11px] px-2 border-black/10 dark:border-white/10 active:scale-[0.97] transition-all cursor-pointer"
               onClick={() => setCmd(SAMPLE_CURL)}
             >
-              载入示例
+              {t("dt_load_sample")}
             </Button>
             <Button
               variant="ghost"
@@ -58,7 +60,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
               className="h-6 text-[11px] px-2 text-muted-foreground hover:text-destructive active:scale-[0.97] transition-all cursor-pointer"
               onClick={() => setCmd("")}
             >
-              清空
+              {t("dt_clear")}
             </Button>
           </div>
         </div>
@@ -66,7 +68,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
         <textarea
           value={cmd}
           onChange={(e) => setCmd(e.target.value)}
-          placeholder="在此粘贴 cURL 命令行..."
+          placeholder={t("dt_curl_placeholder")}
           className="h-24 w-full resize-none rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground/40 outline-none focus:border-primary/40 leading-relaxed"
         />
       </div>
@@ -84,7 +86,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
                   : "text-muted-foreground hover:text-foreground hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
               }`}
             >
-              <Globe className="h-3.5 w-3.5" /> 结构化拆解
+              <Globe className="h-3.5 w-3.5" /> {t("dt_curl_tab_structure")}
             </button>
             <button
               type="button"
@@ -138,14 +140,14 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
               {parsed.queryParams.length > 0 && (
                 <div className="rounded-xl border border-border/60 bg-card/60 p-3 space-y-2">
                   <span className="font-semibold text-foreground text-xs">
-                    URL Query 参数 ({parsed.queryParams.length} 个)
+                    {t("dt_curl_query_params", { count: parsed.queryParams.length })}
                   </span>
                   <div className="rounded-lg border border-border/40 overflow-hidden font-mono text-xs">
                     <table className="w-full text-left">
                       <thead className="bg-muted/50 text-[10px] text-muted-foreground border-b border-border/40">
                         <tr>
-                          <th className="p-2 w-1/3">参数名 (Key)</th>
-                          <th className="p-2">参数值 (Value)</th>
+                          <th className="p-2 w-1/3">{t("dt_curl_col_key")}</th>
+                          <th className="p-2">{t("dt_curl_col_value")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/20">
@@ -164,7 +166,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
               {/* Headers 表格 */}
               <div className="rounded-xl border border-border/60 bg-card/60 p-3 space-y-2">
                 <span className="font-semibold text-foreground text-xs">
-                  请求头 Headers ({parsed.headers.length} 个)
+                  {t("dt_curl_headers", { count: parsed.headers.length })}
                 </span>
                 {parsed.headers.length > 0 ? (
                   <div className="rounded-lg border border-border/40 overflow-hidden font-mono text-xs max-h-48 overflow-y-auto">
@@ -187,7 +189,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
                   </div>
                 ) : (
                   <div className="text-muted-foreground/60 py-2 text-center text-xs">
-                    无自定义请求头
+                    {t("dt_curl_no_headers")}
                   </div>
                 )}
               </div>
@@ -197,7 +199,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
                 <div className="rounded-xl border border-border/60 bg-card/60 p-3 space-y-2">
                   <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
                     <span className="font-semibold text-foreground text-xs">
-                      请求体 Body ({parsed.bodyType.toUpperCase()})
+                      {t("dt_curl_body", { type: parsed.bodyType.toUpperCase() })}
                     </span>
                     <Button
                       variant="ghost"
@@ -206,7 +208,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
                       onClick={() => copyText(parsed.formattedBody || parsed.body || "", setCopiedBody)}
                     >
                       {copiedBody ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                      复制 Body
+                      {t("dt_curl_copy_body")}
                     </Button>
                   </div>
                   <pre className="rounded-lg bg-muted/30 p-2.5 font-mono text-xs text-foreground/90 whitespace-pre-wrap max-h-60 overflow-y-auto leading-relaxed">
@@ -220,7 +222,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
             <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-2">
               <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
                 <span className="font-medium text-foreground">
-                  {activeTab === "python" ? "Python requests 代码:" : "Node.js fetch 代码:"}
+                  {activeTab === "python" ? t("dt_curl_python_code") : t("dt_curl_node_code")}
                 </span>
                 <Button
                   variant="outline"
@@ -234,7 +236,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
                   }
                 >
                   {copiedCode ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                  复制代码
+                  {t("dt_curl_copy_code")}
                 </Button>
               </div>
               <pre className="rounded-lg bg-background/80 p-3 font-mono text-xs text-foreground/90 whitespace-pre-wrap max-h-80 overflow-y-auto leading-relaxed">
@@ -246,7 +248,7 @@ export function DevopsCurlTool({ initialCmd = "" }: DevopsCurlToolProps) {
       ) : (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-destructive space-y-1">
           <div className="flex items-center gap-1.5 font-semibold">
-            <AlertCircle className="h-4 w-4" /> 无法解析该 cURL 命令
+            <AlertCircle className="h-4 w-4" /> {t("dt_curl_parse_failed")}
           </div>
           <p className="text-[11px] text-muted-foreground">{parsed.error}</p>
         </div>

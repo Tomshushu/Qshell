@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/i18n";
 import {
   buildBinaryDiffRow,
   scanBinaryBuffersSummary,
@@ -85,6 +86,7 @@ function TextSideBySideDiffViewer({
   onUpdateLeftText,
   onSwitchToEdit,
 }: SideBySideDiffViewerProps) {
+  const { t } = useTranslation();
   const [copiedLeft, setCopiedLeft] = useState(false);
   const [copiedRight, setCopiedRight] = useState(false);
   const [wrapLines, setWrapLines] = useState<boolean>(loadWrapLinesPreference);
@@ -431,17 +433,17 @@ function TextSideBySideDiffViewer({
         <div className="flex items-center gap-2">
           <span className="flex items-center gap-1.5 font-semibold text-foreground text-xs">
             <GitCompare className="h-3.5 w-3.5 text-primary" />
-            <span>并排差异比对 (Side-by-Side)</span>
+            <span>{t("dt_diff_title")}</span>
           </span>
 
           {diffResult.isIdentical ? (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
               <CheckCircle2 className="h-3 w-3" />
-              <span>两边完全一致</span>
+              <span>{t("dt_diff_identical")}</span>
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
-              <span>{diffResult.diffCount} 处差异</span>
+              <span>{t("dt_diff_count", { count: diffResult.diffCount })}</span>
             </span>
           )}
 
@@ -452,7 +454,7 @@ function TextSideBySideDiffViewer({
                 size="sm"
                 className="h-6 w-6 p-0 hover:text-foreground cursor-pointer"
                 onClick={() => scrollToChunk(activeChunkIndex - 1)}
-                title="跳转到上一处差异"
+                title={t("dt_diff_prev")}
               >
                 <ChevronUp className="h-3.5 w-3.5" />
               </Button>
@@ -464,7 +466,7 @@ function TextSideBySideDiffViewer({
                 size="sm"
                 className="h-6 w-6 p-0 hover:text-foreground cursor-pointer"
                 onClick={() => scrollToChunk(activeChunkIndex + 1)}
-                title="跳转到下一处差异"
+                title={t("dt_diff_next")}
               >
                 <ChevronDown className="h-3.5 w-3.5" />
               </Button>
@@ -481,10 +483,10 @@ function TextSideBySideDiffViewer({
               wrapLines ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
             )}
             onClick={handleToggleWrap}
-            title="切换代码自动换行（默认自动换行，完整保留编辑区排版）"
+            title={t("dt_diff_wrap_title")}
           >
             <WrapText className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">换行</span>
+            <span className="hidden sm:inline">{t("dt_diff_wrap")}</span>
           </Button>
 
           <Button
@@ -492,10 +494,10 @@ function TextSideBySideDiffViewer({
             size="sm"
             className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer gap-1"
             onClick={handleSwap}
-            title="左右两侧内容互换"
+            title={t("dt_diff_swap_title")}
           >
             <ArrowLeftRight className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">互换</span>
+            <span className="hidden sm:inline">{t("dt_diff_swap")}</span>
           </Button>
 
           <Button
@@ -503,10 +505,10 @@ function TextSideBySideDiffViewer({
             size="sm"
             className="h-7 px-2 text-xs text-primary hover:text-primary cursor-pointer gap-1"
             onClick={handleApplyAll}
-            title="将左侧全部内容覆写同步到右侧"
+            title={t("dt_diff_apply_all_title")}
           >
             <ArrowRight className="h-3.5 w-3.5" />
-            <span>全量同步</span>
+            <span>{t("dt_diff_apply_all")}</span>
           </Button>
 
           {onSwitchToEdit && (
@@ -515,10 +517,10 @@ function TextSideBySideDiffViewer({
               size="sm"
               className="h-7 px-2.5 text-xs gap-1 font-medium cursor-pointer shadow-2xs ml-1"
               onClick={onSwitchToEdit}
-              title="返回编辑模式修改文本"
+              title={t("dt_diff_back_edit_title")}
             >
               <Edit3 className="h-3.5 w-3.5" />
-              <span>返回编辑</span>
+              <span>{t("dt_diff_back_edit")}</span>
             </Button>
           )}
         </div>
@@ -533,7 +535,7 @@ function TextSideBySideDiffViewer({
             <div className="flex items-center gap-2">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500" />
               <span className="font-mono text-foreground/90 font-medium">
-                {formatBytes(diffResult.leftByteSize)} · {diffResult.leftLineCount} 行
+                {t("dt_diff_size_lines", { size: formatBytes(diffResult.leftByteSize), lines: diffResult.leftLineCount })}
               </span>
             </div>
             <div className="flex items-center gap-1">
@@ -541,7 +543,7 @@ function TextSideBySideDiffViewer({
                 type="button"
                 onClick={handleCopyLeft}
                 className="hover:text-foreground p-0.5 rounded cursor-pointer"
-                title="复制左侧文本"
+                title={t("dt_diff_copy_left")}
               >
                 {copiedLeft ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
               </button>
@@ -594,7 +596,7 @@ function TextSideBySideDiffViewer({
                           type="button"
                           onClick={() => handleApplyChunk(chunk)}
                           className="h-4 w-4 inline-flex items-center justify-center rounded text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 active:scale-90 transition-transform cursor-pointer"
-                          title="将此差异块应用同步到右侧 (▶)"
+                          title={t("dt_diff_apply_chunk")}
                         >
                           <Play className="h-2.5 w-2.5 fill-current" />
                         </button>
@@ -676,7 +678,7 @@ function TextSideBySideDiffViewer({
             <div className="flex items-center gap-2">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
               <span className="font-mono text-foreground/90 font-medium">
-                {formatBytes(diffResult.rightByteSize)} · {diffResult.rightLineCount} 行
+                {t("dt_diff_size_lines", { size: formatBytes(diffResult.rightByteSize), lines: diffResult.rightLineCount })}
               </span>
             </div>
             <div className="flex items-center gap-1">
@@ -684,7 +686,7 @@ function TextSideBySideDiffViewer({
                 type="button"
                 onClick={handleCopyRight}
                 className="hover:text-foreground p-0.5 rounded cursor-pointer"
-                title="复制右侧文本"
+                title={t("dt_diff_copy_right")}
               >
                 {copiedRight ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
               </button>
@@ -886,6 +888,7 @@ function BinarySideBySideDiffViewer({
   leftBinaryChunked,
   rightBinaryChunked,
 }: SideBySideDiffViewerProps) {
+  const { t } = useTranslation();
   const [summary, setSummary] = useState<BinaryDiffSummary | null>(null);
   const [windowBuffers, setWindowBuffers] = useState<{
     left: Uint8Array;
@@ -1143,7 +1146,7 @@ function BinarySideBySideDiffViewer({
         <div className="flex flex-wrap items-center gap-2">
           <span className="flex items-center gap-1.5 font-semibold text-foreground text-xs">
             <Binary className="h-3.5 w-3.5 text-primary" />
-            <span>二进制差异比对 (Hex Diff)</span>
+            <span>{t("dt_bin_diff_title")}</span>
           </span>
 
           {summary && (
@@ -1154,30 +1157,39 @@ function BinarySideBySideDiffViewer({
                     <CheckCircle2 className="h-3 w-3" />
                     <span>
                       {totalLeft === totalRight
-                        ? "当前窗口一致"
-                        : "当前窗口一致（总大小不同）"}
+                        ? t("dt_bin_window_identical")
+                        : t("dt_bin_window_identical_diff_size")}
                     </span>
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full tabular-nums">
-                    <span>当前窗口差异 {summary.diffBytes} B</span>
+                    <span>{t("dt_bin_window_diff_bytes", { bytes: summary.diffBytes })}</span>
                   </span>
                 )
               ) : isFullIdentical ? (
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
                   <CheckCircle2 className="h-3 w-3" />
-                  <span>两边完全一致</span>
+                  <span>{t("dt_diff_identical")}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full tabular-nums">
-                  <span>差异 {summary.diffBytes} B</span>
+                  <span>{t("dt_bin_diff_bytes", { bytes: summary.diffBytes })}</span>
                 </span>
               )}
 
               <span className="text-[11px] text-muted-foreground font-mono tabular-nums">
                 {isPartialWindow
-                  ? `窗口 (${formatBytes(windowMaxLen)}) 相同: ${summary.equalBytes} B (${formatBytes(summary.equalBytes)}) · 差异: ${summary.diffBytes} B`
-                  : `相同: ${summary.equalBytes} B (${formatBytes(summary.equalBytes)}) · 差异: ${summary.diffBytes} B`}
+                  ? t("dt_bin_summary_window", {
+                      windowSize: formatBytes(windowMaxLen),
+                      equalBytes: summary.equalBytes,
+                      equalFormatted: formatBytes(summary.equalBytes),
+                      diffBytes: summary.diffBytes,
+                    })
+                  : t("dt_bin_summary_full", {
+                      equalBytes: summary.equalBytes,
+                      equalFormatted: formatBytes(summary.equalBytes),
+                      diffBytes: summary.diffBytes,
+                    })}
               </span>
             </>
           )}
@@ -1199,7 +1211,7 @@ function BinarySideBySideDiffViewer({
             )}
           >
             <Filter className="h-3.5 w-3.5" />
-            <span>仅显示差异</span>
+            <span>{t("dt_bin_only_diffs")}</span>
           </Button>
 
           <Button
@@ -1211,7 +1223,7 @@ function BinarySideBySideDiffViewer({
             className="h-7 px-2 text-xs gap-1 cursor-pointer"
           >
             <ChevronDown className="h-3.5 w-3.5" />
-            <span>下一处差异</span>
+            <span>{t("dt_bin_next_diff")}</span>
           </Button>
 
           {totalPages > 0 && (
@@ -1223,7 +1235,7 @@ function BinarySideBySideDiffViewer({
                 className="h-6 w-6 p-0 cursor-pointer"
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={safePage <= 0}
-                aria-label="上一页"
+                aria-label={t("dt_bin_prev_page")}
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </Button>
@@ -1237,7 +1249,7 @@ function BinarySideBySideDiffViewer({
                 className="h-6 w-6 p-0 cursor-pointer"
                 onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                 disabled={safePage >= totalPages - 1}
-                aria-label="下一页"
+                aria-label={t("dt_bin_next_page")}
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </Button>
@@ -1250,7 +1262,7 @@ function BinarySideBySideDiffViewer({
       {hasChunked && maxTotalSize > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-3 py-1 text-[11px]">
           <span className="font-mono text-muted-foreground tabular-nums">
-            分段偏移: {windowRangeLabel}
+            {t("dt_bin_segment_offset", { range: windowRangeLabel })}
           </span>
           <div className="flex items-center gap-1">
             <Button
@@ -1262,7 +1274,7 @@ function BinarySideBySideDiffViewer({
               disabled={loading || windowOffset <= 0}
             >
               <ChevronLeft className="h-3 w-3" />
-              <span>上一分段</span>
+              <span>{t("dt_bin_prev_segment")}</span>
             </Button>
             <Button
               type="button"
@@ -1272,7 +1284,7 @@ function BinarySideBySideDiffViewer({
               onClick={() => updateWindowOffset((o) => o + BINARY_WINDOW_BYTES)}
               disabled={loading || windowOffset + BINARY_WINDOW_BYTES >= maxTotalSize}
             >
-              <span>下一分段</span>
+              <span>{t("dt_bin_next_segment")}</span>
               <ChevronRight className="h-3 w-3" />
             </Button>
           </div>
@@ -1286,16 +1298,30 @@ function BinarySideBySideDiffViewer({
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500" />
             <span className="font-mono text-foreground/90 font-medium tabular-nums">
               {isPartialWindow
-                ? `左侧总大小: ${formatBytes(totalLeft)} (${totalLeft} B) · 当前窗口: ${formatBytes(summary.totalLeft)}`
-                : `左侧: ${formatBytes(totalLeft)} (${totalLeft} B)`}
+                ? t("dt_bin_left_total_window", {
+                    totalFormatted: formatBytes(totalLeft),
+                    totalBytes: totalLeft,
+                    windowFormatted: formatBytes(summary.totalLeft),
+                  })
+                : t("dt_bin_left_total", {
+                    totalFormatted: formatBytes(totalLeft),
+                    totalBytes: totalLeft,
+                  })}
             </span>
           </div>
           <div className="flex items-center gap-2 px-3 py-1">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
             <span className="font-mono text-foreground/90 font-medium tabular-nums">
               {isPartialWindow
-                ? `右侧总大小: ${formatBytes(totalRight)} (${totalRight} B) · 当前窗口: ${formatBytes(summary.totalRight)}`
-                : `右侧: ${formatBytes(totalRight)} (${totalRight} B)`}
+                ? t("dt_bin_right_total_window", {
+                    totalFormatted: formatBytes(totalRight),
+                    totalBytes: totalRight,
+                    windowFormatted: formatBytes(summary.totalRight),
+                  })
+                : t("dt_bin_right_total", {
+                    totalFormatted: formatBytes(totalRight),
+                    totalBytes: totalRight,
+                  })}
             </span>
           </div>
         </div>
@@ -1310,19 +1336,21 @@ function BinarySideBySideDiffViewer({
         >
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
           <span>
-            正在执行二进制字节比对{progressPct !== null ? ` (${progressPct}%)` : "..."}
+            {progressPct !== null
+              ? t("dt_bin_comparing_pct", { pct: progressPct })
+              : t("dt_bin_comparing")}
           </span>
         </div>
       ) : error ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-xs text-destructive">
           <AlertCircle className="h-5 w-5" />
-          <span>二进制比对失败: {error}</span>
+          <span>{t("dt_bin_compare_failed", { error })}</span>
         </div>
       ) : pageRows.length === 0 ? (
         <div className="flex flex-1 items-center justify-center p-8 text-xs text-muted-foreground">
           {onlyDifferences
-            ? "未发现字节差异，所有内容均一致"
-            : "文件内容为空（0 字节）"}
+            ? t("dt_bin_no_diffs")
+            : t("dt_bin_empty_file")}
         </div>
       ) : (
         <div

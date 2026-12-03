@@ -1,3 +1,5 @@
+import { translate } from "@/i18n";
+
 /**
  * 进制转换与整数大小端算法引擎
  */
@@ -106,7 +108,7 @@ export function convertRadix(input: string, base?: number): RadixConvertResult {
   if (!trimmed) {
     return {
       valid: false,
-      error: "请输入需要转换的数值",
+      error: translate("dt_radix_err_empty"),
       bigIntValue: null,
       decimal: "",
       hexUpper: "",
@@ -122,7 +124,7 @@ export function convertRadix(input: string, base?: number): RadixConvertResult {
   if (bi === null) {
     return {
       valid: false,
-      error: "无效的数值格式，无法解析",
+      error: translate("dt_radix_err_invalid"),
       bigIntValue: null,
       decimal: "",
       hexUpper: "",

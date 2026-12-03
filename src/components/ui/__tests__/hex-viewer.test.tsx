@@ -1,11 +1,13 @@
+import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
-  render,
+  render as rtlRender,
   screen,
   fireEvent,
   waitFor,
   cleanup,
 } from "@testing-library/react";
+import { I18nProvider } from "@/i18n/i18n-provider";
 import {
   HexViewer,
   formatHexLine,
@@ -13,6 +15,9 @@ import {
   parseOffsetInput,
   parseHexPattern,
 } from "../hex-viewer";
+
+const render = (ui: React.ReactElement) =>
+  rtlRender(<I18nProvider>{ui}</I18nProvider>);
 
 describe("HexViewer helpers", () => {
   it("decodes printable ASCII and masks control/non-ASCII bytes", () => {

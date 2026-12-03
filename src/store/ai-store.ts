@@ -33,6 +33,7 @@ import {
   isLikelyShellCommand,
 } from '@/services/ai/ai-client'
 import { useAppStore } from '@/store'
+import { translate } from '@/i18n'
 import { backend } from '@/services/api'
 import {
   resolveProbePlan,
@@ -87,7 +88,8 @@ export function sanitizeMessageForStorage(msg: AIAssistantMessage): AIAssistantM
         ...msg.executionCard,
         output:
           msg.executionCard.output.slice(0, MAX_EXECUTION_CARD_OUTPUT_LENGTH) +
-          '\n\n... [输出超出 8KB，已自动截断以节省本地存储空间] ...',
+          '\n\n' +
+          translate('ai_ui_output_truncated_8kb'),
       },
     }
   }
@@ -225,7 +227,7 @@ export function autoSyncCurrentSession(
     return { updatedSessions: sessions, activeId: currentId || '' }
   }
   const firstUserMsg = messages.find((m) => m.role === 'user')
-  const title = (firstUserMsg?.content.trim().slice(0, 36) || '新会话').replace(/\n+/g, ' ')
+  const title = (firstUserMsg?.content.trim().slice(0, 36) || translate('ai_ui_new_session_title')).replace(/\n+/g, ' ')
   const now = Date.now()
 
   let activeId = currentId
@@ -455,7 +457,7 @@ function loadSavedConfiguredProviders(fallbackSettings: AISettings): ConfiguredP
     const initialProvider: ConfiguredProvider = {
       id: `prov_${fallbackSettings.provider}_${Date.now()}`,
       provider: fallbackSettings.provider,
-      name: preset?.name || fallbackSettings.provider,
+      name: (preset?.nameKey ? translate(preset.nameKey) : preset?.name) || fallbackSettings.provider,
       protocol: fallbackSettings.protocol || preset?.protocol || 'openai',
       baseUrl: fallbackSettings.baseUrl || preset?.defaultBaseUrl || '',
       apiKey: fallbackSettings.apiKey || '',
@@ -715,7 +717,7 @@ async function buildExecutionCard(
     if (backend?.ssh?.execute && activeConnId) {
       try {
         const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('执行超时 (10s)')), 10000),
+          setTimeout(() => reject(new Error(translate('ai_ui_exec_timeout_10s'))), 10000),
         )
         const autoExecRes = await Promise.race([
           backend.ssh.execute(activeConnId, safeCmd),
@@ -723,7 +725,7 @@ async function buildExecutionCard(
         ])
         autoOutput = (autoExecRes.stdout || autoExecRes.stderr || '').trim()
       } catch (e) {
-        autoOutput = (e as Error)?.message || '自动只读探测执行异常'
+        autoOutput = (e as Error)?.message || translate('ai_ui_auto_probe_error')
       }
     } else if (backend?.ssh?.batchExecute) {
       // 无终端会话：后端用已保存凭据自动建连采样（多台主机且未指定目标时不盲目猜测）
@@ -736,15 +738,15 @@ async function buildExecutionCard(
           const item = batchRes?.items?.[0]
           autoOutput = (item?.stdout || item?.stderr || item?.error || '').trim()
         } catch (e) {
-          autoOutput = (e as Error)?.message || '自动只读探测执行异常'
+          autoOutput = (e as Error)?.message || translate('ai_ui_auto_probe_error')
         }
       } else {
         autoOutput = isDangerMode
-          ? '（危险模式：当前环境未连接 SSH 执行引擎，命令未执行）'
-          : '（已通过严格只读白名单校验，就绪待执行）'
+          ? translate('ai_ui_danger_no_ssh_engine')
+          : translate('ai_ui_readonly_verified_ready')
       }
     } else {
-      autoOutput = '（已通过严格只读白名单校验，就绪待执行）'
+      autoOutput = translate('ai_ui_readonly_verified_ready')
     }
 
     const autoSummary = generateExecutionSummary(safeCmd, autoOutput)
@@ -755,8 +757,8 @@ async function buildExecutionCard(
       decision,
       status: 'executed',
       output: autoOutput || (isDangerMode
-        ? '⚡ 危险模式命令已自动执行'
-        : '⚡ 安全只读指令已完成内核执行采样'),
+        ? translate('ai_ui_danger_auto_executed')
+        : translate('ai_ui_readonly_sampled')),
       summary: autoSummary,
       ...(decision.isDangerous
         ? { dangerPreview: decision.preview, dangerAudited: true }
@@ -906,7 +908,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       }
       return models
     } catch (err: unknown) {
-      const msg = (err as Error)?.message || '拉取模型列表失败'
+      const msg = (err as Error)?.message || translate('ai_fetch_models_failed')
       set({ isFetchingModels: false, fetchModelsError: msg })
       throw err
     }
@@ -933,7 +935,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       provider: providerData.provider,
       name:
         providerData.name?.trim() ||
-        preset?.name ||
+        (preset?.nameKey ? translate(preset.nameKey) : preset?.name) ||
         providerData.provider,
       protocol: providerData.protocol || preset?.protocol || 'openai',
       baseUrl: providerData.baseUrl ?? (preset?.defaultBaseUrl || ''),
@@ -1081,7 +1083,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
   testConfiguredProvider: async (id: string) => {
     const providers = get().configuredProviders
     const target = providers.find((p) => p.id === id)
-    if (!target) return { success: false, error: '未找到提供商' }
+    if (!target) return { success: false, error: translate('ai_cfg_provider_not_found') }
 
     set({ testingProviderId: id })
     const res = await testConnection({
@@ -1161,7 +1163,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       assistantMode: 'agent',
     })
 
-    const prompt = `请帮我诊断分析以下终端报错日志，定位根因并给出排查解决建议：\n\`\`\`\n${text}\n\`\`\``
+    const prompt = translate('ai_ui_diagnose_prompt', { text })
     void get().sendAssistantMessage(prompt, { ...context, selectedText: text })
   },
 
@@ -1178,7 +1180,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       assistantMode: 'agent',
     })
 
-    const prompt = `请帮我拆解并解析以下 Shell 复合指令的执行流程与管道逻辑：\n\`\`\`bash\n${text}\n\`\`\``
+    const prompt = translate('ai_ui_explain_shell_prompt', { text })
     void get().sendAssistantMessage(prompt, {
       ...context,
       selectedText: text,
@@ -1212,7 +1214,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     if (settings.provider !== 'ollama' && (!settings.apiKey || !settings.apiKey.trim())) {
       set({
         isDiagnosing: false,
-        diagnosisError: '尚未配置 API 访问密钥，请前往 [设置 ➔ AI 运维] 填入对应模型的 API Key。',
+        diagnosisError: translate('ai_ui_api_key_missing_err'),
       })
       return
     }
@@ -1224,7 +1226,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     } catch (err: unknown) {
       set({
         isDiagnosing: false,
-        diagnosisError: (err as Error)?.message || '诊断过程中发生错误',
+        diagnosisError: (err as Error)?.message || translate('ai_ui_diagnosis_error_fallback'),
       })
     }
   },
@@ -1248,7 +1250,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     if (settings.provider !== 'ollama' && (!settings.apiKey || !settings.apiKey.trim())) {
       set({
         isGeneratingCommand: false,
-        commandGenerationError: '尚未配置 API 访问密钥，请前往 [设置 ➔ AI 运维] 填入对应模型的 API Key。',
+        commandGenerationError: translate('ai_ui_api_key_missing_err'),
       })
       return
     }
@@ -1260,7 +1262,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     } catch (err: unknown) {
       set({
         isGeneratingCommand: false,
-        commandGenerationError: (err as Error)?.message || '生成命令失败',
+        commandGenerationError: (err as Error)?.message || translate('ai_ui_generate_command_failed'),
       })
     }
   },
@@ -1628,7 +1630,11 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
               : toolsList
                   .map(
                     (t, idx) =>
-                      `=== [第 ${idx + 1} 步排查采样] ${t.command} ===\n${t.output}`,
+                      translate('ai_ui_agent_probe_step_header', {
+                        step: idx + 1,
+                        command: t.command,
+                        output: t.output,
+                      }),
                   )
                   .join('\n\n')
 
@@ -1643,10 +1649,10 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
             command: combinedCommand,
             explanation:
               primaryTool.explanation ||
-              `Agent 自主执行了 ${toolsList.length} 轮只读排查指令`,
+              translate('ai_ui_agent_auto_probed_summary', { count: toolsList.length }),
             decision,
             status: 'executed',
-            output: combinedOutput || '⚡ 安全只读指令已完成内核执行采样',
+            output: combinedOutput || translate('ai_ui_readonly_sampled'),
             summary: autoSummary,
             ...(decision.isDangerous
               ? { dangerPreview: decision.preview, dangerAudited: true }
@@ -1696,7 +1702,9 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
         const errorMsg: AIAssistantMessage = {
           id: `msg_err_${Date.now()}`,
           role: 'assistant',
-          content: `⚠️ **AI 响应异常**：${(err as Error)?.message || '未能连接到模型接口'}\n\n请检查「设置 -> AI 运维」中当前提供商的 API Key、Base URL 及网络连通性。`,
+          content: translate('ai_ui_response_error_msg', {
+            error: (err as Error)?.message || translate('ai_ui_connect_model_failed'),
+          }),
           createdAt: Date.now(),
           mode: assistantMode,
           status: 'error',
@@ -1727,11 +1735,13 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
 
       // 若为指令拆解意图，直接装配离线乐高积木流转卡片
       if (isExplainShellIntent && pipelineExplainResult) {
-        const replyContent =
-          `已为你完成 **${pipelineExplainResult.steps.length} 步** 复合指令与管道流转拆解：\n\n` +
-          `> 💡 **业务总结**：${pipelineExplainResult.summary}\n` +
-          `> 🛡️ **安全风险**：${pipelineExplainResult.hasDestructiveRisk ? '⚠️ 包含修改或删除操作' : '纯只读安全处理 (0 生产风险)'}\n\n` +
-          `详细步骤请见下方 **乐高积木流转卡片**。`
+        const replyContent = translate('ai_ui_offline_explain_reply', {
+          count: pipelineExplainResult.steps.length,
+          summary: pipelineExplainResult.summary,
+          risk: pipelineExplainResult.hasDestructiveRisk
+            ? translate('ai_ui_offline_explain_risk_destructive')
+            : translate('ai_ui_offline_explain_risk_safe'),
+        })
 
         const assistantMsg: AIAssistantMessage = {
           id: assistantMsgId,
@@ -1784,101 +1794,109 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
             const probeRes = await executeSafeProbe(probePlan.targetServers, probePlan.metric, abortController.signal)
             replyContent = formatProbeReportForAI(probeRes, probePlan.targetExplanation)
           } catch (e) {
-            replyContent = `### 🩺 服务器状态排查\n\n执行只读探针异常: ${(e as Error)?.message || '未知错误'}`
+            replyContent = translate('ai_ui_offline_probe_error', {
+              error: (e as Error)?.message || translate('ai_ui_unknown_error'),
+            })
           }
         } else {
-          replyContent = `### 🩺 服务器状态排查提示\n\n已识别排查目标：${probePlan.targetExplanation || '指定服务器'}。\n当前处于**本地离线规则模式**且未检测到本地 SSH 终端通道支持。如需执行服务器真实指标巡检，请先建立 SSH 连接或在「设置 -> AI 运维」中配置大模型。`
+          replyContent = translate('ai_ui_offline_probe_no_ssh', {
+            target: probePlan.targetExplanation || translate('ai_ui_specified_server_fallback'),
+          })
         }
         commands = []
-      } else if (content.includes('连接') || content.includes('超时') || content.includes('timeout')) {
-        replyContent = `### 🔍 SSH 连接超时排查指南
-实例无法连接或 Connection timed out 通常由以下原因导致：
-1. **安全组 / 防火墙未放行**：请确认云控制台安全组入方向是否允许对应端口（默认 TCP 22）。
-2. **sshd 守护进程未运行**：可在物理机或 VNC 控制台检查服务状态。
-3. **网络路由不可达**：检查本地公网出口与服务器公网 IP 是否路由畅通。
-
-建议在终端执行以下排查命令：`
+      } else if (
+        content.includes('连接') ||
+        content.includes('超时') ||
+        /timeout|connect/i.test(content)
+      ) {
+        const targetIpPlaceholder = translate('ai_ui_target_ip_placeholder')
+        const pingCmd = `ping -c 4 ${targetIpPlaceholder}`
+        const ncCmd = `nc -zv -w 3 ${targetIpPlaceholder} 22`
+        replyContent = translate('ai_ui_offline_ssh_timeout_reply')
         commands = [
           {
-            command: 'ping -c 4 <目标IP>',
-            explanation: '探测网络层连通性与丢包率',
-            risk: { level: 'safe', command: 'ping -c 4 <目标IP>', reasons: [], isBlocked: false },
+            command: pingCmd,
+            explanation: translate('ai_ui_offline_ping_expl'),
+            risk: { level: 'safe', command: pingCmd, reasons: [], isBlocked: false },
           },
           {
-            command: 'nc -zv -w 3 <目标IP> 22',
-            explanation: '探测远程 SSH 端口 22 是否开放并接受握手',
-            risk: { level: 'safe', command: 'nc -zv -w 3 <目标IP> 22', reasons: [], isBlocked: false },
+            command: ncCmd,
+            explanation: translate('ai_ui_offline_nc_expl'),
+            risk: { level: 'safe', command: ncCmd, reasons: [], isBlocked: false },
           },
           {
             command: 'sudo systemctl status sshd',
-            explanation: '在服务器控制台查看 SSH 服务运行状态',
+            explanation: translate('ai_ui_offline_sshd_expl'),
             risk: { level: 'safe', command: 'sudo systemctl status sshd', reasons: [], isBlocked: false },
           },
         ]
-      } else if (content.includes('磁盘') || content.includes('空间') || content.includes('清理')) {
-        replyContent = `### 💾 磁盘空间清理与大文件排查
-当 Linux 系统根目录或数据盘利用率达到 100% 时，会导致服务无法写入日志或崩溃：
-1. **查看磁盘分区占用**：使用 \`df -h\` 查看满载的分区。
-2. **安全定位大目录**：使用有深度限制的 \`du\` 检索体积最大的目录，严禁全盘无界递归。
-3. **安全清理**：优先截断正在写入的日志文件，避免直接删除导致句柄未释放。`
+      } else if (
+        content.includes('磁盘') ||
+        content.includes('空间') ||
+        content.includes('清理') ||
+        /disk|space|clean/i.test(content)
+      ) {
+        replyContent = translate('ai_ui_offline_disk_reply')
         commands = [
           {
             command: 'df -hT',
-            explanation: '查看所有磁盘挂载点使用容量与文件系统类型',
+            explanation: translate('ai_ui_offline_df_expl'),
             risk: { level: 'safe', command: 'df -hT', reasons: [], isBlocked: false },
           },
           {
             command: 'du -h --max-depth=1 /var/log 2>/dev/null | sort -rh | head -n 10',
-            explanation: '找出 /var/log 目录下体积最大的前 10 个子目录（限制深度=1，避免 I/O 卡死）',
+            explanation: translate('ai_ui_offline_du_expl'),
             risk: { level: 'safe', command: 'du -h --max-depth=1 /var/log 2>/dev/null | sort -rh | head -n 10', reasons: [], isBlocked: false },
           },
           {
             command: 'sudo journalctl --vacuum-size=200M',
-            explanation: '清理 systemd 日志，只保留最近 200MB',
-            risk: { level: 'notice', command: 'sudo journalctl --vacuum-size=200M', reasons: ['修改系统日志保留大小'], isBlocked: false },
+            explanation: translate('ai_ui_offline_journal_expl'),
+            risk: {
+              level: 'notice',
+              command: 'sudo journalctl --vacuum-size=200M',
+              reasons: [translate('ai_ui_offline_journal_reason')],
+              isBlocked: false,
+            },
           },
         ]
-      } else if (content.includes('端口') || content.includes('占用')) {
-        replyContent = `### 🔌 端口占用排查与释放方案
-如果启动服务提示 \`Address already in use\`，请按如下流程排查并释放占用端口：`
+      } else if (
+        content.includes('端口') ||
+        content.includes('占用') ||
+        /\bport\b|listen/i.test(content)
+      ) {
+        replyContent = translate('ai_ui_offline_port_reply')
         commands = [
           {
             command: 'sudo lsof -i :8080',
-            explanation: '查看占用指定端口（如 8080）的进程 PID 及程序名称',
+            explanation: translate('ai_ui_offline_lsof_expl'),
             risk: { level: 'safe', command: 'sudo lsof -i :8080', reasons: [], isBlocked: false },
           },
           {
             command: 'sudo ss -tulpn | grep :8080',
-            explanation: '使用 ss 高性能内核套接字工具查看端口监听详情',
+            explanation: translate('ai_ui_offline_ss_expl'),
             risk: { level: 'safe', command: 'sudo ss -tulpn | grep :8080', reasons: [], isBlocked: false },
           },
         ]
-      } else if (content.includes('诊断') || content.includes('报错') || content.includes('error') || content.includes('failed')) {
-        replyContent = `### 🔍 终端报错日志排障建议
-根据您选中的终端日志内容，建议按以下标准排查步骤进行定位：
-1. **确认服务进程与错误退出码**：检查最近崩溃或退出的核心守护进程。
-2. **检索完整上下文日志堆栈**：单一报错行往往由前序异常诱发，需结合 systemd 或 dmesg 查看前序堆栈。
-3. **安全排查命令推荐**：`
+      } else if (
+        content.includes('诊断') ||
+        content.includes('报错') ||
+        /diagnos|error|failed/i.test(content)
+      ) {
+        replyContent = translate('ai_ui_offline_diag_reply')
         commands = [
           {
             command: 'journalctl -xe --no-pager | tail -n 40',
-            explanation: '查看 systemd 核心服务最近 40 行系统详细报错上下文',
+            explanation: translate('ai_ui_offline_journalctl_expl'),
             risk: { level: 'safe', command: 'journalctl -xe --no-pager | tail -n 40', reasons: [], isBlocked: false },
           },
           {
             command: 'dmesg -T --level=err,warn | tail -n 20',
-            explanation: '检索内核级告警与 OOM 内存溢出终止记录',
+            explanation: translate('ai_ui_offline_dmesg_expl'),
             risk: { level: 'safe', command: 'dmesg -T --level=err,warn | tail -n 20', reasons: [], isBlocked: false },
           },
         ]
       } else {
-        replyContent = `您好！针对您的问题：「**${content}**」
-
-当前处于 **本地离线规则模式**（未接入大模型），本地规则仅收录了基础的服务器连接与常见高频排障指南。
-
-作为 **Qshell 运维小助手**，我主要专注于 Linux 服务器运维、终端排障分析与 Shell 命令编写。
-
-💡 若需进行自由开放式问答、解决复杂故障或体验全能 Agent 深度推理，可在「设置 -> AI 运维」中配置模型 API Key（支持 DeepSeek、通义千问、Kimi 或 100% 离线的本地 Ollama）。`
+        replyContent = translate('ai_ui_offline_default_reply', { content })
         commands = []
       }
 
@@ -1950,7 +1968,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       const rejectedCard: AIAssistantExecutionCard = {
         ...card,
         status: 'rejected',
-        error: '当前为「只读问答」模式，执行命令已被禁止。请在设置中切换执行模式。',
+        error: translate('ai_ui_exec_disabled_err'),
       }
       set({
         assistantMessages: assistantMessages.map((m) =>
@@ -2048,12 +2066,12 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       // 纯前端/无桌面引擎时保留原有的轻量模拟输出
       if (!backend?.ssh?.execute && !backend?.ssh?.batchExecute) {
         await new Promise((r) => setTimeout(r, 50))
-        return { stdout: `[只读执行]\n$ ${cmd}\n(执行完成)`, stderr: '', exitCode: 0 }
+        return { stdout: translate('ai_ui_mock_readonly_exec', { cmd }), stderr: '', exitCode: 0 }
       }
 
       if (backend?.ssh?.execute && activeConnId) {
         const timeoutPromise = new Promise<never>((_, reject) => {
-          setTimeout(() => reject(new Error(`执行超时 (${timeoutSecs}s)`)), hardTimeoutMs)
+          setTimeout(() => reject(new Error(translate('ai_ui_exec_timeout_secs', { seconds: timeoutSecs }))), hardTimeoutMs)
         })
         const cmdRes = await Promise.race([
           backend.ssh.execute(activeConnId, cmd),
@@ -2072,8 +2090,8 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       if (!fallbackServerId || !backend?.ssh?.batchExecute) {
         throw new Error(
           fallbackServerId
-            ? '当前环境未连接桌面 SSH 执行引擎，无法下发命令执行。'
-            : '当前已纳管多台主机且未指定目标服务器，请先选择目标主机再执行（Qshell 会用已保存凭据自动连接，无需打开终端）。',
+            ? translate('ai_ui_no_desktop_ssh_engine')
+            : translate('ai_ui_multi_host_no_target'),
         )
       }
 
@@ -2099,11 +2117,11 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
         safeCmd = card.decision.adaptiveRetry.command
       }
     } catch (err: unknown) {
-      stderr = (err as Error)?.message || '执行异常'
+      stderr = (err as Error)?.message || translate('ai_ui_exec_exception')
       isError = true
     }
 
-    const outputText = (stdout || stderr || '(执行完成，标准输出为空)').trim()
+    const outputText = (stdout || stderr || translate('ai_ui_exec_empty_stdout')).trim()
     const finalOutput = notice ? `${notice}\n\n${outputText}` : outputText
     const summary = generateExecutionSummary(safeCmd, outputText)
     const executedCard: AIAssistantExecutionCard = {

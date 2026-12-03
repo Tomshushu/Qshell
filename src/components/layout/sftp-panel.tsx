@@ -130,7 +130,7 @@ import {
   detectEol,
   bytesToBase64,
   base64ToBytes,
-  SUPPORTED_ENCODINGS,
+  getSupportedEncodings,
   eolLabel,
 } from '@/utils/text-file-codec'
 import { isConfirmSuppressed, suppressConfirm } from '@/utils/confirm-suppress'
@@ -382,7 +382,7 @@ const TransferChildList = memo(function TransferChildList({
           {child.status === 'completed' ? t('sftp_transfer_completed') :
             child.status === 'failed' ? (child.error || t('sftp_transfer_failed')) :
             child.status === 'canceled' ? t('sftp_transfer_canceled') :
-            child.status === 'transferring' ? t('sftp_transfer_transferring') : (t('sftp_transfer_waiting') || '排队中')}
+            child.status === 'transferring' ? t('sftp_transfer_transferring') : t('sftp_transfer_waiting')}
         </span>
         <div className="flex items-center gap-1 min-w-0">
           <div className="h-1 flex-1 overflow-hidden rounded bg-muted">
@@ -398,7 +398,7 @@ const TransferChildList = memo(function TransferChildList({
     return (
       <div className="rounded-md border border-border/40">
         <div className="px-2 py-3 text-center text-[10px] text-muted-foreground">
-          {isTransferring ? t('sftp_transfer_transferring') : '暂无子文件记录'}
+          {isTransferring ? t('sftp_transfer_transferring') : t('sftp_ui_no_child_records')}
         </div>
       </div>
     )
@@ -583,7 +583,7 @@ export function SftpPanel() {
 
     if (backend?.files?.onExternalFileSynced) {
       unlistenSync = backend.files.onExternalFileSynced((payload) => {
-        toastRef.current.success(`✨ 文件 ${payload.fileName} 已自动同步保存至服务器`)
+        toastRef.current.success(tRef.current('sftp_ui_ext_edit_synced', { fileName: payload.fileName }))
         if (selectedServerIdRef.current === payload.serverId) {
           loadRemoteDirectoryRef.current(payload.serverId, remotePathRef.current)
         }
@@ -604,7 +604,7 @@ export function SftpPanel() {
       if (disposed) return
       listen<{ fileName: string; error: string }>("files:external-file-sync-failed", (ev) => {
         if (disposed) return
-        toastRef.current.error(`❌ 文件 ${ev.payload.fileName} 自动同步失败: ${ev.payload.error}`)
+        toastRef.current.error(tRef.current('sftp_ui_ext_edit_sync_failed', { fileName: ev.payload.fileName, error: ev.payload.error }))
       }).then((un) => {
         if (disposed) {
           un()
@@ -662,22 +662,22 @@ export function SftpPanel() {
     const limitArg = externalEditMaxSizeMb === 0 ? 0 : maxBytes
     if (typeof fileSize === 'number' && fileSize > maxBytes) {
       const sizeMb = (fileSize / (1024 * 1024)).toFixed(2)
-      toastRef.current.warning(`文件过大（${sizeMb} MB），外部编辑器仅支持打开不超过 ${effectiveMaxMb} MB 的远程文件`)
+      toastRef.current.warning(tRef.current('sftp_ui_ext_edit_file_too_large', { sizeMb, maxMb: effectiveMaxMb }))
       return
     }
     try {
-      toastRef.current.info('正在启动外部程序...')
+      toastRef.current.info(tRef.current('sftp_ui_ext_edit_starting'))
       const session = await backend.files.startExternalEdit(serverId, filePath, editorCmd, limitArg)
       setActiveExternalSessions((prev) => [
         ...prev.filter((s) => s.sessionId !== session.sessionId),
         session,
       ])
       toastRef.current.success(
-        `已在外部编辑器打开 ${session.fileName}，正在监听保存并自动回传`
+        tRef.current('sftp_ui_ext_edit_opened', { fileName: session.fileName })
       )
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err)
-      toastRef.current.error(`启动外部编辑失败: ${msg}`)
+      toastRef.current.error(tRef.current('sftp_ui_ext_edit_start_failed', { error: msg }))
     }
   }
 
@@ -687,7 +687,7 @@ export function SftpPanel() {
       await backend.files.stopExternalEdit(sessionId)
       if (mountedRef.current) {
         setActiveExternalSessions((prev) => prev.filter((s) => s.sessionId !== sessionId))
-        toastRef.current.info('已停止外部编辑监听')
+        toastRef.current.info(tRef.current('sftp_ui_ext_edit_stopped'))
       }
     } catch (err) {
       console.error('Stop external edit failed', err)
@@ -1620,9 +1620,9 @@ export function SftpPanel() {
         content: formatted,
         dirty: v.mode === 'edit' ? true : v.dirty,
       }))
-      toastRef.current.success(isMultiLine ? 'JSON 已压缩（单行）' : 'JSON 已格式化')
+      toastRef.current.success(isMultiLine ? tRef.current('sftp_ui_json_minified') : tRef.current('sftp_ui_json_formatted'))
     } catch (err) {
-      toastRef.current.error('JSON 语法错误，无法格式化: ' + (err instanceof Error ? err.message : String(err)))
+      toastRef.current.error(tRef.current('sftp_ui_json_syntax_error', { error: err instanceof Error ? err.message : String(err) }))
     }
   }, [viewer.content])
 
@@ -5090,7 +5090,7 @@ export function SftpPanel() {
       } else if (res.success) {
         // 仅当用户未离开起始目录时才刷新，避免把用户强行拉回原目录
         if (localPathRef.current === localPath) loadLocalDirectory(localPath)
-        toastRef.current.success(`下载完成: ${file.name}`)
+        toastRef.current.success(tRef.current('sftp_ui_download_complete', { fileName: file.name }))
       }
     } catch (err: unknown) {
       console.error('Download error:', err)
@@ -5772,7 +5772,7 @@ export function SftpPanel() {
     const srcSrv = servers.find(s => s.id === toBaseServerId(srcServerId))
     const destSrv = servers.find(s => s.id === toBaseServerId(destServerId))
     if (hasFtpFileTransfer(srcSrv) || hasFtpFileTransfer(destSrv)) {
-      toastRef.current.warning(tRef.current('sftp_ftp_s2s_unsupported') || 'FTP/FTPS 服务器暂不支持服务器对拷')
+      toastRef.current.warning(tRef.current('sftp_ui_ftp_s2s_unsupported'))
       return
     }
     const myBatchId = ++transferBatchIdRef.current
@@ -6937,7 +6937,7 @@ export function SftpPanel() {
                     </div>
                   </div>
                   {isConnected
-                    ? <span className="text-[10px] text-muted-foreground/70 px-2 py-0.5 rounded bg-muted/60 flex-shrink-0">已连接</span>
+                    ? <span className="text-[10px] text-muted-foreground/70 px-2 py-0.5 rounded bg-muted/60 flex-shrink-0">{t('sftp_ui_connected_badge')}</span>
                     : <ChevronRight className="h-4 w-4 text-muted-foreground/45 group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />}
                 </div>
                 )
@@ -7439,10 +7439,10 @@ export function SftpPanel() {
                   variant="secondary"
                   size="sm"
                   className="h-6 px-2 text-xs gap-1.5 border border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
-                  title="外部编辑器正在监听的文件，点击查看或停止"
+                  title={t('sftp_ui_ext_edit_pill_tip')}
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
-                  <span>外部编辑 ({activeExternalSessions.length})</span>
+                  <span>{t('sftp_ui_ext_edit_pill', { count: activeExternalSessions.length })}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-72">
@@ -7456,7 +7456,7 @@ export function SftpPanel() {
                         {session.fileName}
                       </div>
                       <div className="text-[10px] text-muted-foreground truncate">
-                        {session.lastSyncedAt ? `上次同步 ${session.lastSyncedAt}` : '监听中'}
+                        {session.lastSyncedAt ? t('sftp_ui_ext_edit_last_synced', { time: session.lastSyncedAt }) : t('sftp_ui_ext_edit_watching')}
                       </div>
                     </div>
                     <Button
@@ -7466,7 +7466,7 @@ export function SftpPanel() {
                       onClick={() => void handleStopExternalEdit(session.sessionId)}
                       className="h-6 px-2 text-[11px] text-destructive hover:text-destructive hover:bg-destructive/10 shrink-0"
                     >
-                      停止
+                      {t('sftp_ui_ext_edit_stop')}
                     </Button>
                   </div>
                 ))}
@@ -7822,13 +7822,13 @@ export function SftpPanel() {
                     <div className="flex items-center justify-between px-3 py-1 bg-primary/10 border-b border-primary/20 text-xs text-primary shrink-0">
                       <span className="flex items-center gap-1.5 font-medium">
                         <ArrowLeftRight className="w-3.5 h-3.5" />
-                        <span>{t('sftp_compare_directories') || '对比目录'}: 已标色差异</span>
+                        <span>{t('sftp_compare_directories')}: {t('sftp_ui_diff_highlighted')}</span>
                       </span>
                       <button
                         onClick={() => setShowSyncWizard(true)}
                         className="underline hover:text-primary/80 font-medium flex items-center gap-1 cursor-pointer"
                       >
-                        <span>{t('sftp_directory_sync_wizard') || '启动目录同步向导'} →</span>
+                        <span>{t('sftp_directory_sync_wizard')} →</span>
                       </button>
                     </div>
                   )}
@@ -8249,7 +8249,7 @@ export function SftpPanel() {
                                   <ContextMenuSub>
                                     <ContextMenuSubTrigger>
                                       <ExternalLink className="mr-2 h-4 w-4 text-primary" />
-                                      <span>外部程序打开</span>
+                                      <span>{t('sftp_ui_open_in_external')}</span>
                                     </ContextMenuSubTrigger>
                                     <ContextMenuSubContent className="w-56">
                                       <ContextMenuItem onClick={() => {
@@ -8258,7 +8258,7 @@ export function SftpPanel() {
                                         }
                                       }}>
                                         <ExternalLink className="mr-2 h-4 w-4 text-muted-foreground" />
-                                        <span>系统默认关联程序</span>
+                                        <span>{t('sftp_ui_system_default_app')}</span>
                                       </ContextMenuItem>
                                       <ContextMenuItem onClick={() => {
                                         if (localContextMenuFile) {
@@ -8273,7 +8273,7 @@ export function SftpPanel() {
                                 )}
                                 <ContextMenuItem
                                   disabled={!canCrossPaneTransfer}
-                                  title={sftpPaneMode !== 'dual' ? '需切换至双栏视图才能跨栏传输' : undefined}
+                                  title={sftpPaneMode !== 'dual' ? t('sftp_ui_dual_pane_required_tip') : undefined}
                                   onClick={() => {
                                     if (!localContextMenuFile || !canCrossPaneTransfer) return
                                     // 左侧也是远程服务器：走 s2s 传输
@@ -8304,24 +8304,24 @@ export function SftpPanel() {
                                   <ContextMenuSub>
                                     <ContextMenuSubTrigger>
                                       <Clock className="mr-2 h-4 w-4 text-muted-foreground" />
-                                      <span>预约延迟传输</span>
+                                      <span>{t('sftp_ui_schedule_transfer')}</span>
                                     </ContextMenuSubTrigger>
                                     <ContextMenuSubContent className="w-44">
                                       <ContextMenuItem onClick={() => triggerScheduledLeftTransfer(5_000)}>
-                                        <span>5 秒后</span>
+                                        <span>{t('sftp_ui_delay_5s')}</span>
                                       </ContextMenuItem>
                                       <ContextMenuItem onClick={() => triggerScheduledLeftTransfer(30_000)}>
-                                        <span>30 秒后</span>
+                                        <span>{t('sftp_ui_delay_30s')}</span>
                                       </ContextMenuItem>
                                       <ContextMenuItem onClick={() => triggerScheduledLeftTransfer(60_000)}>
-                                        <span>1 分钟后</span>
+                                        <span>{t('sftp_ui_delay_1m')}</span>
                                       </ContextMenuItem>
                                       <ContextMenuItem onClick={() => setCustomScheduleState({
                                         open: true,
                                         secondsInput: '120',
                                         onConfirmDelay: (ms) => triggerScheduledLeftTransfer(ms),
                                       })}>
-                                        <span>自定义延迟...</span>
+                                        <span>{t('sftp_ui_delay_custom')}</span>
                                       </ContextMenuItem>
                                     </ContextMenuSubContent>
                                   </ContextMenuSub>
@@ -8329,7 +8329,7 @@ export function SftpPanel() {
                                 {allRightTransferTargets.length > 1 && (
                                 <ContextMenuItem
                                   disabled={sftpPaneMode !== 'dual' || allRightTransferTargets.length === 0}
-                                  title={sftpPaneMode !== 'dual' ? '需切换至双栏视图才能跨栏传输' : undefined}
+                                  title={sftpPaneMode !== 'dual' ? t('sftp_ui_dual_pane_required_tip') : undefined}
                                   onClick={async () => {
                                     if (!localContextMenuFile) return
                                     // 收集所有已连接且有效的右侧会话（当前目录非空）
@@ -8469,7 +8469,7 @@ export function SftpPanel() {
                                       {compareSelectionInfo.candidates.length >= 3
                                         ? `${t('sftp_file_diff')} (${compareSelectionInfo.candidates.length})`
                                         : compareSelectionInfo.kind === 'cross'
-                                          ? `与右栏对比 (${compareSelectionInfo.rightSpec.file.name})`
+                                          ? t('sftp_ui_compare_with_right', { name: compareSelectionInfo.rightSpec.file.name })
                                           : `${t('sftp_file_diff')} (${compareSelectionInfo.leftSpec.file.name} ↔ ${compareSelectionInfo.rightSpec.file.name})`}
                                     </span>
                                   </ContextMenuItem>
@@ -8894,7 +8894,7 @@ export function SftpPanel() {
                           </div>
                         </div>
                         {isConnected
-                          ? <span className="text-[10px] text-muted-foreground/70 px-2 py-0.5 rounded bg-muted/60 flex-shrink-0">已连接</span>
+                          ? <span className="text-[10px] text-muted-foreground/70 px-2 py-0.5 rounded bg-muted/60 flex-shrink-0">{t('sftp_ui_connected_badge')}</span>
                           : <ChevronRight className="h-4 w-4 text-muted-foreground/45 group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />}
                       </div>
                       )
@@ -9330,13 +9330,13 @@ export function SftpPanel() {
                     <div className="flex items-center justify-between px-3 py-1 bg-primary/10 border-b border-primary/20 text-xs text-primary shrink-0">
                       <span className="flex items-center gap-1.5 font-medium">
                         <ArrowLeftRight className="w-3.5 h-3.5" />
-                        <span>{t('sftp_compare_directories') || '对比目录'}: 已标色差异</span>
+                        <span>{t('sftp_compare_directories')}: {t('sftp_ui_diff_highlighted')}</span>
                       </span>
                       <button
                         onClick={() => setShowSyncWizard(true)}
                         className="underline hover:text-primary/80 font-medium flex items-center gap-1 cursor-pointer"
                       >
-                        <span>{t('sftp_directory_sync_wizard') || '启动目录同步向导'} →</span>
+                        <span>{t('sftp_directory_sync_wizard')} →</span>
                       </button>
                     </div>
                   )}
@@ -9721,7 +9721,7 @@ export function SftpPanel() {
                                   <ContextMenuSub>
                                     <ContextMenuSubTrigger>
                                       <ExternalLink className="mr-2 h-4 w-4 text-primary" />
-                                      <span>外部程序打开</span>
+                                      <span>{t('sftp_ui_open_in_external')}</span>
                                     </ContextMenuSubTrigger>
                                     <ContextMenuSubContent className="w-56">
                                       <ContextMenuItem onClick={() => {
@@ -9730,7 +9730,7 @@ export function SftpPanel() {
                                         }
                                       }}>
                                         <ExternalLink className="mr-2 h-4 w-4 text-muted-foreground" />
-                                        <span>系统默认关联程序</span>
+                                        <span>{t('sftp_ui_system_default_app')}</span>
                                       </ContextMenuItem>
                                       <ContextMenuItem onClick={() => {
                                         if (remoteContextMenuFile) {
@@ -9745,7 +9745,7 @@ export function SftpPanel() {
                                 )}
                                 <ContextMenuItem
                                   disabled={!canCrossPaneTransfer}
-                                  title={sftpPaneMode !== 'dual' ? '需切换至双栏视图才能跨栏传输' : undefined}
+                                  title={sftpPaneMode !== 'dual' ? t('sftp_ui_dual_pane_required_tip') : undefined}
                                   onClick={() => {
                                     if (!remoteContextMenuFile || !canCrossPaneTransfer) return
                                     // 若右键项属于多选集合，则下载所有选中；否则只下载该项
@@ -9764,24 +9764,24 @@ export function SftpPanel() {
                                   <ContextMenuSub>
                                     <ContextMenuSubTrigger>
                                       <Clock className="mr-2 h-4 w-4 text-muted-foreground" />
-                                      <span>预约延迟传输</span>
+                                      <span>{t('sftp_ui_schedule_transfer')}</span>
                                     </ContextMenuSubTrigger>
                                     <ContextMenuSubContent className="w-44">
                                       <ContextMenuItem onClick={() => triggerScheduledRightTransfer(5_000)}>
-                                        <span>5 秒后</span>
+                                        <span>{t('sftp_ui_delay_5s')}</span>
                                       </ContextMenuItem>
                                       <ContextMenuItem onClick={() => triggerScheduledRightTransfer(30_000)}>
-                                        <span>30 秒后</span>
+                                        <span>{t('sftp_ui_delay_30s')}</span>
                                       </ContextMenuItem>
                                       <ContextMenuItem onClick={() => triggerScheduledRightTransfer(60_000)}>
-                                        <span>1 分钟后</span>
+                                        <span>{t('sftp_ui_delay_1m')}</span>
                                       </ContextMenuItem>
                                       <ContextMenuItem onClick={() => setCustomScheduleState({
                                         open: true,
                                         secondsInput: '120',
                                         onConfirmDelay: (ms) => triggerScheduledRightTransfer(ms),
                                       })}>
-                                        <span>自定义延迟...</span>
+                                        <span>{t('sftp_ui_delay_custom')}</span>
                                       </ContextMenuItem>
                                     </ContextMenuSubContent>
                                   </ContextMenuSub>
@@ -9860,7 +9860,7 @@ export function SftpPanel() {
                                       {compareSelectionInfo.candidates.length >= 3
                                         ? `${t('sftp_file_diff')} (${compareSelectionInfo.candidates.length})`
                                         : compareSelectionInfo.kind === 'cross'
-                                          ? `与左栏对比 (${compareSelectionInfo.leftSpec.file.name})`
+                                          ? t('sftp_ui_compare_with_left', { name: compareSelectionInfo.leftSpec.file.name })
                                           : `${t('sftp_file_diff')} (${compareSelectionInfo.leftSpec.file.name} ↔ ${compareSelectionInfo.rightSpec.file.name})`}
                                     </span>
                                   </ContextMenuItem>
@@ -10111,10 +10111,10 @@ export function SftpPanel() {
       {/* 切换编码确认对话框（dirty 时）：重读磁盘会丢弃未保存的修改 */}
       <ConfirmDialog
         open={pendingViewerEncoding !== null}
-        title="切换编码"
-        description="当前文件有未保存的修改。切换编码将从磁盘重新读取文件，未保存的内容将丢失。是否继续？"
-        confirmText="重新读取"
-        cancelText="取消"
+        title={t('sftp_ui_switch_encoding_title')}
+        description={t('sftp_ui_switch_encoding_desc')}
+        confirmText={t('sftp_ui_switch_encoding_confirm')}
+        cancelText={t('sftp_ui_cancel')}
         variant="destructive"
         onConfirm={() => {
           const enc = pendingViewerEncoding
@@ -10417,7 +10417,7 @@ export function SftpPanel() {
                                 useTransferQueueStore.getState().tickScheduler(Date.now())
                               }}
                               className="text-green-500 hover:text-green-600 cursor-pointer"
-                              title="立即开始"
+                              title={t('sftp_ui_start_now')}
                             >
                               <Play className="h-3 w-3" />
                             </button>
@@ -10499,10 +10499,10 @@ export function SftpPanel() {
                     // 源/目标路径：远端显示「服务器名: 路径」，本地侧显示「本地: 路径」；过长由 CSS 省略
                     const sourceLabel = item.sourceServerName
                       ? `${item.sourceServerName}: ${item.sourcePath ?? ''}`
-                      : (item.sourcePath ? `本地: ${item.sourcePath}` : '-')
+                      : (item.sourcePath ? t('sftp_ui_local_prefix', { path: item.sourcePath }) : '-')
                     const targetLabel = item.targetServerName
                       ? `${item.targetServerName}: ${item.targetPath ?? ''}`
-                      : (item.targetPath ? `本地: ${item.targetPath}` : '-')
+                      : (item.targetPath ? t('sftp_ui_local_prefix', { path: item.targetPath }) : '-')
                     // 详情列仅显示异常或人工处理原因；正常生命周期由“状态”列表达。
                     const resultText = (() => {
                       switch (item.status) {
@@ -10920,9 +10920,9 @@ export function SftpPanel() {
                       void reopenViewerWithEncoding(enc)
                     }}
                     className="h-7 rounded-md border border-input bg-background px-1.5 text-xs text-foreground cursor-pointer"
-                    title="编码 / Encoding"
+                    title={t('sftp_ui_encoding_title')}
                   >
-                    {SUPPORTED_ENCODINGS.map((e) => (
+                    {getSupportedEncodings(t).map((e) => (
                       <option key={e.value} value={e.value}>
                         {e.label}
                       </option>
@@ -10930,7 +10930,7 @@ export function SftpPanel() {
                   </select>
                   <span
                     className="rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground select-none"
-                    title="换行符"
+                    title={t('sftp_ui_eol_title')}
                   >
                     {eolLabel(viewer.eol ?? null)}
                   </span>
@@ -10942,10 +10942,10 @@ export function SftpPanel() {
                   size="sm"
                   className="h-7 px-2 text-xs"
                   onClick={formatViewerJson}
-                  title="格式化 JSON (缩进排版 / 紧凑排版)"
+                  title={t('viewer_format_json_tip')}
                 >
                   <Braces className="h-3.5 w-3.5 mr-1 text-primary" />
-                  <span>格式化</span>
+                  <span>{t('viewer_format')}</span>
                 </Button>
               )}
               {viewer.serverId && (
@@ -10955,10 +10955,10 @@ export function SftpPanel() {
                       variant="outline"
                       size="sm"
                       className="h-7 px-2 text-xs gap-1 cursor-pointer"
-                      title="外部程序打开"
+                      title={t('sftp_ui_open_in_external')}
                     >
                       <ExternalLink className="h-3.5 w-3.5 text-primary" />
-                      <span>外部程序打开</span>
+                      <span>{t('sftp_ui_open_in_external')}</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
@@ -10971,7 +10971,7 @@ export function SftpPanel() {
                       className="cursor-pointer text-xs"
                     >
                       <ExternalLink className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
-                      <span>系统默认关联程序</span>
+                      <span>{t('sftp_ui_system_default_app')}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => {
@@ -11147,16 +11147,16 @@ export function SftpPanel() {
         onCancel={() => {
           setCustomScheduleState((prev) => ({ ...prev, open: false }))
         }}
-        title="预约延迟传输"
-        description="设置多少秒后自动开始传输"
-        confirmText={t('common_confirm') || '确定'}
-        cancelText={t('common_cancel') || '取消'}
+        title={t('sftp_ui_schedule_transfer')}
+        description={t('sftp_ui_schedule_delay_desc')}
+        confirmText={t('common_confirm')}
+        cancelText={t('common_cancel')}
         onConfirm={() => {
           const secs = Number(customScheduleState.secondsInput)
           const cb = customScheduleState.onConfirmDelay
           setCustomScheduleState((prev) => ({ ...prev, open: false }))
           if (!Number.isFinite(secs) || secs <= 0) {
-            toastRef.current.warning('请输入大于 0 的秒数')
+            toastRef.current.warning(tRef.current('sftp_ui_schedule_delay_invalid'))
             return
           }
           cb?.(Math.round(secs * 1000))
@@ -11171,7 +11171,7 @@ export function SftpPanel() {
             onChange={(e) =>
               setCustomScheduleState((prev) => ({ ...prev, secondsInput: e.target.value }))
             }
-            placeholder="延迟秒数（例如 120）"
+            placeholder={t('sftp_ui_schedule_delay_placeholder')}
             className="h-8 text-xs"
             autoFocus
           />

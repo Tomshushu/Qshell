@@ -24,7 +24,7 @@ import { useSettingsDialogStore } from '@/store/settings-dialog-store'
 import { HOST_GROUP_ID, HOST_GROUP_NAME } from '@/lib/server-groups'
 import { sshService } from '@/services/ssh-service'
 import { backend } from '@/services/api'
-import { useTranslation } from '@/i18n'
+import { useTranslation, translate } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { playSound, SoundType } from '@/lib/sound'
 import {
@@ -118,7 +118,7 @@ function parseKeysConfig(raw?: string | null, server?: ServerType): ServerKeyEnt
     }
   }
   if (server && (server.privateKeyPath || server.certificatePath)) {
-    const fileName = server.privateKeyPath?.split(/[\\/]/).pop() || '默认私钥'
+    const fileName = server.privateKeyPath?.split(/[\\/]/).pop() || translate('srv_ext_default_private_key')
     return [
       {
         id: 'key-default',
@@ -192,6 +192,7 @@ function ServerTagInput({
   onAddTag: (tag: string) => void
   onRemoveTag: (tag: string) => void
 }) {
+  const { t } = useTranslation()
   const [inputVal, setInputVal] = useState('')
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -250,17 +251,17 @@ function ServerTagInput({
         className="min-h-7 w-full flex flex-wrap items-center gap-1 px-2 py-0.5 rounded border border-input bg-background focus-within:ring-1 focus-within:ring-primary cursor-text text-xs shadow-2xs"
       >
         {/* 标签胶囊内嵌显示 */}
-        {tags.map((t) => (
+        {tags.map((tag) => (
           <span
-            key={t}
+            key={tag}
             className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[11px] font-medium bg-primary/10 text-primary border border-primary/20 shrink-0 select-none"
           >
-            {t}
+            {tag}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation()
-                onRemoveTag(t)
+                onRemoveTag(tag)
               }}
               className="hover:text-destructive text-muted-foreground ml-0.5 text-xs leading-none"
             >
@@ -283,16 +284,16 @@ function ServerTagInput({
           onKeyDown={handleKeyDown}
           placeholder={
             tags.length >= 20
-              ? '已达上限'
+              ? t('srv_ext_tag_limit')
               : tags.length === 0
-              ? '添加标签...'
+              ? t('srv_ext_tag_add_placeholder')
               : ''
           }
           className="flex-1 min-w-[70px] h-6 bg-transparent border-0 outline-none p-0 text-xs text-foreground placeholder:text-muted-foreground disabled:opacity-60"
         />
 
         {/* 右侧下拉箭头 */}
-        {allTags.filter((t) => !tags.includes(t)).length > 0 && (
+        {allTags.filter((tag) => !tags.includes(tag)).length > 0 && (
           <button
             type="button"
             tabIndex={-1}
@@ -312,17 +313,17 @@ function ServerTagInput({
       {isOpen && availableTags.length > 0 && (
         <div className="absolute top-full mt-1 left-0 right-0 z-popup max-h-36 overflow-y-auto rounded-md border border-slate-200/90 dark:border-white/15 bg-popover text-popover-foreground shadow-xl p-1 space-y-0.5 animate-in fade-in-50">
           <div className="px-2 py-1 text-[10px] text-muted-foreground font-medium border-b border-border/40">
-            已有标签（点击直接添加）：
+            {t('srv_ext_tag_existing_hint')}
           </div>
-          {availableTags.map((t) => (
+          {availableTags.map((tag) => (
             <button
-              key={t}
+              key={tag}
               type="button"
-              onClick={() => handleAdd(t)}
+              onClick={() => handleAdd(tag)}
               className="w-full text-left px-2 py-1 rounded text-xs hover:bg-muted flex items-center justify-between text-foreground cursor-pointer"
             >
-              <span>{t}</span>
-              <span className="text-[10px] text-primary">+ 添加</span>
+              <span>{tag}</span>
+              <span className="text-[10px] text-primary">{t('srv_ext_tag_add_btn')}</span>
             </button>
           ))}
         </div>
@@ -341,7 +342,6 @@ export function ServerFormDialog({
   initialGroupId,
 }: ServerFormDialogProps) {
   const { t, language } = useTranslation()
-  const tr = useCallback((zh: string, en: string) => language.startsWith('zh') ? zh : en, [language])
   const { toast } = useToast()
   const { servers, addServer, updateServer, serverGroups, tags: catalogTags } = useAppStore()
 
@@ -1015,18 +1015,18 @@ export function ServerFormDialog({
     const now = Date.now()
     if (now < testCooldownUntilRef.current) {
       const waitSeconds = Math.ceil((testCooldownUntilRef.current - now) / 1000)
-      toast.info(tr(`请稍后再试（${waitSeconds} 秒后可重新测试）`, `Please try again later (${waitSeconds}s)`), 1800)
+      toast.info(t('srv_ext_test_cooldown', { seconds: waitSeconds }), 1800)
       return
     }
 
     if (targetType === 'local') {
-      toast.info(tr('本地终端无需远程连接测试', 'Local terminal does not require a connection test'), 2200)
+      toast.info(t('srv_ext_test_local_not_needed'), 2200)
       return
     }
 
     if (targetType === 'serial') {
       if (!serialPortName.trim()) {
-        toast.warning(tr('请先输入或选择要测试的串口端口号（如 COM1）', 'Enter or select a serial port (for example COM1)'), 3000)
+        toast.warning(t('srv_ext_test_serial_select_port'), 3000)
         return
       }
       testCooldownUntilRef.current = now + 3000
@@ -1045,14 +1045,14 @@ export function ServerFormDialog({
         )
         if (res.success) {
           playSound(SoundType.Confirm)
-          toast.success(res.message || tr(`串口 ${serialPortName} 打开测试成功，硬件已就绪`, `Serial port ${serialPortName} opened successfully`), 3000)
+          toast.success(res.message || t('srv_ext_test_serial_ok', { port: serialPortName }), 3000)
         } else {
           playSound(SoundType.Warn)
-          toast.error(`${tr('串口测试失败', 'Serial test failed')}: ${res.error || tr('无法打开指定串口', 'Unable to open the selected port')}`, 4500)
+          toast.error(`${t('srv_ext_test_serial_failed')}: ${res.error || t('srv_ext_test_serial_cannot_open')}`, 4500)
         }
       } catch (e) {
         playSound(SoundType.Warn)
-        toast.error(`${tr('串口探测异常', 'Serial test error')}: ${e instanceof Error ? e.message : String(e)}`, 4000)
+        toast.error(`${t('srv_ext_test_serial_error')}: ${e instanceof Error ? e.message : String(e)}`, 4000)
       } finally {
         setTesting(false)
       }
@@ -1061,7 +1061,7 @@ export function ServerFormDialog({
 
     if (activeCategory === 'fileTransfer' && (ftProtocol === 'ftp' || ftProtocol === 'ftps')) {
       if (!host.trim()) {
-        toast.warning(tr('请先填写主机地址', 'Please enter host address first'))
+        toast.warning(t('srv_ext_enter_host_first'))
         return
       }
       testCooldownUntilRef.current = now + 3000
@@ -1084,14 +1084,14 @@ export function ServerFormDialog({
         })
         if (testRes.success) {
           playSound(SoundType.Confirm)
-          toast.success(testRes.message || tr('FTP 连接测试成功', 'FTP connection test succeeded'), 3000)
+          toast.success(testRes.message || t('srv_ext_test_ftp_ok'), 3000)
         } else {
           playSound(SoundType.Warn)
-          toast.error(`${tr('FTP 测试失败', 'FTP test failed')}: ${testRes.error || testRes.message || tr('连接超时或认证失败', 'Connection timeout or auth failed')}`, 5000)
+          toast.error(`${t('srv_ext_test_ftp_failed')}: ${testRes.error || testRes.message || t('srv_ext_test_ftp_timeout')}`, 5000)
         }
       } catch (e) {
         playSound(SoundType.Warn)
-        toast.error(`${tr('FTP 测试异常', 'FTP test error')}: ${e instanceof Error ? e.message : String(e)}`, 4500)
+        toast.error(`${t('srv_ext_test_ftp_error')}: ${e instanceof Error ? e.message : String(e)}`, 4500)
       } finally {
         setTesting(false)
       }
@@ -1113,9 +1113,9 @@ export function ServerFormDialog({
           tlsAllowInvalidCerts: bmcAllowInvalidCerts,
         })
         if (result.success) {
-          toast.success(result.message || tr('Redfish 连接和认证成功', 'Redfish connection and authentication succeeded'), 3000)
+          toast.success(result.message || t('srv_ext_test_redfish_ok'), 3000)
         } else {
-          toast.error(result.error || result.message || tr('BMC 连接失败', 'BMC connection failed'), 5000)
+          toast.error(result.error || result.message || t('srv_ext_test_bmc_failed'), 5000)
         }
         return
       }
@@ -1132,10 +1132,10 @@ export function ServerFormDialog({
         })
         if (result.success) {
           playSound(SoundType.Confirm)
-          toast.success(result.message || tr('K8s API 连接成功', 'K8s API connection succeeded'), 3000)
+          toast.success(result.message || t('srv_ext_test_k8s_ok'), 3000)
         } else {
           playSound(SoundType.Warn)
-          toast.error(result.error || result.message || tr('K8s 连接失败', 'K8s connection failed'), 5000)
+          toast.error(result.error || result.message || t('srv_ext_test_k8s_failed'), 5000)
         }
         return
       }
@@ -1153,10 +1153,10 @@ export function ServerFormDialog({
         })
         if (result.success) {
           playSound(SoundType.Confirm)
-          toast.success(result.message || tr('ESXi HTTPS 连接和认证成功', 'ESXi HTTPS connection and authentication succeeded'), 3000)
+          toast.success(result.message || t('srv_ext_test_esxi_ok'), 3000)
         } else {
           playSound(SoundType.Warn)
-          toast.error(result.error || result.message || tr('ESXi 连接失败', 'ESXi connection failed'), 5000)
+          toast.error(result.error || result.message || t('srv_ext_test_esxi_failed'), 5000)
         }
         return
       }
@@ -1169,10 +1169,10 @@ export function ServerFormDialog({
         })
         if (vncRes?.success) {
           playSound(SoundType.Confirm)
-          toast.success(vncRes.message || tr('VNC 服务连接成功', 'VNC connection test succeeded'), 3000)
+          toast.success(vncRes.message || t('srv_ext_test_vnc_ok'), 3000)
         } else {
           playSound(SoundType.Warn)
-          toast.error(vncRes?.error || tr('VNC 连接测试失败', 'VNC connection test failed'), 4500)
+          toast.error(vncRes?.error || t('srv_ext_test_vnc_failed'), 4500)
         }
         return
       }
@@ -1182,7 +1182,7 @@ export function ServerFormDialog({
         const hasRdp = rdpPort.trim() !== ''
         const hasVnc = vncPort.trim() !== ''
         if (!hasSsh && !hasRdp && !hasVnc) {
-          toast.warning(tr('请至少勾选并填写一个协议端口', 'Please enable and enter at least one protocol port'))
+          toast.warning(t('srv_ext_enable_protocol_port'))
           return
         }
         const okParts: string[] = []
@@ -1225,9 +1225,9 @@ export function ServerFormDialog({
             if (result.osType) setDetectedOsType(result.osType)
             if (result.osInfo) setDetectedOsInfo(result.osInfo)
             const osBadge = result.osInfo ? ` (${result.osInfo})` : (result.osType ? ` [${result.osType}]` : '')
-            okParts.push(`SSH (${port.trim() || 22}): ${result.message || tr('连接成功', 'OK')}${osBadge}`)
+            okParts.push(`SSH (${port.trim() || 22}): ${result.message || t('srv_ext_test_ok_short')}${osBadge}`)
           } else {
-            errParts.push(`SSH (${port.trim() || 22}): ${result.error || result.message || tr('连接失败', 'Failed')}`)
+            errParts.push(`SSH (${port.trim() || 22}): ${result.error || result.message || t('srv_ext_test_failed_short')}`)
           }
         }
 
@@ -1244,9 +1244,9 @@ export function ServerFormDialog({
           }
           const result = await sshService.testConnectWithConfig(config)
           if (result.success !== false) {
-            okParts.push(`RDP (${rdpPort.trim() || 3389}): ${result.message || tr('端口连通正常', 'OK')}`)
+            okParts.push(`RDP (${rdpPort.trim() || 3389}): ${result.message || t('srv_ext_test_rdp_ok')}`)
           } else {
-            errParts.push(`RDP (${rdpPort.trim() || 3389}): ${result.error || result.message || tr('端口连通失败', 'Failed')}`)
+            errParts.push(`RDP (${rdpPort.trim() || 3389}): ${result.error || result.message || t('srv_ext_test_rdp_failed')}`)
           }
         }
 
@@ -1258,9 +1258,9 @@ export function ServerFormDialog({
             timeout: parseInt(connectionTimeout) || 15,
           })
           if (vncRes?.success) {
-            okParts.push(`VNC (${vPort}): ${vncRes.message || tr('握手正常', 'OK')}`)
+            okParts.push(`VNC (${vPort}): ${vncRes.message || t('srv_ext_test_vnc_handshake_ok')}`)
           } else {
-            errParts.push(`VNC (${vPort}): ${vncRes?.error || tr('连接失败', 'Failed')}`)
+            errParts.push(`VNC (${vPort}): ${vncRes?.error || t('srv_ext_test_failed_short')}`)
           }
         }
 
@@ -1321,11 +1321,11 @@ export function ServerFormDialog({
         if (success && result.osType) setDetectedOsType(result.osType)
         if (success && result.osInfo) setDetectedOsInfo(result.osInfo)
         const sshPart = success
-          ? `SSH (${port.trim() || 22}): ${result.message || '连接成功'}${osBadge}`
-          : `SSH (${port.trim() || 22}): ${result.error || result.message || '连接失败'}`
+          ? `SSH (${port.trim() || 22}): ${result.message || t('srv_ext_test_ok_short')}${osBadge}`
+          : `SSH (${port.trim() || 22}): ${result.error || result.message || t('srv_ext_test_failed_short')}`
         const vncPart = vncRes?.success
-          ? `VNC (${vPort}): ${vncRes.message || '握手正常'}`
-          : `VNC (${vPort}): ${vncRes?.error || '连接失败'}`
+          ? `VNC (${vPort}): ${vncRes.message || t('srv_ext_test_vnc_handshake_ok')}`
+          : `VNC (${vPort}): ${vncRes?.error || t('srv_ext_test_failed_short')}`
         if (success && vncRes?.success) {
           playSound(SoundType.Confirm)
           toast.success(`${sshPart} · ${vncPart}`, 3500)
@@ -1340,17 +1340,17 @@ export function ServerFormDialog({
         if (result.osType) setDetectedOsType(result.osType)
         if (result.osInfo) setDetectedOsInfo(result.osInfo)
         const osBadge = result.osInfo ? ` (${result.osInfo})` : (result.osType ? ` [${result.osType}]` : '')
-        const defaultSuccessMsg = tr('连接成功', 'Connection successful')
+        const defaultSuccessMsg = t('srv_ext_conn_success')
         const rawMsg = result.message || ''
         const translatedMsg = (!rawMsg || rawMsg.toLowerCase().startsWith('connection successful')) ? defaultSuccessMsg : rawMsg
         const message = `${translatedMsg}${osBadge}`
         toast.success(message, 3000)
       } else {
-        const message = result.error || result.message || tr('连接失败', 'Connection failed')
+        const message = result.error || result.message || t('srv_ext_conn_failed')
         toast.error(message, 5000)
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : '连接失败'
+      const message = err instanceof Error ? err.message : t('srv_ext_conn_failed')
       toast.error(message, 5000)
     } finally {
       setTesting(false)
@@ -1364,17 +1364,17 @@ export function ServerFormDialog({
 
     if (targetType === 'local') {
       if (!name.trim()) {
-        setValidationError(tr('请输入连接名称', 'Enter a connection name'))
+        setValidationError(t('srv_ext_val_conn_name_required'))
         setActiveCategory('connection')
         return
       }
       if (name.trim().length > 100) {
-        setValidationError(tr('连接名称不能超过 100 个字符', 'Connection name cannot exceed 100 characters'))
+        setValidationError(t('srv_ext_val_conn_name_len'))
         setActiveCategory('connection')
         return
       }
       if (notes.length > 1000) {
-        setValidationError(tr('备注不能超过 1000 个字符', 'Notes cannot exceed 1000 characters'))
+        setValidationError(t('srv_ext_val_notes_len'))
         setActiveCategory('connection')
         return
       }
@@ -1407,14 +1407,14 @@ export function ServerFormDialog({
           }
           const result = await sshService.updateServer(serverId, updates)
           if (!result.success) {
-            setError(result.error || tr('保存本地终端配置失败', 'Failed to save local shell'))
+            setError(result.error || t('srv_ext_err_save_local'))
             return
           }
           updateServer(serverId, {
             ...updates,
             icon: sessionIcon.trim() || undefined,
           })
-          toast.success(tr('保存成功', 'Saved successfully'))
+          toast.success(t('srv_ext_saved_success'))
           if (onSaved) onSaved(serverId)
         } else {
           const newId = `server-${crypto.randomUUID()}`
@@ -1440,7 +1440,7 @@ export function ServerFormDialog({
           type StoreServer = Parameters<typeof addServer>[0]
           const addRes = await sshService.addServer(serverData as unknown as ServerInput)
           if (!addRes.success) {
-            setError(addRes.error || tr('保存本地终端配置失败', 'Failed to save local shell'))
+            setError(addRes.error || t('srv_ext_err_save_local'))
             return
           }
           addServer({
@@ -1451,12 +1451,12 @@ export function ServerFormDialog({
             createdAt: Date.now(),
             updatedAt: Date.now(),
           })
-          toast.success(tr('添加成功', 'Added successfully'))
+          toast.success(t('srv_ext_added_success'))
           if (onSaved) onSaved(addRes.id || newId)
         }
         onClose()
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : '保存失败'
+        const message = err instanceof Error ? err.message : t('srv_ext_save_failed')
         setError(message)
       } finally {
         setSaving(false)
@@ -1483,27 +1483,27 @@ export function ServerFormDialog({
 
     if (targetType === 'serial') {
       if (!name.trim()) {
-        setValidationError(tr('请输入连接名称', 'Enter a connection name'))
+        setValidationError(t('srv_ext_val_conn_name_required'))
         setActiveCategory('connection')
         return
       }
       if (name.trim().length > 100) {
-        setValidationError(tr('连接名称不能超过 100 个字符', 'Connection name cannot exceed 100 characters'))
+        setValidationError(t('srv_ext_val_conn_name_len'))
         setActiveCategory('connection')
         return
       }
       if (!serialPortName.trim()) {
-        setValidationError(tr('请选择或输入串口端口（如 COM1 / COM3 / /dev/ttyUSB0）', 'Select or enter a serial port (for example COM1 or /dev/ttyUSB0)'))
+        setValidationError(t('srv_ext_val_serial_port_required'))
         setActiveCategory('connection')
         return
       }
       if (serialPortName.trim().length > 128) {
-        setValidationError(tr('串口端口名称不能超过 128 个字符', 'Serial port name cannot exceed 128 characters'))
+        setValidationError(t('srv_ext_val_serial_port_len'))
         setActiveCategory('connection')
         return
       }
       if (notes.length > 1000) {
-        setValidationError(tr('备注不能超过 1000 个字符', 'Notes cannot exceed 1000 characters'))
+        setValidationError(t('srv_ext_val_notes_len'))
         setActiveCategory('connection')
         return
       }
@@ -1513,19 +1513,19 @@ export function ServerFormDialog({
       const charDelayMs = parseInt(serialCharDelay) || 0
       const breakDurationMs = parseInt(serialBreakDuration) || 250
       if (baudNum < 1 || baudNum > 12_000_000) {
-        setValidationError(tr('波特率必须在 1 到 12000000 之间', 'Baud rate must be between 1 and 12000000'))
+        setValidationError(t('srv_ext_val_baud_range'))
         return
       }
       if (lineDelayMs < 0 || lineDelayMs > 5000) {
-        setValidationError(tr('行间延时必须在 0 到 5000ms 之间', 'Line delay must be between 0 and 5000ms'))
+        setValidationError(t('srv_ext_val_line_delay_range'))
         return
       }
       if (charDelayMs < 0 || charDelayMs > 1000) {
-        setValidationError(tr('字符延时必须在 0 到 1000ms 之间', 'Character delay must be between 0 and 1000ms'))
+        setValidationError(t('srv_ext_val_char_delay_range'))
         return
       }
       if (breakDurationMs < 10 || breakDurationMs > 10000) {
-        setValidationError(tr('Break 时长必须在 10 到 10000ms 之间', 'Break duration must be between 10 and 10000ms'))
+        setValidationError(t('srv_ext_val_break_range'))
         return
       }
       const selectedSerialDevice = availableSerialPorts.find(
@@ -1578,14 +1578,14 @@ export function ServerFormDialog({
           }
           const result = await sshService.updateServer(serverId, updates)
           if (!result.success) {
-            setError(result.error || tr('保存串口连接失败', 'Failed to save serial connection'))
+            setError(result.error || t('srv_ext_err_save_serial'))
             return
           }
           updateServer(serverId, {
             ...updates,
             icon: sessionIcon.trim() || undefined,
           })
-          toast.success(tr('保存成功', 'Saved successfully'))
+          toast.success(t('srv_ext_saved_success'))
           if (onSaved) onSaved(serverId)
         } else {
           const newId = `server-${crypto.randomUUID()}`
@@ -1618,12 +1618,12 @@ export function ServerFormDialog({
             createdAt: Date.now(),
             updatedAt: Date.now(),
           })
-          toast.success(tr('添加成功', 'Added successfully'))
+          toast.success(t('srv_ext_added_success'))
           if (onSaved) onSaved(newId)
         }
         onClose()
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : '保存失败'
+        const message = err instanceof Error ? err.message : t('srv_ext_save_failed')
         setError(message)
       } finally {
         setSaving(false)
@@ -1639,37 +1639,37 @@ export function ServerFormDialog({
 
     // Phase 2-C：K8s 用 Bearer Token（存在 password 字段），不需要用户名；绑定了全局身份凭证时用户名从凭证继承
     if (!name.trim() || !host.trim() || (targetType !== 'kubernetes' && !isPureVnc && !authProfileId && !username.trim())) {
-      setValidationError(tr('名称、主机地址和用户名为必填项', 'Name, Host, and Username are required'))
+      setValidationError(t('srv_ext_val_required_fields'))
       setActiveCategory('connection')
       return
     }
 
     if (name.trim().length > 100) {
-      setValidationError(tr('服务器名称不能超过 100 个字符', 'Server name cannot exceed 100 characters'))
+      setValidationError(t('srv_ext_val_server_name_len'))
       setActiveCategory('connection')
       return
     }
 
     if (host.trim().length > 253) {
-      setValidationError(tr('主机地址不能超过 253 个字符', 'Host address cannot exceed 253 characters'))
+      setValidationError(t('srv_ext_val_host_len'))
       setActiveCategory('connection')
       return
     }
 
     if (username.trim().length > 100) {
-      setValidationError(tr('用户名不能超过 100 个字符', 'Username cannot exceed 100 characters'))
+      setValidationError(t('srv_ext_val_username_len'))
       setActiveCategory('connection')
       return
     }
 
     if (password.length > 256) {
-      setValidationError(tr('密码长度不能超过 256 个字符', 'Password cannot exceed 256 characters'))
+      setValidationError(t('srv_ext_val_password_len'))
       setActiveCategory('connection')
       return
     }
 
     if (notes.length > 1000) {
-      setValidationError(tr('备注不能超过 1000 个字符', 'Notes cannot exceed 1000 characters'))
+      setValidationError(t('srv_ext_val_notes_len'))
       setActiveCategory('connection')
       return
     }
@@ -1683,7 +1683,7 @@ export function ServerFormDialog({
     if (vncPort.trim()) {
       const vp = parseInt(vncPort.trim(), 10)
       if (isNaN(vp) || vp < 1 || vp > 65535) {
-        setValidationError(tr('VNC 端口必须在 1-65535 之间', 'VNC port must be between 1 and 65535'))
+        setValidationError(t('srv_ext_val_vnc_port_range'))
         setActiveCategory('connection')
         return
       }
@@ -1693,7 +1693,7 @@ export function ServerFormDialog({
     if ((targetType === 'linux' || targetType === 'windows') && (ftProtocol === 'ftp' || ftProtocol === 'ftps')) {
       const ftpPortNum = parseInt(ftPort.trim(), 10)
       if (isNaN(ftpPortNum) || ftpPortNum < 1 || ftpPortNum > 65535) {
-        setValidationError(tr('文件传输端口必须在 1-65535 之间', 'File transfer port must be between 1 and 65535'))
+        setValidationError(t('srv_ext_val_ft_port_range'))
         setActiveCategory('fileTransfer')
         return
       }
@@ -1706,7 +1706,7 @@ export function ServerFormDialog({
       const isPureFtp = ftProtocol === 'ftp' || ftProtocol === 'ftps'
 
       if (!sshTrim && !rdpTrim && !vncTrim && !isPureFtp) {
-        setValidationError(tr('请至少启用一个协议并填写端口（RDP / SSH / VNC / 文件传输）', 'Please enable at least one protocol and enter its port'))
+        setValidationError(t('srv_ext_val_win_protocol_required'))
         setActiveCategory('connection')
         return
       }
@@ -1714,7 +1714,7 @@ export function ServerFormDialog({
       if (sshTrim) {
         const p = parseInt(sshTrim, 10)
         if (isNaN(p) || p < 1 || p > 65535) {
-          setValidationError(tr('SSH 端口必须在 1-65535 之间', 'SSH port must be between 1 and 65535'))
+          setValidationError(t('srv_ext_val_ssh_port_range'))
           setActiveCategory('connection')
           return
         }
@@ -1724,7 +1724,7 @@ export function ServerFormDialog({
       if (rdpTrim) {
         const rp = parseInt(rdpTrim, 10)
         if (isNaN(rp) || rp < 1 || rp > 65535) {
-          setValidationError(tr('RDP 端口必须在 1-65535 之间', 'RDP port must be between 1 and 65535'))
+          setValidationError(t('srv_ext_val_rdp_port_range'))
           setActiveCategory('connection')
           return
         }
@@ -1738,14 +1738,14 @@ export function ServerFormDialog({
       const vncTrim = vncPort.trim()
       const isPureFtp = ftProtocol === 'ftp' || ftProtocol === 'ftps'
       if (!sshTrim && !vncTrim && !isPureFtp) {
-        setValidationError(tr('请至少启用 SSH 或 VNC 协议或文件传输并填写端口', 'Please enable SSH, VNC, or file transfer'))
+        setValidationError(t('srv_ext_val_linux_protocol_required'))
         setActiveCategory('connection')
         return
       }
       if (sshTrim) {
         const p = parseInt(sshTrim, 10)
         if (isNaN(p) || p < 1 || p > 65535) {
-          setValidationError(tr('SSH 端口必须在 1-65535 之间', 'SSH port must be between 1 and 65535'))
+          setValidationError(t('srv_ext_val_ssh_port_range'))
           setActiveCategory('connection')
           return
         }
@@ -1759,7 +1759,7 @@ export function ServerFormDialog({
     } else {
       const p = parseInt(port.trim(), 10)
       if (isNaN(p) || p < 1 || p > 65535) {
-        setValidationError(tr('端口必须在 1-65535 之间', 'Port must be between 1 and 65535'))
+        setValidationError(t('srv_ext_val_port_range'))
         setActiveCategory('connection')
         return
       }
@@ -1779,25 +1779,25 @@ export function ServerFormDialog({
       && Boolean(existingServer.password)
     if (!authProfileId) {
       if (effectiveAuthType === 'password' && !isPureVnc && !password && !canReuseStoredPassword) {
-        setValidationError(targetType === 'kubernetes' ? tr('请输入 Bearer Token', 'Please enter Bearer Token') : tr('请输入密码', 'Please enter password'))
+        setValidationError(targetType === 'kubernetes' ? t('srv_ext_enter_bearer_token') : t('srv_ext_enter_password'))
         setActiveCategory('connection')
         return
       }
 
       if (effectiveAuthType === 'privateKey' && !privateKeyPath) {
-        setValidationError(tr('请选择私钥', 'Please select private key'))
+        setValidationError(t('srv_ext_select_private_key'))
         setActiveCategory('connection')
         return
       }
 
       if (effectiveAuthType === 'certificate') {
         if (!privateKeyPath) {
-          setValidationError(tr('证书认证需要选择私钥', 'Please select a private key for certificate auth'))
+          setValidationError(t('srv_ext_val_cert_needs_key'))
           setActiveCategory('connection')
           return
         }
         if (!certificatePath) {
-          setValidationError(tr('请选择证书文件', 'Please select a certificate file'))
+          setValidationError(t('srv_ext_val_select_cert_file'))
           setActiveCategory('connection')
           return
         }
@@ -1935,11 +1935,11 @@ export function ServerFormDialog({
 
         const result = await sshService.updateServer(serverId, updates)
         if (!result.success) {
-          setError(result.error || tr('保存服务器失败', 'Failed to save server'))
+          setError(result.error || t('srv_ext_err_save_server'))
           return
         }
         updateServer(serverId, updates)
-        toast.success(tr('保存成功', 'Saved successfully'))
+        toast.success(t('srv_ext_saved_success'))
         if (onSaved) onSaved(serverId)
       } else {
         const newId = `server-${crypto.randomUUID()}`
@@ -2003,16 +2003,16 @@ export function ServerFormDialog({
 
         const result = await sshService.addServer(serverData)
         if (!result.success) {
-          setError(result.error || '保存失败')
+          setError(result.error || t('srv_ext_save_failed'))
           return
         }
         addServer({ ...serverData, id: result.id || newId })
-        toast.success(tr('添加成功', 'Added successfully'))
+        toast.success(t('srv_ext_added_success'))
         if (onSaved) onSaved(result.id || newId)
       }
       onClose()
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : '保存失败'
+      const message = err instanceof Error ? err.message : t('srv_ext_save_failed')
       setError(message)
     } finally {
       setSaving(false)
@@ -2022,28 +2022,28 @@ export function ServerFormDialog({
   // 导航项定义（按实际目标类型和协议准确显示）
   const connectionNavTitle =
     targetType === 'windows'
-      ? 'Windows连接'
+      ? t('srv_ext_nav_windows')
       : targetType === 'bmc'
-      ? 'BMC连接'
+      ? t('srv_ext_nav_bmc')
       : targetType === 'esxi'
-      ? 'ESXi连接'
+      ? t('srv_ext_nav_esxi')
       : targetType === 'network'
-      ? '设备连接'
+      ? t('srv_ext_nav_network')
       : targetType === 'serial'
-      ? '串口连接'
+      ? t('srv_ext_nav_serial')
       : targetType === 'local'
       ? t('ct_local')
       : (!port.trim() && Boolean(vncPort.trim()))
-      ? 'VNC连接'
-      : 'SSH连接'
+      ? t('srv_ext_nav_vnc')
+      : t('srv_ext_nav_ssh')
 
   const isWindowsTarget = targetType === 'windows'
   const canConfigureSshRouting = isWindowsTarget ? Boolean(port.trim()) : protocol === 'ssh'
   const primaryPortLabel = targetType === 'bmc'
-    ? tr('管理端口', 'Management port')
+    ? t('srv_ext_mgmt_port')
     : isWindowsTarget
-      ? (protocol === 'rdp' ? tr('RDP 端口', 'RDP port') : tr('SSH 端口', 'SSH port'))
-      : tr('端口', 'Port')
+      ? (protocol === 'rdp' ? t('srv_ext_rdp_port') : t('srv_ext_ssh_port'))
+      : t('srv_ext_port')
 
   return (
     <>
@@ -2053,18 +2053,18 @@ export function ServerFormDialog({
           <DialogHeader className="px-5 py-3 border-b border-border/60 flex-shrink-0 bg-muted/20 flex flex-row items-center justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <DialogTitle className="text-sm font-semibold text-foreground whitespace-nowrap">
-                {isEditMode ? `${name || tr('服务器', 'Server')} - ${tr('编辑', 'Edit')}` : tr('新建连接', 'New connection')}
+                {isEditMode ? `${name || t('srv_ext_server')} - ${t('srv_ext_edit')}` : t('srv_ext_new_connection')}
               </DialogTitle>
               <SelectPopover
                 value={targetType}
                 onChange={(v) => handleTargetTypeChange(v ?? '')}
                 options={getEnabledTargetTypes().map((spec) => ({ value: spec.id, label: t(spec.labelKey) }))}
                 className="h-7"
-                ariaLabel={tr('设备类型', 'Device type')}
+                ariaLabel={t('srv_ext_device_type')}
               />
             </div>
             <DialogDescription className="sr-only">
-              {isEditMode ? `${name} - ${tr('编辑', 'Edit')}` : tr('新建连接', 'New connection')}
+              {isEditMode ? `${name} - ${t('srv_ext_edit')}` : t('srv_ext_new_connection')}
             </DialogDescription>
           </DialogHeader>
 
@@ -2102,7 +2102,7 @@ export function ServerFormDialog({
                         : 'text-foreground hover:bg-muted'
                     }`}
                   >
-                    <span>{tr('文件传输', 'File Transfer')}</span>
+                    <span>{t('srv_ext_nav_file_transfer')}</span>
                     {ftProtocol !== 'sftp' && (
                       <span className="text-[10px] px-1 py-0.2 rounded font-mono font-semibold bg-amber-500/20 text-amber-600 dark:text-amber-400">
                         {ftProtocol.toUpperCase()}
@@ -2120,7 +2120,7 @@ export function ServerFormDialog({
                         : 'text-foreground hover:bg-muted'
                     }`}
                   >
-                    代理服务器
+                    {t('srv_ext_nav_proxy')}
                   </button>
                 )}
                 {(canConfigureSshRouting || targetType === 'serial') && (
@@ -2133,7 +2133,7 @@ export function ServerFormDialog({
                         : 'text-foreground hover:bg-muted'
                     }`}
                   >
-                    <span>{tr('登录脚本', 'Logon Scripts')}</span>
+                    <span>{t('srv_ext_nav_logon_scripts')}</span>
                     {logonScriptsConfig.enabled && (
                       <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-semibold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
                         {logonScriptsConfig.mode === 'script'
@@ -2155,7 +2155,7 @@ export function ServerFormDialog({
                         : 'text-foreground hover:bg-muted'
                     }`}
                   >
-                    隧道
+                    {t('srv_ext_nav_tunnels')}
                   </button>
                 )}
                 <button
@@ -2167,7 +2167,7 @@ export function ServerFormDialog({
                       : 'text-foreground hover:bg-muted'
                   }`}
                 >
-                  高级设置
+                  {t('srv_ext_nav_advanced')}
                 </button>
               </div>
 
@@ -2181,18 +2181,18 @@ export function ServerFormDialog({
                 <>
                   {/* 常规设置 - 串口核心参数 GroupBox */}
                   <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-2.5 bg-card/20 shadow-2xs">
-                    <legend className="px-1.5 text-xs font-medium text-foreground">{tr('常规设置', 'General')}</legend>
+                    <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_general_settings')}</legend>
 
                     {/* 名称 */}
                     <div className="flex items-center gap-3">
                       <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                        {tr('名称:', 'Name:')}
+                        {t('srv_ext_label_name')}
                       </label>
                       <Input
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         maxLength={100}
-                        placeholder={tr('如：串口调试', 'For example: Serial debug')}
+                        placeholder={t('srv_ext_serial_name_placeholder')}
                         className="h-7 text-xs flex-1 bg-background"
                         autoFocus={!isEditMode}
                       />
@@ -2201,7 +2201,7 @@ export function ServerFormDialog({
                     {/* 端口号(P) */}
                     <div className="flex items-center gap-3">
                       <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                        {tr('端口号:', 'Port:')}
+                        {t('srv_ext_label_port_num')}
                       </label>
                       <div className="flex-1 flex gap-1.5 items-center">
                         <Input
@@ -2209,7 +2209,7 @@ export function ServerFormDialog({
                           value={serialPortName}
                           onChange={(e) => setSerialPortName(e.target.value)}
                           maxLength={128}
-                          placeholder="如 COM1 或 /dev/ttyUSB0"
+                          placeholder={t('srv_ext_serial_port_placeholder')}
                           className="h-7 text-xs font-mono flex-1 bg-background"
                         />
                         <datalist id="serial-available-ports">
@@ -2232,10 +2232,10 @@ export function ServerFormDialog({
                           disabled={loadingSerialPorts}
                           onClick={loadSerialPorts}
                           className="h-7 px-2 text-xs shrink-0 gap-1 cursor-pointer"
-                          title={tr('重新扫描系统当前已连接的硬件串口', 'Rescan connected serial ports')}
+                          title={t('srv_ext_rescan_serial_title')}
                         >
                           <RefreshCw className={`h-3 w-3 ${loadingSerialPorts ? 'animate-spin' : ''}`} />
-                          {tr('刷新', 'Refresh')}
+                          {t('srv_ext_refresh')}
                         </Button>
                       </div>
                     </div>
@@ -2243,7 +2243,7 @@ export function ServerFormDialog({
                     {/* 波特率(B) */}
                     <div className="flex items-center gap-3">
                       <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                        {tr('波特率:', 'Baud rate:')}
+                        {t('srv_ext_label_baud_rate')}
                       </label>
                       <div className="flex-1 flex gap-1.5 items-center">
                         <Input
@@ -2262,7 +2262,7 @@ export function ServerFormDialog({
                               variant="outline"
                               size="icon"
                               className="h-7 w-7 shrink-0"
-                              title={tr('选择常用波特率', 'Preset baud rates')}
+                              title={t('srv_ext_preset_baud_title')}
                             >
                               <ChevronDown className="h-3.5 w-3.5" />
                             </Button>
@@ -2294,7 +2294,7 @@ export function ServerFormDialog({
                     <div className="grid grid-cols-2 gap-3">
                       <div className="flex items-center gap-2">
                         <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                          {tr('数据位:', 'Data bits:')}
+                          {t('srv_ext_label_data_bits')}
                         </label>
                         <SelectPopover
                           value={serialDataBits}
@@ -2306,7 +2306,7 @@ export function ServerFormDialog({
 
                       <div className="flex items-center gap-2">
                         <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                          {tr('停止位:', 'Stop bits:')}
+                          {t('srv_ext_label_stop_bits')}
                         </label>
                         <SelectPopover
                           value={serialStopBits}
@@ -2321,25 +2321,25 @@ export function ServerFormDialog({
                     <div className="grid grid-cols-2 gap-3">
                       <div className="flex items-center gap-2">
                         <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                          {tr('奇偶校验:', 'Parity:')}
+                          {t('srv_ext_label_parity')}
                         </label>
                         <SelectPopover
                           value={serialParity}
                           onChange={(v) => setSerialParity(v as 'none' | 'odd' | 'even' | 'mark' | 'space')}
-                          options={getSerialParityOptions({ none: tr('无', 'None'), odd: tr('奇', 'Odd'), even: tr('偶', 'Even') })}
+                          options={getSerialParityOptions({ none: t('srv_ext_parity_none'), odd: t('srv_ext_parity_odd'), even: t('srv_ext_parity_even') })}
                           className="h-7 flex-1"
                         />
                       </div>
 
                       <div className="flex items-center gap-2">
                         <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                          {tr('流控制:', 'Flow control:')}
+                          {t('srv_ext_label_flow_control')}
                         </label>
                         <SelectPopover
                           value={serialFlowControl}
                           onChange={(v) => setSerialFlowControl(v as 'none' | 'software' | 'hardware')}
                           options={[
-                            { value: "none", label: tr('无', 'None') },
+                            { value: "none", label: t('srv_ext_parity_none') },
                             { value: "hardware", label: "RTS/CTS" },
                             { value: "software", label: "XON/XOFF" },
                           ]}
@@ -2351,7 +2351,7 @@ export function ServerFormDialog({
                     {/* 备注 */}
                     <div className="flex items-start gap-3">
                       <label className="text-xs font-normal text-foreground w-16 text-right shrink-0 pt-1">
-                        {tr('备注:', 'Notes:')}
+                        {t('srv_ext_label_notes')}
                       </label>
                       <div className="flex-1 space-y-1">
                         <textarea
@@ -2359,7 +2359,7 @@ export function ServerFormDialog({
                           onChange={(e) => setNotes(e.target.value)}
                           maxLength={1000}
                           rows={2}
-                          placeholder={tr('备注（可选）', 'Optional notes')}
+                          placeholder={t('srv_ext_notes_placeholder')}
                           className="w-full text-xs p-2 rounded border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary resize-none"
                           spellCheck={false}
                         />
@@ -2372,13 +2372,13 @@ export function ServerFormDialog({
                     {/* 所属分组 */}
                     <div className="flex items-center gap-3">
                       <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                        {tr('分组:', 'Group:')}
+                        {t('srv_ext_label_group')}
                       </label>
                       <GroupTreeSelect
                         groups={serverGroups}
                         value={groupId || null}
                         onChange={(id) => setGroupId(id ?? '')}
-                        ungroupedLabel={tr(HOST_GROUP_NAME, 'Host')}
+                        ungroupedLabel={t('srv_ext_group_host')}
                         className="flex-1"
                       />
                     </div>
@@ -2386,7 +2386,7 @@ export function ServerFormDialog({
                     {/* 标签 */}
                     <div className="flex items-start gap-3">
                       <label className="text-xs font-normal text-foreground w-16 text-right shrink-0 pt-1">
-                        {tr('标签:', 'Tags:')}
+                        {t('srv_ext_label_tags')}
                       </label>
                       <ServerTagInput
                         tags={tags}
@@ -2399,20 +2399,20 @@ export function ServerFormDialog({
 
                   {/* 串口高级参数 (编码 / 换行 / 延时 / Break / DTR / RTS) */}
                   <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-2.5 bg-card/20 shadow-2xs">
-                    <legend className="px-1.5 text-xs font-medium text-foreground">{tr('串口高级参数', 'Advanced serial settings')}</legend>
+                    <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_serial_advanced_legend')}</legend>
 
                     <div className="grid grid-cols-2 gap-3">
                       {/* 字符集编码 */}
                       <div className="flex items-center gap-2">
                         <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                          {tr('编码:', 'Encoding:')}
+                          {t('srv_ext_label_encoding')}
                         </label>
                         <SelectPopover
                           value={serialEncoding}
                           onChange={(v) => setSerialEncoding(v ?? 'utf-8')}
                           options={[
                             { value: "utf-8", label: "UTF-8" },
-                            { value: "gbk", label: `GBK (${tr('简体中文/嵌入式', 'Simplified Chinese / embedded')})` },
+                            { value: "gbk", label: `GBK (${t('srv_ext_serial_gbk_desc')})` },
                             { value: "ascii", label: "ASCII" },
                           ]}
                           className="h-7 flex-1"
@@ -2422,17 +2422,17 @@ export function ServerFormDialog({
                       {/* 换行符智能转换 */}
                       <div className="flex items-center gap-2">
                         <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                          {tr('换行模式:', 'Line ending:')}
+                          {t('srv_ext_label_newline_mode')}
                         </label>
                         <SelectPopover
                           value={serialNewlineMode}
                           onChange={(v) => setSerialNewlineMode(v as 'auto' | 'crlf' | 'lf' | 'cr' | 'raw')}
                           options={[
-                            { value: "auto", label: `${tr('智能自动规整', 'Automatic')} (Auto)` },
-                            { value: "crlf", label: `${tr('强制标准', 'Force')} CRLF (\\r\\n)` },
+                            { value: "auto", label: `${t('srv_ext_newline_auto')} (Auto)` },
+                            { value: "crlf", label: `${t('srv_ext_newline_crlf')} CRLF (\\r\\n)` },
                             { value: "lf", label: `UNIX LF (\\n)` },
-                            { value: "cr", label: `${tr('传统终端', 'Terminal')} CR (\\r)` },
-                            { value: "raw", label: `${tr('原始透传', 'Raw passthrough')} (Raw)` },
+                            { value: "cr", label: `${t('srv_ext_newline_cr')} CR (\\r)` },
+                            { value: "raw", label: `${t('srv_ext_newline_raw')} (Raw)` },
                           ]}
                           className="h-7 flex-1"
                         />
@@ -2441,7 +2441,7 @@ export function ServerFormDialog({
                       {/* 行发送延时 (防止刷脚本溢出) */}
                       <div className="flex items-center gap-2">
                         <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                          {tr('行间延时:', 'Line delay:')}
+                          {t('srv_ext_label_line_delay')}
                         </label>
                         <div className="flex-1 flex items-center gap-1">
                           <Input
@@ -2461,14 +2461,14 @@ export function ServerFormDialog({
                       {/* 默认 Break 信号时长 */}
                       <div className="flex items-center gap-2">
                         <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                          {tr('Break时长:', 'Break duration:')}
+                          {t('srv_ext_label_break_duration')}
                         </label>
                         <SelectPopover
                           value={serialBreakDuration}
                           onChange={(v) => setSerialBreakDuration(v ?? '250')}
                           options={[
                             { value: "100", label: "100 ms" },
-                            { value: "250", label: `250 ms (${tr('默认', 'default')})` },
+                            { value: "250", label: `250 ms (${t('srv_ext_default_paren')})` },
                             { value: "500", label: "500 ms" },
                             { value: "1000", label: "1000 ms" },
                             { value: "3000", label: "3000 ms" },
@@ -2480,7 +2480,7 @@ export function ServerFormDialog({
                       {/* 字符发送延时 */}
                       <div className="flex items-center gap-2">
                         <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">
-                          {tr('字符延时:', 'Character delay:')}
+                          {t('srv_ext_label_char_delay')}
                         </label>
                         <div className="flex-1 flex items-center gap-1">
                           <Input
@@ -2507,7 +2507,7 @@ export function ServerFormDialog({
                           onChange={(e) => setSerialLocalEcho(e.target.checked)}
                           className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer"
                         />
-                        {tr('本地回显（设备不回显输入时启用）', 'Local echo (enable when the device does not echo input)')}
+                        {t('srv_ext_serial_local_echo')}
                       </label>
                       <label className="flex items-center gap-1.5 text-xs text-foreground cursor-pointer select-none">
                         <input
@@ -2516,7 +2516,7 @@ export function ServerFormDialog({
                           onChange={(e) => setSerialDtr(e.target.checked)}
                           className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer"
                         />
-                        {tr('初始置高', 'Set initially')} DTR (Data Terminal Ready)
+                        {t('srv_ext_serial_initial_high')} DTR (Data Terminal Ready)
                       </label>
                       <label className="flex items-center gap-1.5 text-xs text-foreground cursor-pointer select-none">
                         <input
@@ -2525,7 +2525,7 @@ export function ServerFormDialog({
                           onChange={(e) => setSerialRts(e.target.checked)}
                           className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer"
                         />
-                        {tr('初始置高', 'Set initially')} RTS (Request to Send)
+                        {t('srv_ext_serial_initial_high')} RTS (Request to Send)
                       </label>
                     </div>
                   </fieldset>
@@ -2536,18 +2536,18 @@ export function ServerFormDialog({
               {activeCategory === 'connection' && targetType === 'local' && (
                 <>
                   <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-2.5 bg-card/20 shadow-2xs">
-                    <legend className="px-1.5 text-xs font-medium text-foreground">{tr('常规设置', 'General')}</legend>
+                    <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_general_settings')}</legend>
 
                     {/* 名称 */}
                     <div className="flex items-center gap-3">
                       <label className="text-xs font-normal text-foreground w-20 text-right shrink-0">
-                        {tr('名称:', 'Name:')}
+                        {t('srv_ext_label_name')}
                       </label>
                       <Input
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         maxLength={100}
-                        placeholder={tr('如：PowerShell / WSL', 'For example: PowerShell / Bash')}
+                        placeholder={t('srv_ext_local_name_placeholder')}
                         className="h-7 text-xs flex-1 bg-background"
                         autoFocus={!isEditMode}
                       />
@@ -2603,7 +2603,7 @@ export function ServerFormDialog({
                             }
                           }}
                         >
-                          {tr('选择', 'Browse')}
+                          {t('srv_ext_select_btn')}
                         </Button>
                       </div>
                     </div>
@@ -2611,14 +2611,14 @@ export function ServerFormDialog({
                     {/* 所属分组 */}
                     <div className="flex items-center gap-3">
                       <label className="text-xs font-normal text-foreground w-20 text-right shrink-0">
-                        {tr('所属分组:', 'Group:')}
+                        {t('srv_ext_label_group_full')}
                       </label>
                       <div className="flex-1">
                         <GroupTreeSelect
                           groups={serverGroups}
                           value={groupId || null}
                           onChange={(id) => setGroupId(id ?? '')}
-                          ungroupedLabel={tr(HOST_GROUP_NAME, 'Host')}
+                          ungroupedLabel={t('srv_ext_group_host')}
                           className="w-full"
                         />
                       </div>
@@ -2627,13 +2627,13 @@ export function ServerFormDialog({
                     {/* 备注 */}
                     <div className="flex items-start gap-3">
                       <label className="text-xs font-normal text-foreground w-20 text-right shrink-0 pt-1">
-                        {tr('备注:', 'Notes:')}
+                        {t('srv_ext_label_notes')}
                       </label>
                       <Input
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         maxLength={1000}
-                        placeholder={tr('可选备注', 'Optional notes')}
+                        placeholder={t('srv_ext_notes_placeholder')}
                         className="h-7 text-xs flex-1 bg-background"
                       />
                     </div>
@@ -2646,18 +2646,18 @@ export function ServerFormDialog({
                 <>
                   {/* 常规 GroupBox */}
                   <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-2.5 bg-card/20 shadow-2xs">
-                    <legend className="px-1.5 text-xs font-medium text-foreground">常规</legend>
+                    <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_general_legend')}</legend>
 
                     {/* 名称 */}
                     <div className="flex items-center gap-3">
                       <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                        名称:
+                        {t('srv_ext_label_name')}
                       </label>
                       <Input
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         maxLength={100}
-                        placeholder="如：Web服务器"
+                        placeholder={t('srv_ext_server_name_placeholder')}
                         className="h-7 text-xs flex-1 bg-background"
                         autoFocus={!isEditMode}
                       />
@@ -2667,7 +2667,7 @@ export function ServerFormDialog({
                     {!isWindowsTarget && targetType !== 'linux' ? (
                       <div className="flex items-center gap-3">
                         <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                          主机:
+                          {t('srv_ext_label_host')}
                         </label>
                         <Input
                           value={host}
@@ -2693,7 +2693,7 @@ export function ServerFormDialog({
                       <div className="space-y-1">
                         <div className="flex items-center gap-3">
                           <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                            主机:
+                            {t('srv_ext_label_host')}
                           </label>
                           <Input
                             value={host}
@@ -2705,7 +2705,7 @@ export function ServerFormDialog({
                         </div>
                         <div className="flex items-center gap-3 pt-1">
                           <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                            {tr('协议:', 'Protocol:')}
+                            {t('srv_ext_label_protocol')}
                           </label>
                           <div className="flex flex-wrap items-center gap-5 flex-1">
                             {isWindowsTarget && (
@@ -2720,7 +2720,7 @@ export function ServerFormDialog({
                                     }}
                                     className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer"
                                   />
-                                  {tr('RDP 远程桌面', 'RDP Desktop')}
+                                  {t('srv_ext_rdp_desktop')}
                                 </label>
                                 <Input
                                   value={rdpPort}
@@ -2747,7 +2747,7 @@ export function ServerFormDialog({
                                   }}
                                   className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer"
                                 />
-                                {tr('SSH 终端', 'SSH Terminal')}
+                                {t('srv_ext_ssh_terminal')}
                               </label>
                               <Input
                                 value={port}
@@ -2765,7 +2765,7 @@ export function ServerFormDialog({
                             <div className="flex items-center gap-2">
                               <label
                                 className="flex items-center gap-1.5 text-xs text-foreground cursor-pointer select-none font-medium whitespace-nowrap"
-                                title={tr('VNC 远程桌面（支持标准 RFB、VeNCrypt / TLS 证书加密通道与 SSH 隧道自动穿透）', 'VNC Desktop (supports standard RFB, VeNCrypt / TLS encryption, and SSH tunneling)')}
+                                title={t('srv_ext_vnc_desktop_title')}
                               >
                                 <input
                                   type="checkbox"
@@ -2776,7 +2776,7 @@ export function ServerFormDialog({
                                   }}
                                   className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer"
                                 />
-                                {tr('VNC 桌面', 'VNC Desktop')}
+                                {t('srv_ext_vnc_desktop')}
                               </label>
                               <Input
                                 value={vncPort}
@@ -2799,7 +2799,7 @@ export function ServerFormDialog({
                     {!isWindowsTarget && targetType !== 'linux' && (
                       <div className="flex items-center gap-3">
                         <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                          协议:
+                          {t('srv_ext_label_protocol')}
                         </label>
                         <SelectPopover
                           value={protocol}
@@ -2822,8 +2822,8 @@ export function ServerFormDialog({
                           className="mt-0.5 h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer"
                         />
                         <span>
-                          <span className="block">允许此设备使用自签名或无效 TLS 证书</span>
-                          <span className="block text-[10px] text-amber-500/90">仅在确认设备可信时启用，默认关闭</span>
+                          <span className="block">{t('srv_ext_allow_invalid_tls')}</span>
+                          <span className="block text-[10px] text-amber-500/90">{t('srv_ext_allow_invalid_tls_hint')}</span>
                         </span>
                       </label>
                     )}
@@ -2831,7 +2831,7 @@ export function ServerFormDialog({
                     {/* 备注 */}
                     <div className="flex items-start gap-3">
                       <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 pt-1 whitespace-nowrap">
-                        备注:
+                        {t('srv_ext_label_notes')}
                       </label>
                       <div className="flex-1 space-y-1">
                         <textarea
@@ -2839,7 +2839,7 @@ export function ServerFormDialog({
                           onChange={(e) => setNotes(e.target.value)}
                           maxLength={1000}
                           rows={2}
-                          placeholder="备注（可选）"
+                          placeholder={t('srv_ext_notes_placeholder')}
                           className="w-full text-xs p-2 rounded border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary resize-none"
                           spellCheck={false}
                         />
@@ -2852,13 +2852,13 @@ export function ServerFormDialog({
                     {/* 所属分组 */}
                     <div className="flex items-center gap-3">
                       <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                        {tr('分组:', 'Group:')}
+                        {t('srv_ext_label_group')}
                       </label>
                       <GroupTreeSelect
                         groups={serverGroups}
                         value={groupId || null}
                         onChange={(id) => setGroupId(id ?? '')}
-                        ungroupedLabel={tr(HOST_GROUP_NAME, 'Host')}
+                        ungroupedLabel={t('srv_ext_group_host')}
                         className="flex-1"
                       />
                     </div>
@@ -2866,7 +2866,7 @@ export function ServerFormDialog({
                     {/* 标签 */}
                     <div className="flex items-start gap-3">
                       <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 pt-1 whitespace-nowrap">
-                        标签:
+                        {t('srv_ext_label_tags')}
                       </label>
                       <ServerTagInput
                         tags={tags}
@@ -2879,7 +2879,7 @@ export function ServerFormDialog({
 
                   {/* 认证 GroupBox */}
                   <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-2.5 bg-card/20 shadow-2xs">
-                    <legend className="px-1.5 text-xs font-medium text-foreground">认证</legend>
+                    <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_auth_legend')}</legend>
 
                     {/* 仅当启用了 SSH / RDP（或非纯 VNC 目标）时才显示系统用户名与主认证方式；纯 VNC 无需用户名，仅需 VNC 密码 */}
                     {!((targetType === 'linux' || targetType === 'windows') && !port.trim() && (targetType !== 'windows' || !rdpPort.trim()) && Boolean(vncPort.trim())) && (
@@ -2889,13 +2889,13 @@ export function ServerFormDialog({
                           <div className="space-y-1.5">
                             <div className="flex items-center gap-2">
                               <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                                {tr('身份凭证:', 'Profile:')}
+                                {t('srv_ext_label_auth_profile')}
                               </label>
                               <SelectPopover
                                 value={authProfileId}
                                 onChange={(v) => setAuthProfileId(v ?? '')}
                                 options={[
-                                  { value: '', label: tr('独立认证配置（按当前表单填写）', 'Custom (Per-server credentials)') },
+                                  { value: '', label: t('srv_ext_auth_profile_custom') },
                                   ...authProfiles.map((p) => ({
                                     value: p.id,
                                     label: `${p.name}${p.username ? ` (${p.username})` : ''}`,
@@ -2910,7 +2910,7 @@ export function ServerFormDialog({
                                 onClick={() => useSettingsDialogStore.getState().openSettings('auth_profiles')}
                                 className="h-7 px-2 text-[11px] shrink-0"
                               >
-                                {tr('管理凭证', 'Manage')}
+                                {t('srv_ext_manage_profiles')}
                               </Button>
                             </div>
                             {authProfileId && (() => {
@@ -2938,26 +2938,24 @@ export function ServerFormDialog({
                                   <div className="rounded border border-primary/25 bg-primary/5 px-2.5 py-1.5 text-[11px] text-foreground flex items-center justify-between gap-2">
                                     <span className="truncate">
                                       {bound
-                                        ? tr(
-                                            `已绑定「${bound.name}」 · ${bound.username || '默认用户名'} · ${authTypeLabel}`,
-                                            `Bound to "${bound.name}" · ${bound.username || 'default user'} · ${authTypeLabel}`,
-                                          )
-                                        : tr(`已绑定身份凭证 (${authProfileId})`, `Bound to profile (${authProfileId})`)}
+                                        ? t('srv_ext_bound_profile_detail', {
+                                            name: bound.name,
+                                            username: bound.username || t('srv_ext_default_user'),
+                                            authType: authTypeLabel,
+                                          })
+                                        : t('srv_ext_bound_profile_id', { id: authProfileId })}
                                     </span>
                                     <button
                                       type="button"
                                       onClick={() => setAuthProfileId('')}
                                       className="text-[11px] text-primary hover:underline shrink-0 cursor-pointer"
                                     >
-                                      {tr('解绑', 'Unlink')}
+                                      {t('srv_ext_unlink_profile')}
                                     </button>
                                   </div>
                                   {isPureRdpWithKeyProfile && (
                                     <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                                      {tr(
-                                        '提示：当前主机未启用 SSH 端口，纯 RDP 连接仅使用该凭证中的用户名与密码字段。',
-                                        'Note: Only RDP is configured; RDP login uses only username/password from this profile.',
-                                      )}
+                                      {t('srv_ext_pure_rdp_profile_hint')}
                                     </p>
                                   )}
                                 </div>
@@ -2971,23 +2969,23 @@ export function ServerFormDialog({
                         {/* 方法：单认证方式直接显示静态文本，多认证方式显示下拉选择 */}
                         <div className="flex items-center gap-3">
                           <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                            方法:
+                            {t('srv_ext_label_auth_method')}
                           </label>
                           {(!isWindowsTarget && protocol !== 'ssh') || (isWindowsTarget && !port.trim()) ? (
                             <div className="h-7 px-2.5 flex items-center text-xs text-muted-foreground bg-muted/30 border border-border/40 rounded flex-1 select-none font-medium">
-                              {targetType === 'kubernetes' ? 'Bearer Token' : '密码'}
+                              {targetType === 'kubernetes' ? 'Bearer Token' : t('srv_ext_auth_password')}
                             </div>
                           ) : (
                             <SelectPopover
                               value={authType}
                               onChange={(v) => setAuthType(v as 'password' | 'privateKey' | 'sshAgent' | 'certificate' | 'keyboardInteractive' | 'pkcs11' | 'gssapi')}
                               options={[
-                                { value: "password", label: "密码" },
-                                { value: "privateKey", label: "私钥" },
-                                { value: "certificate", label: "证书" },
+                                { value: "password", label: t('srv_ext_auth_password') },
+                                { value: "privateKey", label: t('srv_ext_auth_private_key') },
+                                { value: "certificate", label: t('srv_ext_auth_certificate') },
                                 { value: "sshAgent", label: "SSH Agent" },
-                                { value: "keyboardInteractive", label: tr("键盘交互 (2FA/OTP)", "Keyboard-Interactive (2FA)") },
-                                { value: "pkcs11", label: tr("智能卡 / PKCS#11", "Smart Card / PKCS#11") },
+                                { value: "keyboardInteractive", label: t('srv_ext_auth_keyboard_interactive') },
+                                { value: "pkcs11", label: t('srv_ext_auth_pkcs11') },
                                 { value: "gssapi", label: "Kerberos / GSSAPI" },
                               ]}
                               className="h-7 flex-1"
@@ -2998,13 +2996,13 @@ export function ServerFormDialog({
                         {/* 用户名（Kubernetes 使用 Bearer Token 认证，无需用户名） */}
                         <div className="flex items-center gap-3">
                           <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                            用户名:
+                            {t('srv_ext_label_username')}
                           </label>
                           <Input
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
                             maxLength={100}
-                            placeholder={targetType === 'kubernetes' ? '可选（Bearer Token 无需用户名）' : 'root'}
+                            placeholder={targetType === 'kubernetes' ? t('srv_ext_k8s_username_placeholder') : 'root'}
                             className="h-7 text-xs font-mono flex-1 bg-background"
                           />
                         </div>
@@ -3016,8 +3014,8 @@ export function ServerFormDialog({
                               {targetType === 'kubernetes'
                                 ? 'Token:'
                                 : authType !== 'password' && isWindowsTarget && Boolean(rdpPort.trim())
-                                  ? tr('RDP密码:', 'RDP Pwd:')
-                                  : '密码:'}
+                                  ? t('srv_ext_label_rdp_pwd')
+                                  : t('srv_ext_label_password')}
                             </label>
                             <div className="relative flex-1">
                               <Input
@@ -3027,10 +3025,10 @@ export function ServerFormDialog({
                                 maxLength={targetType === 'kubernetes' ? 8192 : 256}
                                 placeholder={
                                   authType !== 'password' && isWindowsTarget && Boolean(rdpPort.trim())
-                                    ? (isEditMode ? tr('留空保留原 RDP 密码', 'Leave blank to keep saved RDP password') : tr('选填，供 RDP 远程桌面登录使用', 'Optional, used for RDP login'))
+                                    ? (isEditMode ? t('srv_ext_rdp_pwd_keep') : t('srv_ext_rdp_pwd_optional'))
                                     : isEditMode
-                                      ? (targetType === 'kubernetes' ? '留空保留原 Token' : '留空保留原密码')
-                                      : (targetType === 'kubernetes' ? '请输入 Bearer Token' : '请输入密码')
+                                      ? (targetType === 'kubernetes' ? t('srv_ext_token_keep') : t('srv_ext_pwd_keep'))
+                                      : (targetType === 'kubernetes' ? t('srv_ext_enter_bearer_token') : t('srv_ext_enter_password'))
                                 }
                                 className="h-7 text-xs pr-8 font-mono bg-background"
                                 autoComplete="new-password"
@@ -3057,8 +3055,8 @@ export function ServerFormDialog({
                     {/* 独立的 VNC 密码输入框：仅在勾选启用 VNC 协议时按需显示 */}
                     {(targetType === 'linux' || targetType === 'windows') && Boolean(vncPort.trim()) && (
                       <div className="flex items-center gap-3">
-                        <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap" title="VNC 独立访问密码">
-                          {tr('VNC密码:', 'VNC Pwd:')}
+                        <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap" title={t('srv_ext_vnc_pwd_title')}>
+                          {t('srv_ext_label_vnc_pwd')}
                         </label>
                         <div className="relative flex-1">
                           <Input
@@ -3068,10 +3066,10 @@ export function ServerFormDialog({
                             maxLength={64}
                             placeholder={
                               isEditMode && existingServer?.vncPassword
-                                ? tr('留空保留已保存的 VNC 密码', 'Leave blank to keep saved VNC password')
+                                ? t('srv_ext_vnc_pwd_keep')
                                 : (!port.trim() && (targetType !== 'windows' || !rdpPort.trim()))
-                                  ? tr('请输入 VNC 访问密码（若免密可留空）', 'Enter VNC password (optional if passwordless)')
-                                  : tr('选填，留空则复用登录密码或连接时询问', 'Optional, falls back to login password or prompts on connect')
+                                  ? t('srv_ext_vnc_pwd_enter')
+                                  : t('srv_ext_vnc_pwd_fallback')
                             }
                             className="h-7 text-xs pr-8 font-mono bg-background"
                             autoComplete="new-password"
@@ -3096,7 +3094,7 @@ export function ServerFormDialog({
                       <>
                         <div className="flex items-center gap-3">
                           <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                            私钥:
+                            {t('srv_ext_label_private_key')}
                           </label>
                           <div className="flex-1 flex gap-2 items-center">
                             <Input
@@ -3112,7 +3110,7 @@ export function ServerFormDialog({
                                   ? maskPath(privateKeyPath)
                                   : ''
                               }
-                              placeholder="请选择私钥"
+                              placeholder={t('srv_ext_select_private_key')}
                               className="h-7 text-xs font-mono flex-1 bg-muted/20 cursor-pointer"
                               onClick={handleOpenSelectKeyDialog}
                             />
@@ -3123,7 +3121,7 @@ export function ServerFormDialog({
                               onClick={handleOpenSelectKeyDialog}
                               className="h-7 px-3 text-xs shrink-0"
                             >
-                              浏览...
+                              {t('srv_ext_browse')}
                             </Button>
                           </div>
                         </div>
@@ -3135,13 +3133,13 @@ export function ServerFormDialog({
                       <>
                         <div className="flex items-center gap-3">
                           <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                            {tr('驱动库:', 'Library:')}
+                            {t('srv_ext_label_pkcs11_lib')}
                           </label>
                           <div className="flex-1 flex gap-2 items-center">
                             <Input
                               value={privateKeyPath}
                               onChange={(e) => setPrivateKeyPath(e.target.value)}
-                              placeholder={tr('opensc-pkcs11.dll / libykcs11.dylib / opensc-pkcs11.so', 'Path to PKCS#11 .dll / .so / .dylib')}
+                              placeholder={t('srv_ext_pkcs11_lib_placeholder')}
                               className="h-7 text-xs font-mono flex-1 bg-background"
                               spellCheck={false}
                             />
@@ -3157,7 +3155,7 @@ export function ServerFormDialog({
                               }}
                               className="h-7 px-3 text-xs shrink-0"
                             >
-                              {tr('浏览...', 'Browse...')}
+                              {t('srv_ext_browse')}
                             </Button>
                           </div>
                         </div>
@@ -3169,19 +3167,19 @@ export function ServerFormDialog({
                             type="password"
                             value={privateKeyPassphrase}
                             onChange={(e) => setPrivateKeyPassphrase(e.target.value)}
-                            placeholder={tr('选填，留空则在连接时安全弹窗输入 PIN', 'Optional; leave blank to prompt on connect')}
+                            placeholder={t('srv_ext_pkcs11_pin_placeholder')}
                             className="h-7 text-xs font-mono flex-1 bg-background"
                             autoComplete="new-password"
                           />
                         </div>
                         <div className="flex items-center gap-3">
                           <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                            {tr('密钥标签:', 'Key Label:')}
+                            {t('srv_ext_label_key_label')}
                           </label>
                           <Input
                             value={agentIdentity}
                             onChange={(e) => setAgentIdentity(e.target.value)}
-                            placeholder={tr('选填（CKA_LABEL 或 CKA_ID 十六进制），留空自动选用首个密钥', 'Optional CKA_LABEL or hex CKA_ID')}
+                            placeholder={t('srv_ext_pkcs11_label_placeholder')}
                             className="h-7 text-xs font-mono flex-1 bg-background"
                             spellCheck={false}
                           />
@@ -3196,7 +3194,7 @@ export function ServerFormDialog({
                           pin={privateKeyPassphrase}
                           selectedValue={agentIdentity}
                           onSelect={setAgentIdentity}
-                          tr={tr}
+                          tr={(zh, en) => (language.startsWith('zh') ? zh : en)}
                         />
                       </div>
                     )}
@@ -3211,19 +3209,19 @@ export function ServerFormDialog({
                           <Input
                             value={gssapiSpn}
                             onChange={(e) => setGssapiSpn(e.target.value)}
-                            placeholder={tr('选填，默认自动使用 host/<服务器地址>', 'Optional; defaults to host/<hostname>')}
+                            placeholder={t('srv_ext_gssapi_spn_placeholder')}
                             className="h-7 text-xs font-mono flex-1 bg-background"
                             spellCheck={false}
                           />
                         </div>
                         <div className="flex items-center gap-3">
                           <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                            {tr('域账号:', 'Principal:')}
+                            {t('srv_ext_label_principal')}
                           </label>
                           <Input
                             value={gssapiPrincipal}
                             onChange={(e) => setGssapiPrincipal(e.target.value)}
-                            placeholder={tr('选填，非加域/跨集群时填 user@REALM（留空走系统 SSO）', 'Optional; user@REALM for non-domain login (blank = OS SSO)')}
+                            placeholder={t('srv_ext_gssapi_principal_placeholder')}
                             className="h-7 text-xs font-mono flex-1 bg-background"
                             spellCheck={false}
                           />
@@ -3231,13 +3229,13 @@ export function ServerFormDialog({
                         {gssapiPrincipal.trim() && (
                           <div className="flex items-center gap-3">
                             <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                              {tr('域密码:', 'Secret:')}
+                              {t('srv_ext_label_domain_secret')}
                             </label>
                             <Input
                               type="password"
                               value={password}
                               onChange={(e) => setPassword(e.target.value)}
-                              placeholder={existingServer?.password ? tr('已保存（留空则保持不变）', 'Saved (leave blank to keep)') : tr('输入 Kerberos 账号密码', 'Enter Kerberos password')}
+                              placeholder={existingServer?.password ? t('srv_ext_gssapi_pwd_saved') : t('srv_ext_gssapi_pwd_enter')}
                               className="h-7 text-xs flex-1 bg-background"
                               autoComplete="new-password"
                             />
@@ -3253,7 +3251,7 @@ export function ServerFormDialog({
                               className="rounded border-border"
                             />
                             <span>
-                              {tr('允许凭据委派 (Delegate Credentials，复用系统当前 Kerberos 票据)', 'Delegate Credentials (uses current OS Kerberos ticket)')}
+                              {t('srv_ext_gssapi_delegate')}
                             </span>
                           </label>
                         </div>
@@ -3271,7 +3269,7 @@ export function ServerFormDialog({
                             value={agentIdentity}
                             onChange={(v) => setAgentIdentity(v ?? '')}
                             options={[
-                              { value: '', label: '-- 使用 Agent 中的第一个身份 (默认) --' },
+                              { value: '', label: t('srv_ext_agent_first_default') },
                               ...agentIdentities.map((id, idx) => ({ value: id.publicKeyBase64, label: `${id.algorithm} (${id.fingerprint || `Identity ${idx + 1}`})` })),
                             ]}
                             className="h-7 flex-1 font-mono"
@@ -3284,7 +3282,7 @@ export function ServerFormDialog({
                             disabled={loadingAgent}
                             className="h-7 text-xs px-2 shrink-0"
                           >
-                            {loadingAgent ? <Loader2 className="h-3 w-3 animate-spin" /> : '刷新'}
+                            {loadingAgent ? <Loader2 className="h-3 w-3 animate-spin" /> : t('srv_ext_refresh')}
                           </Button>
                         </div>
                       </div>
@@ -3297,12 +3295,12 @@ export function ServerFormDialog({
               {activeCategory === 'fileTransfer' && (targetType === 'linux' || targetType === 'windows') && (
                 <div className="space-y-3.5">
                   <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-3 bg-card/20 shadow-2xs">
-                    <legend className="px-1.5 text-xs font-medium text-foreground">{tr('传输协议与端口', 'Protocol & Port')}</legend>
+                    <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_ft_legend')}</legend>
                     
                     {/* 协议选择 */}
                     <div className="flex items-start gap-3">
                       <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap pt-0.5">
-                        {tr('协议:', 'Protocol:')}
+                        {t('srv_ext_label_protocol')}
                       </label>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                         <label className="inline-flex items-center gap-1.5 cursor-pointer">
@@ -3314,7 +3312,7 @@ export function ServerFormDialog({
                             onChange={() => setFtProtocol('auto')}
                             className="rounded text-primary focus:ring-primary"
                           />
-                          <span>{tr('自动：SFTP 优先，失败降级 SCP', 'Auto: SFTP first, fallback to SCP')}</span>
+                          <span>{t('srv_ext_ft_auto')}</span>
                         </label>
                         <label className="inline-flex items-center gap-1.5 cursor-pointer">
                           <input
@@ -3325,7 +3323,7 @@ export function ServerFormDialog({
                             onChange={() => setFtProtocol('sftp')}
                             className="rounded text-primary focus:ring-primary"
                           />
-                          <span>{tr('仅 SFTP', 'SFTP only')}</span>
+                          <span>{t('srv_ext_ft_sftp_only')}</span>
                         </label>
                         <label
                           className={cn(
@@ -3334,10 +3332,7 @@ export function ServerFormDialog({
                           )}
                           title={
                             targetType === 'windows'
-                              ? tr(
-                                  'Windows 主机通常缺少 SCP 所需的 POSIX Shell 命令，已禁用 SCP',
-                                  'Windows hosts typically lack POSIX shell commands required by SCP',
-                                )
+                              ? t('srv_ext_ft_win_scp_disabled_title')
                               : undefined
                           }
                         >
@@ -3352,7 +3347,7 @@ export function ServerFormDialog({
                             }}
                             className="rounded text-primary focus:ring-primary"
                           />
-                          <span>SCP ({tr('纯 SSH exec 传输，精简镜像适用', 'Pure SSH exec / BusyBox friendly')})</span>
+                          <span>SCP ({t('srv_ext_ft_scp_desc')})</span>
                         </label>
                         <label className="inline-flex items-center gap-1.5 cursor-pointer">
                           <input
@@ -3366,7 +3361,7 @@ export function ServerFormDialog({
                             }}
                             className="rounded text-primary focus:ring-primary"
                           />
-                          <span>FTP ({tr('标准/明文', 'Standard / Plain')})</span>
+                          <span>FTP ({t('srv_ext_ft_ftp_desc')})</span>
                         </label>
                         <label className="inline-flex items-center gap-1.5 cursor-pointer">
                           <input
@@ -3380,7 +3375,7 @@ export function ServerFormDialog({
                             }}
                             className="rounded text-primary focus:ring-primary"
                           />
-                          <span>FTPS ({tr('SSL/TLS 安全加密', 'SSL/TLS Encrypted')})</span>
+                          <span>FTPS ({t('srv_ext_ft_ftps_desc')})</span>
                         </label>
                       </div>
                     </div>
@@ -3391,14 +3386,8 @@ export function ServerFormDialog({
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                         <span>
                           {ftProtocol === 'scp'
-                            ? tr(
-                                'Windows 主机通常缺少 SCP 所需的 POSIX Shell 命令（ls/stat/scp），保存时将自动回退为 SFTP。',
-                                'Windows hosts typically lack POSIX shell commands required by SCP; saving will fall back to SFTP.',
-                              )
-                            : tr(
-                                'Windows 主机通常缺少 SCP 所需的 POSIX Shell 命令，已禁用纯 SCP 模式；请使用 SFTP 或 FTP/FTPS。',
-                                'SCP is disabled on Windows targets because Windows hosts typically lack the POSIX shell commands required by SCP; use SFTP or FTP/FTPS.',
-                              )}
+                            ? t('srv_ext_ft_win_scp_fallback')
+                            : t('srv_ext_ft_win_scp_disabled_msg')}
                         </span>
                       </div>
                     )}
@@ -3407,19 +3396,10 @@ export function ServerFormDialog({
                     {(ftProtocol === 'sftp' || ftProtocol === 'auto' || ftProtocol === 'scp') && (
                       <div className="text-xs text-muted-foreground bg-muted/40 p-2.5 rounded border border-border/40">
                         {ftProtocol === 'scp'
-                          ? tr(
-                              '当前强制使用 SCP 模式：目录浏览、预览与文件传输将通过 SSH exec 与 scp -t/-f 完成，适用于未开启 sftp-server 的受限/嵌入式主机。',
-                              'SCP mode active: directory listing and file transfers run over SSH exec & scp -t/-f without requiring sftp-server.',
-                            )
+                          ? t('srv_ext_ft_scp_hint')
                           : ftProtocol === 'auto'
-                            ? tr(
-                                '当前配置为自动模式：优先复用 SSH 建立 SFTP 通道；若 Linux/嵌入式目标机未开启 sftp-server，将自动降级到 SCP 通道。',
-                                'Auto mode active: prefers SFTP over SSH and automatically falls back to SCP if sftp-server is unavailable.',
-                              )
-                            : tr(
-                                '当前配置为仅 SFTP 模式：文件管理复用 SSH 通道与凭据（标准主机与 Windows OpenSSH 推荐）。',
-                                'SFTP-only mode active: reuses SSH port and credentials (recommended for standard hosts and Windows OpenSSH).',
-                              )}
+                            ? t('srv_ext_ft_auto_hint')
+                            : t('srv_ext_ft_sftp_hint')}
                       </div>
                     )}
 
@@ -3428,7 +3408,7 @@ export function ServerFormDialog({
                       <>
                         <div className="flex items-center gap-3">
                           <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                            {tr('端口:', 'Port:')}
+                            {t('srv_ext_label_port')}
                           </label>
                           <Input
                             type="number"
@@ -3439,7 +3419,7 @@ export function ServerFormDialog({
                           />
                           {ftProtocol === 'ftps' && (
                             <div className="flex items-center gap-3 ml-4 text-xs">
-                              <span className="text-muted-foreground">{tr('加密方式:', 'TLS Mode:')}</span>
+                              <span className="text-muted-foreground">{t('srv_ext_label_tls_mode')}</span>
                               <label className="inline-flex items-center gap-1 cursor-pointer">
                                 <input
                                   type="radio"
@@ -3452,7 +3432,7 @@ export function ServerFormDialog({
                                   }}
                                   className="text-primary focus:ring-primary"
                                 />
-                                <span>Explicit (显式/AUTH TLS, 默认21)</span>
+                                <span>{t('srv_ext_ftps_explicit')}</span>
                               </label>
                               <label className="inline-flex items-center gap-1 cursor-pointer">
                                 <input
@@ -3466,7 +3446,7 @@ export function ServerFormDialog({
                                   }}
                                   className="text-primary focus:ring-primary"
                                 />
-                                <span>Implicit (隐式, 默认990)</span>
+                                <span>{t('srv_ext_ftps_implicit')}</span>
                               </label>
                             </div>
                           )}
@@ -3479,29 +3459,26 @@ export function ServerFormDialog({
                   {(ftProtocol === 'auto' || ftProtocol === 'sftp' || ftProtocol === 'ftp' || ftProtocol === 'ftps') && (
                     <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-2 bg-card/20 shadow-2xs">
                       <legend className="px-1.5 text-xs font-medium text-foreground">
-                        {tr('文件名编码', 'Filename Encoding')}
+                        {t('srv_ext_filename_encoding')}
                       </legend>
                       <div className="flex items-start gap-3">
                         <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap pt-1">
-                          {tr('编码:', 'Encoding:')}
+                          {t('srv_ext_label_encoding')}
                         </label>
                         <div className="space-y-1 flex-1">
                           <select
-                            aria-label={tr('文件名编码', 'Filename Encoding')}
+                            aria-label={t('srv_ext_filename_encoding')}
                             value={ftEncoding}
                             onChange={(e) => setFtEncoding(e.target.value as FileTransferEncoding)}
                             className="h-7 text-xs bg-background border border-input rounded px-2"
                           >
-                            <option value="utf-8">{tr('UTF-8 (通用)', 'UTF-8 (Universal)')}</option>
-                            <option value="auto">{tr('自动检测 (UTF-8 / GBK)', 'Auto (UTF-8 / GBK)')}</option>
-                            <option value="gbk">{tr('GBK (中文 Windows / 旧版系统常见)', 'GBK (Chinese Windows / Legacy)')}</option>
-                            <option value="gb18030">{tr('GB18030 (完整中文字符集)', 'GB18030 (Extended Chinese)')}</option>
+                            <option value="utf-8">{t('srv_ext_enc_utf8')}</option>
+                            <option value="auto">{t('srv_ext_enc_auto')}</option>
+                            <option value="gbk">{t('srv_ext_enc_gbk')}</option>
+                            <option value="gb18030">{t('srv_ext_enc_gb18030')}</option>
                           </select>
                           <p className="text-[11px] text-muted-foreground">
-                            {tr(
-                              '用于解析和发送远端文件名；若 SFTP / FTP 中文目录或文件名乱码，可切换为 GBK / GB18030 或自动检测。',
-                              'Charset used to decode and send remote filenames; switch to GBK / GB18030 or Auto if non-UTF-8 paths look garbled.',
-                            )}
+                            {t('srv_ext_filename_encoding_hint')}
                           </p>
                         </div>
                       </div>
@@ -3511,7 +3488,7 @@ export function ServerFormDialog({
                   {/* FTP / FTPS 认证与传输选项 */}
                   {(ftProtocol === 'ftp' || ftProtocol === 'ftps') && (
                     <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-3 bg-card/20 shadow-2xs">
-                      <legend className="px-1.5 text-xs font-medium text-foreground">{tr('认证与传输选项', 'Auth & Transfer Settings')}</legend>
+                      <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_ft_auth_legend')}</legend>
                       
                       {/* 复用凭据 / 匿名登录勾选框 */}
                       <div className="flex items-center gap-6 text-xs">
@@ -3525,7 +3502,7 @@ export function ServerFormDialog({
                             }}
                             className="rounded text-primary focus:ring-primary"
                           />
-                          <span className="font-medium text-foreground">{tr('复用当前服务器的用户名与密码', 'Reuse server username and password')}</span>
+                          <span className="font-medium text-foreground">{t('srv_ext_ft_reuse_creds')}</span>
                         </label>
                         {!ftUseServerCredentials && (
                           <label className="inline-flex items-center gap-1.5 cursor-pointer">
@@ -3535,7 +3512,7 @@ export function ServerFormDialog({
                               onChange={(e) => setFtAnonymous(e.target.checked)}
                               className="rounded text-primary focus:ring-primary"
                             />
-                            <span>{tr('匿名登录 (Anonymous)', 'Anonymous Login')}</span>
+                            <span>{t('srv_ext_ft_anonymous')}</span>
                           </label>
                         )}
                       </div>
@@ -3545,25 +3522,25 @@ export function ServerFormDialog({
                         <div className="space-y-2 pt-1 border-t border-border/40">
                           <div className="flex items-center gap-3">
                             <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                              {tr('用户名:', 'User:')}
+                              {t('srv_ext_ft_user_label')}
                             </label>
                             <Input
                               value={ftUsername}
                               onChange={(e) => setFtUsername(e.target.value)}
-                              placeholder="FTP 用户名"
+                              placeholder={t('srv_ext_ftp_user_placeholder')}
                               className="h-7 text-xs flex-1 bg-background"
                             />
                           </div>
                           <div className="flex items-center gap-3">
                             <label className="text-xs font-normal text-foreground w-14 text-right shrink-0 whitespace-nowrap">
-                              {tr('密码:', 'Password:')}
+                              {t('srv_ext_label_password')}
                             </label>
                             <div className="relative flex-1">
                               <Input
                                 type={showFtPassword ? 'text' : 'password'}
                                 value={ftPassword}
                                 onChange={(e) => setFtPassword(e.target.value)}
-                                placeholder={isEditMode ? tr('留空保留已保存的密码', 'Leave blank to keep saved password') : tr('请输入 FTP 密码', 'Enter FTP password')}
+                                placeholder={isEditMode ? t('srv_ext_ft_pwd_keep') : t('srv_ext_ftp_pwd_enter')}
                                 className="h-7 text-xs pr-8 font-mono bg-background"
                               />
                               <Button
@@ -3585,7 +3562,7 @@ export function ServerFormDialog({
                       <div className="pt-2 border-t border-border/40 space-y-2">
                         <div className="flex items-center gap-6 text-xs">
                           <div className="flex items-center gap-2">
-                            <span className="text-muted-foreground">{tr('数据连接:', 'Mode:')}</span>
+                            <span className="text-muted-foreground">{t('srv_ext_ft_data_mode')}</span>
                             <label className="inline-flex items-center gap-1 cursor-pointer">
                               <input
                                 type="radio"
@@ -3595,7 +3572,7 @@ export function ServerFormDialog({
                                 onChange={() => setFtTransferMode('passive')}
                                 className="text-primary focus:ring-primary"
                               />
-                              <span>被动模式 (PASV，推荐)</span>
+                              <span>{t('srv_ext_ft_pasv')}</span>
                             </label>
                             <label className="inline-flex items-center gap-1 cursor-pointer">
                               <input
@@ -3606,7 +3583,7 @@ export function ServerFormDialog({
                                 onChange={() => setFtTransferMode('active')}
                                 className="text-primary focus:ring-primary"
                               />
-                              <span>主动模式 (PORT)</span>
+                              <span>{t('srv_ext_ft_port')}</span>
                             </label>
                           </div>
 
@@ -3621,7 +3598,7 @@ export function ServerFormDialog({
                                 onChange={(e) => setFtAllowInvalidCerts(e.target.checked)}
                                 className="rounded text-primary focus:ring-primary"
                               />
-                              <span className="text-muted-foreground">{tr('允许自签名或无效 SSL 证书 (跳过证书链校验)', 'Allow self-signed or invalid SSL certificates')}</span>
+                              <span className="text-muted-foreground">{t('srv_ext_ft_allow_invalid_certs')}</span>
                             </label>
                           </div>
                         )}
@@ -3634,7 +3611,7 @@ export function ServerFormDialog({
               {/* ======================= 代理服务器面板 ======================= */}
               {activeCategory === 'proxy' && canConfigureSshRouting && (
                 <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-3 bg-card/20 shadow-2xs">
-                  <legend className="px-1.5 text-xs font-medium text-foreground">代理服务器</legend>
+                  <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_nav_proxy')}</legend>
                   <InlineProxyEditor value={proxyConfig} onChange={setProxyConfig} authKeys={authKeys} onAuthKeysChange={setAuthKeys} />
                 </fieldset>
               )}
@@ -3642,7 +3619,7 @@ export function ServerFormDialog({
               {/* ======================= 隧道面板 ======================= */}
               {activeCategory === 'tunnels' && canConfigureSshRouting && (
                 <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-3 bg-card/20 shadow-2xs">
-                  <legend className="px-1.5 text-xs font-medium text-foreground">隧道 / 端口转发</legend>
+                  <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_tunnels_legend')}</legend>
                   <InlineTunnelEditor value={tunnelsConfig} onChange={setTunnelsConfig} />
                 </fieldset>
               )}
@@ -3652,7 +3629,7 @@ export function ServerFormDialog({
                 <LogonScriptsTab
                   config={logonScriptsConfig}
                   onChange={setLogonScriptsConfig}
-                  tr={tr}
+                  tr={(zh, en) => (language.startsWith('zh') ? zh : en)}
                 />
               )}
 
@@ -3660,11 +3637,11 @@ export function ServerFormDialog({
               {activeCategory === 'advanced' && (
                 <div className="space-y-4">
                   <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-3 bg-card/20 shadow-2xs">
-                    <legend className="px-1.5 text-xs font-medium text-foreground">基础高级设置</legend>
+                    <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_basic_advanced_legend')}</legend>
                     {/* 连接超时 */}
                     <div className="flex items-center gap-3 pt-2">
                       <label className="text-xs font-normal text-foreground shrink-0">
-                        连接超时:
+                        {t('srv_ext_conn_timeout')}
                       </label>
                       <div className="flex items-center gap-1.5">
                         <Input
@@ -3675,7 +3652,7 @@ export function ServerFormDialog({
                           placeholder="30"
                           className="h-7 text-xs font-mono w-20 bg-background text-center"
                         />
-                        <span className="text-xs text-muted-foreground">秒</span>
+                        <span className="text-xs text-muted-foreground">{t('srv_ext_seconds_unit')}</span>
                       </div>
                     </div>
 
@@ -3683,13 +3660,13 @@ export function ServerFormDialog({
                     {(targetType === 'local' || protocol === 'ssh' || protocol === 'telnet' || inferredProtocols.includes('ssh')) && (
                       <div className="flex items-center gap-3 pt-1">
                         <label className="text-xs font-normal text-foreground shrink-0">
-                          {tr('终端类型 (TERM):', 'Terminal Type (TERM):')}
+                          {t('srv_ext_term_type_label')}
                         </label>
                         <SelectPopover
                           value={terminalType}
                           onChange={(v) => setTerminalType(v ?? '')}
                           options={[
-                            { value: '', label: tr('继承全局设置（默认 xterm-256color）', 'Inherit global setting') },
+                            { value: '', label: t('srv_ext_term_type_inherit') },
                             { value: 'xterm-256color', label: 'xterm-256color' },
                             { value: 'xterm', label: 'xterm' },
                             { value: 'vt100', label: 'vt100' },
@@ -3707,14 +3684,14 @@ export function ServerFormDialog({
                     {/* 自定义会话图标 */}
                     <div className="flex items-start gap-3 pt-1">
                       <label className="text-xs font-normal text-foreground shrink-0 pt-1">
-                        {tr('会话图标:', 'Session Icon:')}
+                        {t('srv_ext_session_icon_label')}
                       </label>
                       <div className="flex flex-col gap-1.5 min-w-0">
                         <div className="flex items-center gap-1.5">
                           <Input
                             value={sessionIcon}
                             onChange={(e) => setSessionIcon(e.target.value)}
-                            placeholder={tr('emoji，留空用默认', 'Emoji, empty for default')}
+                            placeholder={t('srv_ext_session_icon_placeholder')}
                             maxLength={8}
                             className="h-7 text-xs w-40 bg-background"
                           />
@@ -3725,7 +3702,7 @@ export function ServerFormDialog({
                             className="h-7 px-2 text-xs"
                             onClick={() => setSessionIcon('')}
                           >
-                            {tr('清除', 'Clear')}
+                            {t('srv_ext_clear')}
                           </Button>
                         </div>
                         <div className="flex flex-wrap gap-0.5 max-w-[260px]">
@@ -3756,18 +3733,15 @@ export function ServerFormDialog({
                           <div className="flex items-center justify-between gap-3">
                             <div className="space-y-0.5">
                               <span className="text-xs font-medium text-foreground">
-                                {tr('SSH Agent 转发 (Agent Forwarding)', 'SSH Agent Forwarding')}
+                                {t('srv_ext_agent_fwd_title')}
                               </span>
                               <p className="text-[11px] text-muted-foreground">
                                 {boundProfile
-                                  ? tr(
-                                      `当前由全局身份凭证「${boundProfile.name}」统一控制（${boundProfile.forwardAgent ? '已开启' : '未开启'}）。`,
-                                      `Controlled by bound Auth Profile "${boundProfile.name}" (${boundProfile.forwardAgent ? 'enabled' : 'disabled'}).`,
-                                    )
-                                  : tr(
-                                      '允许远端主机通过本地 SSH Agent 访问私钥签名（如 git clone、二次 SSH 跳转）。',
-                                      'Allows the remote host to forward SSH agent signing requests to your local agent.'
-                                    )}
+                                  ? t('srv_ext_agent_fwd_profile_desc', {
+                                      name: boundProfile.name,
+                                      status: boundProfile.forwardAgent ? t('srv_ext_status_enabled') : t('srv_ext_status_disabled'),
+                                    })
+                                  : t('srv_ext_agent_fwd_desc')}
                               </p>
                             </div>
                             <Switch
@@ -3778,10 +3752,7 @@ export function ServerFormDialog({
                           </div>
                           {effectiveForwardAgent && (
                             <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                              {tr(
-                                '安全提示：仅对完全信任的主机开启，目标服务器上的 root 用户可能滥用转发的 Agent 进行身份认证。',
-                                'Security warning: Only enable on trusted hosts; root users on the remote host can access the forwarded agent socket.'
-                              )}
+                              {t('srv_ext_agent_fwd_warning')}
                             </p>
                           )}
                         </div>
@@ -3794,13 +3765,10 @@ export function ServerFormDialog({
                         <div className="flex items-center justify-between gap-3">
                           <div className="space-y-0.5">
                             <span className="text-xs font-medium text-foreground">
-                              {tr('SSH X11 图形转发 (X11 Forwarding)', 'SSH X11 Forwarding')}
+                              {t('srv_ext_x11_fwd_title')}
                             </span>
                             <p className="text-[11px] text-muted-foreground">
-                              {tr(
-                                '在 Shell 会话中自动协商 MIT-MAGIC-COOKIE-1 并桥接至本地 X Server（VcXsrv / XQuartz / Xorg），支持远端 GUI 应用回显。',
-                                'Requests X11 forwarding with MIT-MAGIC-COOKIE-1 and bridges remote GUI traffic to your local X Server.'
-                              )}
+                              {t('srv_ext_x11_fwd_desc')}
                             </p>
                           </div>
                           <Switch
@@ -3849,7 +3817,7 @@ export function ServerFormDialog({
                                 ) : (
                                   <RefreshCw className="h-3 w-3 mr-1" />
                                 )}
-                                {tr('检测本地 X Server', 'Probe X Server')}
+                                {t('srv_ext_x11_probe')}
                               </Button>
                               <Button
                                 type="button"
@@ -3864,7 +3832,7 @@ export function ServerFormDialog({
                                     multiple: false,
                                     filters: [
                                       {
-                                        name: tr('X Server 插件包', 'X Server Addon'),
+                                        name: t('srv_ext_x11_addon_name'),
                                         extensions: ['zip', 'exe'],
                                       },
                                     ],
@@ -3874,7 +3842,7 @@ export function ServerFormDialog({
                                   try {
                                     const res = await importFn(selected)
                                     setX11Probe(res)
-                                    toast.success(tr('已导入离线 X Server 插件包', 'X Server addon imported'))
+                                    toast.success(t('srv_ext_x11_addon_imported'))
                                   } catch (err) {
                                     toast.error(err instanceof Error ? err.message : String(err))
                                   } finally {
@@ -3883,7 +3851,7 @@ export function ServerFormDialog({
                                 }}
                               >
                                 {importingX11Addon && <Loader2 className="h-3 w-3 mr-1 animate-spin" />}
-                                {tr('导入离线 X Server 包 (.zip)', 'Import Addon (.zip)')}
+                                {t('srv_ext_x11_import_addon')}
                               </Button>
                             </div>
                             {x11Probe && (
@@ -3897,7 +3865,7 @@ export function ServerFormDialog({
                                   </p>
                                 )}
                                 <p className="font-mono text-[10px] truncate text-muted-foreground/70" title={x11Probe.addonDir}>
-                                  {tr('插件目录', 'Addon Dir')}: {x11Probe.addonDir}
+                                  {t('srv_ext_x11_addon_dir')}: {x11Probe.addonDir}
                                 </p>
                               </div>
                             )}
@@ -3909,14 +3877,14 @@ export function ServerFormDialog({
 
                   {/* 会话日志自动落盘 */}
                   <fieldset className="border border-border/70 rounded-md p-3.5 pt-1 space-y-3 bg-card/20 shadow-2xs">
-                    <legend className="px-1.5 text-xs font-medium text-foreground">会话日志与审计自动落盘</legend>
+                    <legend className="px-1.5 text-xs font-medium text-foreground">{t('srv_ext_session_log_legend')}</legend>
                     <div className="flex items-center justify-between pt-1">
                       <div className="space-y-0.5">
                         <span className="text-xs font-medium text-foreground">
-                          {tr('连接时自动保存会话日志', 'Auto-save session log on connect')}
+                          {t('srv_ext_session_log_enable')}
                         </span>
                         <p className="text-[11px] text-muted-foreground">
-                          {tr('会话建立后自动将所有终端输入输出记录到文本日志文件，符合等保审计合规要求。', 'Automatically records terminal output to disk upon connection.')}
+                          {t('srv_ext_session_log_desc')}
                         </p>
                       </div>
                       <Switch
@@ -3929,7 +3897,7 @@ export function ServerFormDialog({
                       <div className="space-y-3 pt-2 border-t border-border/40 text-xs animate-in fade-in">
                         {/* 日志格式选择 */}
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-muted-foreground shrink-0">{tr('日志格式:', 'Log Format:')}</span>
+                          <span className="text-muted-foreground shrink-0">{t('srv_ext_session_log_format')}</span>
                           <div className="flex items-center gap-1 bg-background border border-border rounded-md p-0.5">
                             <button
                               type="button"
@@ -3941,7 +3909,7 @@ export function ServerFormDialog({
                                   : "text-muted-foreground hover:text-foreground"
                               )}
                             >
-                              {tr('纯文本 (无 ANSI 乱码)', 'Plain text (No ANSI)')}
+                              {t('srv_ext_session_log_plain')}
                             </button>
                             <button
                               type="button"
@@ -3953,7 +3921,7 @@ export function ServerFormDialog({
                                   : "text-muted-foreground hover:text-foreground"
                               )}
                             >
-                              {tr('逐行时间戳纯文本', 'Timestamped')}
+                              {t('srv_ext_session_log_timestamped')}
                             </button>
                             <button
                               type="button"
@@ -3965,7 +3933,7 @@ export function ServerFormDialog({
                                   : "text-muted-foreground hover:text-foreground"
                               )}
                             >
-                              {tr('原始终端控制流', 'Raw')}
+                              {t('srv_ext_session_log_raw')}
                             </button>
                           </div>
                         </div>
@@ -3973,13 +3941,13 @@ export function ServerFormDialog({
                         {/* 自定义保存目录 */}
                         <div className="space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground">{tr('自定义保存目录 (留空使用全局默认目录):', 'Custom Directory (leave blank for default):')}</span>
+                            <span className="text-muted-foreground">{t('srv_ext_session_log_dir_label')}</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <Input
                               value={sessionLoggingDir}
                               onChange={(e) => setSessionLoggingDir(e.target.value)}
-                              placeholder="C:\Users\...\Logs 或留空"
+                              placeholder={t('srv_ext_session_log_dir_placeholder')}
                               className="h-7 text-xs font-mono flex-1 bg-background"
                             />
                             <Button
@@ -3991,21 +3959,21 @@ export function ServerFormDialog({
                                 const selected = await openDialog({
                                   directory: true,
                                   multiple: false,
-                                  title: tr('选择日志保存目录', 'Select Log Directory'),
+                                  title: t('srv_ext_session_log_dir_title'),
                                 })
                                 if (typeof selected === 'string' && selected) {
                                   setSessionLoggingDir(selected)
                                 }
                               }}
                             >
-                              {tr('选择', 'Browse')}
+                              {t('srv_ext_select_btn')}
                             </Button>
                           </div>
                         </div>
 
                         {/* 自定义文件名模版 */}
                         <div className="space-y-1">
-                          <span className="text-muted-foreground">{tr('文件名格式模版:', 'File Name Pattern:')}</span>
+                          <span className="text-muted-foreground">{t('srv_ext_session_log_pattern_label')}</span>
                           <Input
                             value={sessionLoggingPattern}
                             onChange={(e) => setSessionLoggingPattern(e.target.value)}
@@ -4013,7 +3981,7 @@ export function ServerFormDialog({
                             className="h-7 text-xs font-mono bg-background"
                           />
                           <p className="text-[10px] text-muted-foreground/80">
-                            {tr('支持宏变量: %n(服务器名) %h(主机) %p(端口) %u(用户名) %d(年月日) %t(时分秒)', 'Macros: %n(name) %h(host) %p(port) %u(user) %d(date) %t(time)')}
+                            {t('srv_ext_session_log_macros')}
                           </p>
                         </div>
                       </div>
@@ -4049,7 +4017,7 @@ export function ServerFormDialog({
               className="h-7 gap-1 px-3 text-xs cursor-pointer"
             >
               {testing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3 text-amber-500" />}
-              {testing ? '正在测试...' : '测试'}
+              {testing ? t('srv_ext_testing') : t('srv_ext_test_btn')}
             </Button>
 
             {/* 右侧：确定、取消 */}
@@ -4075,7 +4043,7 @@ export function ServerFormDialog({
                 className="h-7 px-5 text-xs font-semibold cursor-pointer"
               >
                 {saving ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
-                确定
+                {t('srv_ext_ok_btn')}
               </Button>
               <Button
                 type="button"
@@ -4084,7 +4052,7 @@ export function ServerFormDialog({
                 onClick={onClose}
                 className="h-7 px-4 text-xs cursor-pointer"
               >
-                取消
+                {t('srv_ext_cancel_btn')}
               </Button>
             </div>
           </div>

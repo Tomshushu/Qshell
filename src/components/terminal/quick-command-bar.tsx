@@ -257,7 +257,7 @@ export function QuickCommandBar({
                     <button
                       type="button"
                       onClick={() => handleExecute(cmd)}
-                      title={`${cmd.desc || cmd.cmd}\n[${isDirectRun ? "Enter 直接执行" : "填入命令行"}]\n${cmd.cmd}`}
+                      title={`${cmd.desc || cmd.cmd}\n[${isDirectRun ? t("term_w_quick_cmd_run_mode") : t("term_w_quick_cmd_insert_mode")}]\n${cmd.cmd}`}
                       className={cn(
                         "flex h-6 items-center gap-1 rounded border px-2 text-[11px] font-medium transition-all group-hover:shadow-xs",
                         isDarkTerminal
@@ -335,7 +335,7 @@ export function QuickCommandBar({
                         ) : (
                           <>
                             <PinOff className="h-3 w-3" />
-                            <span>取消固定</span>
+                            <span>{t("term_w_quick_cmd_unpin")}</span>
                           </>
                         )}
                       </DropdownMenuItem>

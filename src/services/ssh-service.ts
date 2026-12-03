@@ -44,6 +44,7 @@ import type {
   ExportResult,
 } from "@/types";
 import { backend, isDesktopAvailable } from "@/services/api";
+import { translate } from "@/i18n";
 import { useSessionTrafficStore } from "@/store/session-traffic-store";
 import type {
   CommandResult,
@@ -2525,14 +2526,14 @@ export const sshService = {
   async writeSerialHex(sessionId: string, hexString: string): Promise<OperationResult> {
     const trimmed = hexString.trim();
     if (!/^(?:[0-9a-fA-F]{2})(?:[\s,;:-]+[0-9a-fA-F]{2})*$/.test(trimmed)) {
-      return { success: false, error: 'HEX 格式无效，请按 AA 55 01 02 的格式输入完整字节' };
+      return { success: false, error: translate('ssh_svc_hex_invalid_format') };
     }
     const cleanHex = trimmed.replace(/[\s,;:-]+/g, '');
     if (cleanHex.length === 0) {
-      return { success: false, error: 'HEX 字符串为空' };
+      return { success: false, error: translate('ssh_svc_hex_empty') };
     }
     if (cleanHex.length % 2 !== 0) {
-      return { success: false, error: 'HEX 字符串必须为偶数个十六进制字符' };
+      return { success: false, error: translate('ssh_svc_hex_odd_length') };
     }
     const bytes: number[] = [];
     for (let i = 0; i < cleanHex.length; i += 2) {

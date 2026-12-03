@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom/vitest'
+import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { I18nProvider } from '@/i18n/i18n-provider'
 
 vi.mock('@open-file-viewer/react', () => ({
   FileViewer: ({ fileName }: { fileName: string }) => (
@@ -28,6 +30,8 @@ vi.mock('@open-file-viewer/core', () => ({
 vi.mock('@open-file-viewer/core/style.css', () => ({}))
 
 import { UniversalFileViewer } from '../universal-file-viewer'
+
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: I18nProvider })
 
 describe('UniversalFileViewer with HexViewer integration', () => {
   const origOffsetHeight = Object.getOwnPropertyDescriptor(

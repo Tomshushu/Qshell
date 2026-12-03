@@ -102,7 +102,7 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
           setPrivateKeyContent(content)
         } catch (e) {
           // 读内容失败仅提示，不阻断流程（用户可仅保存路径）
-          setError(`读取私钥文件内容失败：${e instanceof Error ? e.message : String(e)}`)
+          setError(t('key_ext_err_read_private_key', { error: e instanceof Error ? e.message : String(e) }))
         }
         if (!name) {
           // 从路径中提取文件名（兼容 Windows 反斜杠和 POSIX 正斜杠）
@@ -111,7 +111,7 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
         }
       }
     } catch (e) {
-      setError((e instanceof Error ? e.message : String(e)) || '文件选择失败')
+      setError((e instanceof Error ? e.message : String(e)) || t('key_ext_err_pick_file'))
     }
   }
 
@@ -132,11 +132,11 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
           const content = await backend!.sshKeys.readFileContent(selected)
           setCertificateContent(content)
         } catch (e) {
-          setError(`读取证书文件内容失败：${e instanceof Error ? e.message : String(e)}`)
+          setError(t('key_ext_err_read_cert', { error: e instanceof Error ? e.message : String(e) }))
         }
       }
     } catch (e) {
-      setError((e instanceof Error ? e.message : String(e)) || '证书文件选择失败')
+      setError((e instanceof Error ? e.message : String(e)) || t('key_ext_err_pick_cert'))
     }
   }
 
@@ -156,36 +156,36 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
     const trimmedPath = privateKeyPath.trim()
 
     if (!trimmedName) {
-      setError(t('ct_err_key_name_required') || '请输入密钥名称')
+      setError(t('ct_err_key_name_required'))
       return
     }
     if (trimmedName.length > 100) {
-      setError('密钥名称不能超过 100 个字符')
+      setError(t('key_ext_err_name_too_long'))
       return
     }
     if (!trimmedPath) {
-      setError(t('ct_err_key_path_required') || '请输入或选择私钥路径')
+      setError(t('ct_err_key_path_required'))
       return
     }
     if (notes.length > 1000) {
-      setError('备注说明不能超过 1000 个字符')
+      setError(t('key_ext_err_notes_too_long'))
       return
     }
 
     // 证书型必须提供证书路径
     const trimmedCert = certificatePath.trim()
     if (keyType === 'certificate' && !trimmedCert) {
-      setError('证书型密钥必须提供 OpenSSH 证书文件路径')
+      setError(t('key_ext_err_cert_path_required'))
       return
     }
 
     // 新建场景必须有私钥内容（路径模式仅作显示，连接依赖 content）
     if (!isEdit && !privateKeyContent) {
-      setError('私钥文件内容为空，请重新选择文件')
+      setError(t('key_ext_err_private_key_empty'))
       return
     }
     if (keyType === 'certificate' && !isEdit && !certificateContent) {
-      setError('证书文件内容为空，请重新选择证书文件')
+      setError(t('key_ext_err_cert_empty'))
       return
     }
 
@@ -217,7 +217,7 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
 
         const result = await backend!.sshKeys.update(existingKey.id, updates)
         if (!result.success) {
-          throw new Error(result.error || '更新密钥失败')
+          throw new Error(result.error || t('key_ext_err_update_failed'))
         }
 
         // 同步更新前端 store（passphrase 保持占位符，与后端 list 返回一致）
@@ -246,7 +246,7 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
         }
         const result = await backend!.sshKeys.add(input)
         if (!result.success) {
-          throw new Error(result.error || '保存密钥失败')
+          throw new Error(result.error || t('key_ext_err_save_key_failed'))
         }
 
         const newKeyId = result.id || input.id
@@ -267,7 +267,7 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
       }
       onClose()
     } catch (err: unknown) {
-      setError((err as Error).message || '保存失败')
+      setError((err as Error).message || t('key_ext_err_save_failed'))
     } finally {
       setSaving(false)
     }
@@ -279,14 +279,14 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
         <div className="p-6">
           <DialogTitle className="text-lg font-bold mb-4 flex items-center gap-2 text-foreground">
             <KeyIcon className="h-5 w-5 text-primary" />
-            {isEdit ? '编辑 SSH 密钥' : '新建 / 导入 SSH 密钥'}
+            {isEdit ? t('key_ext_dialog_edit_title') : t('key_ext_dialog_add_title')}
           </DialogTitle>
 
           <div className="space-y-4">
             {/* 密钥类型选择器（分段按钮） */}
             <div>
               <label className="text-xs font-semibold mb-1.5 block text-muted-foreground">
-                密钥类型 *
+                {t('key_ext_key_type_required')}
               </label>
               <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-muted/30 border border-border/50">
                 <button
@@ -299,7 +299,7 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
                   }`}
                 >
                   <KeyIcon className="h-3.5 w-3.5" />
-                  私钥
+                  {t('key_ext_type_private')}
                 </button>
                 <button
                   type="button"
@@ -311,39 +311,39 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
                   }`}
                 >
                   <Award className="h-3.5 w-3.5" />
-                  证书
+                  {t('key_ext_type_cert')}
                 </button>
               </div>
               <p className="text-[11px] text-muted-foreground mt-1">
                 {keyType === 'private'
-                  ? '用于「私钥认证」方式：服务器在 authorized_keys 中预先登记你的公钥。'
-                  : '用于「证书认证」方式：服务器信任 CA，你出示 CA 签发的证书 + 配套私钥。'}
+                  ? t('key_ext_type_private_hint')
+                  : t('key_ext_type_cert_hint')}
               </p>
             </div>
 
             <div>
               <label className="text-xs font-semibold mb-1 block text-muted-foreground">
-                密钥名称 *
+                {t('key_ext_key_name_required')}
               </label>
               <Input
                 value={name}
                 maxLength={100}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="例如: 生产环境密钥 / id_rsa"
+                placeholder={t('key_ext_key_name_example')}
                 className="h-9 text-xs"
               />
             </div>
 
             <div>
               <label className="text-xs font-semibold mb-1 block text-muted-foreground">
-                私钥文件路径 *
+                {t('key_ext_private_key_path_required')}
               </label>
               <div className="flex gap-2">
                 <Input
                   value={privateKeyPath}
                   maxLength={1024}
                   onChange={(e) => setPrivateKeyPath(e.target.value)}
-                  placeholder="例如: C:\Users\name\.ssh\id_rsa 或 ~/.ssh/id_rsa"
+                  placeholder={t('key_ext_private_key_path_example')}
                   className="h-9 text-xs flex-1 font-mono"
                 />
                 <Button
@@ -352,14 +352,14 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
                   size="sm"
                   onClick={handlePickFile}
                   className="h-9 px-3 gap-1.5 text-xs shrink-0 cursor-pointer"
-                  title="浏览选择本地文件"
+                  title={t('key_ext_browse_file_title')}
                 >
                   <FolderOpen className="h-3.5 w-3.5" />
-                  浏览...
+                  {t('key_ext_browse_btn')}
                 </Button>
               </div>
               <p className="text-[11px] text-muted-foreground mt-1">
-                支持标准的 RSA, Ed25519, ECDSA 私钥文件。文件内容会加密保存到本地数据库，源文件删除后仍可连接。
+                {t('key_ext_private_key_desc')}
               </p>
             </div>
 
@@ -368,14 +368,14 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
               <div>
                 <label className="text-xs font-semibold mb-1 block text-muted-foreground flex items-center gap-1.5">
                   <Award className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                  OpenSSH 证书文件 *
+                  {t('key_ext_cert_file_required')}
                 </label>
                 <div className="flex gap-2">
                   <Input
                     value={certificatePath}
                     maxLength={1024}
                     onChange={(e) => setCertificatePath(e.target.value)}
-                    placeholder="例如: ~/.ssh/id_ed25519-cert.pub"
+                    placeholder={t('key_ext_cert_example')}
                     className="h-9 text-xs flex-1 font-mono"
                     spellCheck={false}
                     autoCapitalize="off"
@@ -387,21 +387,21 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
                     size="sm"
                     onClick={handlePickCertificate}
                     className="h-9 px-3 gap-1.5 text-xs shrink-0 cursor-pointer"
-                    title="浏览选择证书文件"
+                    title={t('key_ext_browse_cert_title')}
                   >
                     <FolderOpen className="h-3.5 w-3.5" />
-                    浏览...
+                    {t('key_ext_browse_btn')}
                   </Button>
                 </div>
                 <p className="text-[11px] text-muted-foreground mt-1">
-                  CA 签名的 *-cert.pub 文件，与上方私钥配套使用。内容同样加密入库。
+                  {t('key_ext_cert_desc')}
                 </p>
               </div>
             )}
 
             <div>
               <label className="text-xs font-semibold mb-1 block text-muted-foreground">
-                密钥解密密码 (Passphrase) <span className="font-normal text-muted-foreground/70">(无密码请留空)</span>
+                {t('key_ext_passphrase_title')} <span className="font-normal text-muted-foreground/70">{t('key_ext_passphrase_optional_hint')}</span>
               </label>
               <div className="relative">
                 <Input
@@ -409,7 +409,7 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
                   value={passphrase}
                   maxLength={256}
                   onChange={(e) => setPassphrase(e.target.value)}
-                  placeholder="密码保护的私钥解密密码"
+                  placeholder={t('key_ext_passphrase_placeholder')}
                   className="h-9 text-xs pr-9"
                   autoComplete="new-password"
                   spellCheck={false}
@@ -423,27 +423,27 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
                   tabIndex={-1}
                   onClick={() => setShowPassphrase((v) => !v)}
                   className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-foreground"
-                  title={showPassphrase ? '隐藏密码' : '显示密码'}
+                  title={showPassphrase ? t('key_ext_hide_passphrase') : t('key_ext_show_passphrase')}
                 >
                   {showPassphrase ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 </Button>
               </div>
               {isEdit && existingKey?.privateKeyPassphrase && (
                 <p className="text-[11px] text-muted-foreground/80 mt-1">
-                  已设置密码（显示为 •••••）。留空或不修改表示保留原密码，输入新值则覆盖。
+                  {t('key_ext_passphrase_saved_hint')}
                 </p>
               )}
             </div>
 
             <div>
               <label className="text-xs font-semibold mb-1 block text-muted-foreground">
-                备注说明
+                {t('key_ext_notes_label')}
               </label>
               <Input
                 value={notes}
                 maxLength={1000}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="用途说明、所属团队或关联服务器..."
+                placeholder={t('key_ext_notes_placeholder')}
                 className="h-9 text-xs"
               />
             </div>
@@ -453,11 +453,11 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
 
           <div className="flex justify-end gap-2 mt-6">
             <Button variant="outline" size="sm" onClick={onClose} className="h-8 text-xs">
-              取消
+              {t('key_ext_cancel_btn')}
             </Button>
             <Button size="sm" onClick={handleSave} disabled={saving} className="h-8 text-xs min-w-[70px]">
               {saving ? <QshellLoader size="xs" className="mr-1.5" /> : null}
-              保存密钥
+              {t('key_ext_save_btn')}
             </Button>
           </div>
         </div>

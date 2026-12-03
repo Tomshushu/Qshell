@@ -1,6 +1,10 @@
+import React from 'react'
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render as rtlRender, screen } from '@testing-library/react'
+import { I18nProvider } from '@/i18n/i18n-provider'
 import { LogViewer } from '../log-viewer'
+
+const render = (ui: React.ReactElement) => rtlRender(<I18nProvider>{ui}</I18nProvider>)
 
 describe('LogViewer', () => {
   it('renders log file name, line count, and toolbar correctly', async () => {

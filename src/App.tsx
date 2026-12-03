@@ -11,7 +11,7 @@ import { useOverflowTitle } from '@/hooks/use-overflow-title'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ToastProvider } from '@/components/ui/toast-provider'
 import { I18nProvider } from '@/i18n/i18n-provider'
-import { useTranslation } from '@/i18n'
+import { translate, useTranslation } from '@/i18n'
 import { sshService } from '@/services/ssh-service'
 import { backend, isTauri } from '@/services/api'
 import type { SshKeyInput } from '@/services/api'
@@ -284,7 +284,7 @@ function AppContent() {
     void listen('oauth-session-success', () => {
       void useAuthStore.getState().init().then(() => {
         useAuthStore.getState().closeAuthDialog()
-        toast.success('GitHub 账号登录成功，欢迎回来')
+        toast.success(t('shell_ui_github_login_success'))
       })
     }).then((u) => {
       unlisten = u
@@ -294,7 +294,7 @@ function AppContent() {
       if (event.payload) {
         void useAuthStore.getState().setSessionFromToken(event.payload).then(() => {
           useAuthStore.getState().closeAuthDialog()
-          toast.success('授权令牌导入成功，已登录')
+          toast.success(t('shell_ui_token_import_success'))
         })
       }
     }).then((u) => {
@@ -305,7 +305,7 @@ function AppContent() {
       unlisten?.()
       unlistenPayload?.()
     }
-  }, [toast])
+  }, [toast, t])
 
   // 启动后静默检查更新（延迟 4 秒，避免和主界面初始化争抢网络资源）
   useEffect(() => {
@@ -546,7 +546,7 @@ function AppContent() {
           }
           const input: SshKeyInput = {
             id: oldKey.id || (window.crypto?.randomUUID ? window.crypto.randomUUID() : String(Date.now() + Math.random())),
-            name: oldKey.name || '未命名密钥',
+            name: oldKey.name || translate('shell_ui_unnamed_key'),
             keyType: oldKey.keyType === 'certificate' ? 'certificate' : 'private',
             privateKeyPath: oldKey.privateKeyPath || undefined,
             privateKeyContent,
@@ -648,8 +648,8 @@ function AppContent() {
           <ShieldCheck className="h-6 w-6" />
         </div>
         <div className="space-y-1.5 text-center">
-          <p className="text-sm font-semibold text-foreground">GitHub 授权已完成</p>
-          <p className="text-xs text-muted-foreground">正在同步安全凭证并自动关闭窗口...</p>
+          <p className="text-sm font-semibold text-foreground">{t('shell_ui_github_auth_done')}</p>
+          <p className="text-xs text-muted-foreground">{t('shell_ui_syncing_credentials')}</p>
         </div>
       </div>
     )
@@ -682,14 +682,14 @@ function AppContent() {
                 const token = localStorage.getItem('qshell_supabase_auth_token')
                 if (token) {
                   navigator.clipboard.writeText(token)
-                  toast.success('登录凭据已复制！切回桌面版 Qshell 点击导入即可秒级同步')
+                  toast.success(t('shell_ui_token_copied'))
                 } else {
-                  toast.error('未找到本地登录凭据')
+                  toast.error(t('shell_ui_token_not_found'))
                 }
               }}
             >
               <Copy className="h-3 w-3" />
-              复制登录凭据同步到桌面端
+              {t('shell_ui_copy_token_to_desktop')}
             </button>
           )}
         </div>

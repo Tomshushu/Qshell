@@ -70,22 +70,22 @@ export function ComposeHistoryDialog({
     e.stopPropagation();
     try {
       await navigator.clipboard.writeText(cmd);
-      toast.success(t("compose_history_copied") || "已复制到剪贴板");
+      toast.success(t("compose_history_copied"));
     } catch {
-      toast.error("复制失败");
+      toast.error(t("compose_ext_copy_failed"));
     }
   };
 
   const handleDeleteItem = (cmd: string, e: React.MouseEvent) => {
     e.stopPropagation();
     removeHistory(cmd);
-    toast.success(t("compose_history_deleted") || "已删除该条历史记录");
+    toast.success(t("compose_history_deleted"));
   };
 
   const handleConfirmClearAll = () => {
     clearHistory();
     setClearConfirmOpen(false);
-    toast.success(t("compose_history_cleared") || "已清空所有历史撰写记录");
+    toast.success(t("compose_history_cleared"));
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -121,7 +121,7 @@ export function ComposeHistoryDialog({
             {t("compose_history_title")}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            搜索与管理历史撰写命令
+            {t("compose_ext_history_desc")}
           </DialogDescription>
 
           {/* 顶栏：Raycast / Spotlight 极简一体化搜索栏（对标快捷命令中心风格） */}
@@ -139,10 +139,7 @@ export function ComposeHistoryDialog({
                 setActiveIndex(0);
               }}
               onKeyDown={handleKeyDown}
-              placeholder={
-                t("compose_history_search_placeholder") ||
-                "搜索历史撰写... (↑↓ 选择，Enter 填入)"
-              }
+              placeholder={t("compose_history_search_placeholder")}
               className="flex-1 bg-transparent text-sm placeholder:text-muted-foreground/50 text-foreground outline-none border-none ring-0 focus:outline-none"
             />
 
@@ -153,10 +150,10 @@ export function ComposeHistoryDialog({
                   variant="outline"
                   onClick={() => setClearConfirmOpen(true)}
                   className="h-7 px-2.5 text-xs gap-1.5 rounded-lg border-border/60 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 transition-all cursor-pointer shadow-2xs font-normal text-muted-foreground"
-                  title="全部删除"
+                  title={t("compose_ext_delete_all")}
                 >
                   <Trash2 className="h-3.5 w-3.5 text-destructive/80" />
-                  <span>全部删除</span>
+                  <span>{t("compose_ext_delete_all")}</span>
                 </Button>
               )}
 
@@ -164,7 +161,7 @@ export function ComposeHistoryDialog({
                 type="button"
                 onClick={() => onOpenChange(false)}
                 className="p-1.5 rounded-lg text-muted-foreground/60 hover:text-foreground hover:bg-muted/50 transition-colors cursor-pointer"
-                title="关闭 (Esc)"
+                title={t("compose_ext_close_esc")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -179,12 +176,12 @@ export function ComposeHistoryDialog({
                   <Clock className="h-5 w-5 opacity-40 text-amber-500" />
                 </div>
                 <p className="text-sm font-medium text-foreground/75">
-                  {searchQuery ? "未找到匹配的历史撰写" : (t("compose_history_empty") || "暂无历史撰写")}
+                  {searchQuery ? t("compose_ext_history_no_match") : t("compose_history_empty")}
                 </p>
                 <p className="text-xs text-muted-foreground/70 mt-1 max-w-xs">
                   {searchQuery
-                    ? "可以尝试更换搜索关键词查找命令"
-                    : "在下方撰写栏发送命令后将自动保存在此"}
+                    ? t("compose_ext_history_no_match_hint")
+                    : t("compose_ext_history_empty_hint")}
                 </p>
               </div>
             ) : (
@@ -224,7 +221,7 @@ export function ComposeHistoryDialog({
                           variant="outline"
                           className="text-[10px] px-1.5 py-0 h-4 font-normal text-muted-foreground border-border/40 bg-muted/40 shrink-0"
                         >
-                          {lines.length} 行
+                          {t("compose_ext_line_count", { count: lines.length })}
                         </Badge>
                       )}
                     </div>
@@ -234,10 +231,10 @@ export function ComposeHistoryDialog({
                       {/* Enter 填入胶囊 */}
                       <span
                         className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-mono border bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                        title="按 Enter 填入"
+                        title={t("compose_ext_enter_fill_title")}
                       >
                         <CornerDownLeft className="h-3 w-3" />
-                        <span className="text-[10px]">Enter 填入</span>
+                        <span className="text-[10px]">{t("compose_ext_enter_fill")}</span>
                       </span>
 
                       {/* 操作按钮群 */}
@@ -252,7 +249,7 @@ export function ComposeHistoryDialog({
                           type="button"
                           className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors"
                           onClick={(e) => handleCopy(item, e)}
-                          title="复制指令"
+                          title={t("compose_ext_copy_cmd")}
                         >
                           <Copy className="h-3.5 w-3.5" />
                         </button>
@@ -260,7 +257,7 @@ export function ComposeHistoryDialog({
                           type="button"
                           className="p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/15 cursor-pointer transition-colors"
                           onClick={(e) => handleDeleteItem(item, e)}
-                          title="删除此条"
+                          title={t("compose_ext_delete_item")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -280,7 +277,7 @@ export function ComposeHistoryDialog({
         title={t("compose_history_clear")}
         description={t("compose_history_clear_confirm")}
         confirmText={t("compose_history_clear")}
-        cancelText="取消"
+        cancelText={t("common_cancel")}
         variant="destructive"
         onConfirm={handleConfirmClearAll}
         onCancel={() => setClearConfirmOpen(false)}

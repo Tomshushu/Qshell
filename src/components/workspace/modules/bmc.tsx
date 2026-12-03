@@ -97,47 +97,47 @@ const BOOT_TARGETS: {
 
 /** 硬件 SEL 智能人话诊断结构 */
 interface SelDiagnosis {
-  title: string
-  hint: string
+  titleKey: string
+  hintKey: string
 }
 
-/** 针对高频硬件报错进行中文白话诊断与排查建议提示 */
+/** 针对高频硬件报错进行白话诊断与排查建议提示 */
 function diagnoseSel(msg: string): SelDiagnosis | null {
   const m = msg.toLowerCase()
   if (m.includes('ecc') || m.includes('correctable memory') || m.includes('dimm')) {
     return {
-      title: 'ECC 内存故障预警',
-      hint: '检测到内存插槽存在 ECC 校验错误，建议计划停机拔插金手指或更换故障槽位内存条。',
+      titleKey: 'bmc_ext_sel_ecc_title',
+      hintKey: 'bmc_ext_sel_ecc_hint',
     }
   }
   if (m.includes('redundancy lost') || m.includes('power supply') || m.includes('psu') || m.includes('power loss')) {
     return {
-      title: '电源冗余丢失',
-      hint: '某个电源模块供电中断或脱落，当前失去双电源冗余保护，请检查机房 PDU 供电线路。',
+      titleKey: 'bmc_ext_sel_psu_title',
+      hintKey: 'bmc_ext_sel_psu_hint',
     }
   }
   if (m.includes('thermal trip') || m.includes('overheat') || m.includes('temperature above') || m.includes('temp fatal') || m.includes('throttl')) {
     return {
-      title: 'CPU/系统过热保护',
-      hint: '处理器或主板温度达到结温保护点，已触发降频或关机保护，请检查风扇转速与风道散热。',
+      titleKey: 'bmc_ext_sel_thermal_title',
+      hintKey: 'bmc_ext_sel_thermal_hint',
     }
   }
   if ((m.includes('fan') && (m.includes('fail') || m.includes('degraded') || m.includes('stop') || m.includes('lower'))) || m.includes('fan missing')) {
     return {
-      title: '风扇故障/转速异常',
-      hint: '机箱风扇转速低于下限阈值或停转，请尽快清理风扇灰尘或更换风扇模块。',
+      titleKey: 'bmc_ext_sel_fan_title',
+      hintKey: 'bmc_ext_sel_fan_hint',
     }
   }
   if (m.includes('drive') && (m.includes('fail') || m.includes('degraded') || m.includes('rebuild') || m.includes('predictive failure') || m.includes('fault'))) {
     return {
-      title: '硬盘故障/阵列降级',
-      hint: '检测到物理硬盘 SMART 异常或 RAID 阵列降级，请核对坏盘槽位并及时热插拔替换。',
+      titleKey: 'bmc_ext_sel_drive_title',
+      hintKey: 'bmc_ext_sel_drive_hint',
     }
   }
   if (m.includes('voltage') && (m.includes('irregular') || m.includes('undervoltage') || m.includes('overvoltage') || m.includes('critical'))) {
     return {
-      title: '主板供电电压异常',
-      hint: '检测到供电电压波动超出临界阈值，请排查主板供电模块与机房供电质量。',
+      titleKey: 'bmc_ext_sel_voltage_title',
+      hintKey: 'bmc_ext_sel_voltage_hint',
     }
   }
   return null
@@ -612,7 +612,7 @@ export function BmcModule({ serverId, isActive }: BmcModuleProps) {
     const headers = ['ID', 'Time (ISO)', 'Time (Local)', 'Severity', 'Diagnosis', 'Message']
     const rows = logs.entries.map((e) => {
       const diag = diagnoseSel(e.message)
-      const diagText = diag ? `[${diag.title}] ${diag.hint}` : '-'
+      const diagText = diag ? `[${t(diag.titleKey)}] ${t(diag.hintKey)}` : '-'
       const escape = (str: string) => `"${(str || '').replace(/"/g, '""')}"`
       return [
         escape(e.id),
@@ -1027,7 +1027,7 @@ export function BmcModule({ serverId, isActive }: BmcModuleProps) {
                 value={selSeverity}
                 onChange={(v) => setSelSeverity(v ?? 'all')}
                 options={[
-                  { value: 'all', label: '全部级别' },
+                  { value: 'all', label: t('bmc_ext_sel_all_levels') },
                   { value: 'critical', label: 'Critical' },
                   { value: 'warning', label: 'Warning' },
                   { value: 'ok', label: 'OK' },
@@ -1111,10 +1111,10 @@ export function BmcModule({ serverId, isActive }: BmcModuleProps) {
                             <div className="flex flex-col gap-0.5">
                               <span className="break-all">{entry.message || '-'}</span>
                               {diag && (
-                                <div className="flex items-center gap-1.5 text-[10px] bg-primary/10 border border-primary/20 text-primary px-2 py-0.5 rounded mt-0.5" title={diag.hint}>
+                                <div className="flex items-center gap-1.5 text-[10px] bg-primary/10 border border-primary/20 text-primary px-2 py-0.5 rounded mt-0.5" title={t(diag.hintKey)}>
                                   <Sparkles className="h-2.5 w-2.5 flex-shrink-0" />
-                                  <span className="font-semibold">{diag.title}:</span>
-                                  <span className="text-muted-foreground">{diag.hint}</span>
+                                  <span className="font-semibold">{t(diag.titleKey)}:</span>
+                                  <span className="text-muted-foreground">{t(diag.hintKey)}</span>
                                 </div>
                               )}
                             </div>

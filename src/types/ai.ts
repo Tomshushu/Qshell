@@ -25,6 +25,7 @@ export type AIProtocol = 'openai' | 'anthropic' | 'gemini'
 export interface ProviderPreset {
   id: AIProvider
   name: string
+  nameKey?: string
   protocol: AIProtocol
   defaultBaseUrl: string
   websiteUrl: string
@@ -233,6 +234,7 @@ export const AI_PROVIDER_PRESETS: Record<AIProvider, ProviderPreset> = {
   modelscope: {
     id: 'modelscope',
     name: 'ModelScope 魔搭',
+    nameKey: 'ai_cfg_provider_modelscope_name',
     protocol: 'openai',
     defaultBaseUrl: 'https://api-inference.modelscope.cn/v1',
     websiteUrl: 'https://www.modelscope.cn/my/myaccesstoken',

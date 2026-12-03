@@ -63,21 +63,21 @@ interface VncViewerModuleProps {
   onSwitchToFileTransfer?: () => void
 }
 
-const PRESET_RESOLUTIONS = [
+const PRESET_RESOLUTIONS: { label?: string; labelKey?: string; w: number; h: number }[] = [
   { label: '1920 × 1080 (1080P)', w: 1920, h: 1080 },
   { label: '1920 × 1200 (16:10)', w: 1920, h: 1200 },
   { label: '2560 × 1440 (2K QHD)', w: 2560, h: 1440 },
   { label: '1440 × 900 (MacBook)', w: 1440, h: 900 },
-  { label: '1366 × 768 (笔记本)', w: 1366, h: 768 },
+  { labelKey: 'vnc_ext_res_laptop', w: 1366, h: 768 },
   { label: '1280 × 720 (720P)', w: 1280, h: 720 },
-  { label: '1024 × 768 (4:3 经典)', w: 1024, h: 768 },
+  { labelKey: 'vnc_ext_res_classic', w: 1024, h: 768 },
 ]
 
-const QUALITY_PRESETS: { key: VncQualityPreset; label: string; icon: string; desc: string }[] = [
-  { key: 'fast', label: '极速低延迟', icon: '⚡', desc: '弱网推荐 · 极致压缩，操作无迟滞' },
-  { key: 'balanced', label: '平衡模式', icon: '⚖️', desc: '标准默认 · 兼顾清晰度与流畅度' },
-  { key: 'high', label: '高清画质', icon: '🎨', desc: '宽带推荐 · 画面细腻清晰' },
-  { key: 'lossless', label: '无损原画', icon: '💎', desc: '点对点无损 · 纯无损编码，原汁原味' },
+const QUALITY_PRESETS: { key: VncQualityPreset; labelKey: string; icon: string; descKey: string }[] = [
+  { key: 'fast', labelKey: 'vnc_ext_q_fast_label', icon: '⚡', descKey: 'vnc_ext_q_fast_desc' },
+  { key: 'balanced', labelKey: 'vnc_ext_q_balanced_label', icon: '⚖️', descKey: 'vnc_ext_q_balanced_desc' },
+  { key: 'high', labelKey: 'vnc_ext_q_high_label', icon: '🎨', descKey: 'vnc_ext_q_high_desc' },
+  { key: 'lossless', labelKey: 'vnc_ext_q_lossless_label', icon: '💎', descKey: 'vnc_ext_q_lossless_desc' },
 ]
 
 function formatBytes(bytes: number): string {
@@ -265,7 +265,7 @@ export function VncViewerModule({
 
       if (!res?.success || !res.session) {
         setStatus('error')
-        setErrorMsg(res?.error || '启动本地 VNC 桥接失败')
+        setErrorMsg(res?.error || t('vnc_ext_start_bridge_failed'))
         if (!isUserDisconnectRef.current && hasAutoStartedRef.current) {
           scheduleAutoReconnect()
         }
@@ -296,7 +296,7 @@ export function VncViewerModule({
             // 后端桥接严格要求 16 字节应答；长度异常时明确报错，
             // 避免空数组被发送后认证静默失败。
             if (!Array.isArray(resp) || resp.length !== 16) {
-              throw new Error('VNC 认证代算返回了无效的应答长度')
+              throw new Error(t('vnc_ext_invalid_challenge_resp'))
             }
             return new Uint8Array(resp)
           }
@@ -436,8 +436,8 @@ export function VncViewerModule({
   const handleDropUpload = useCallback(async (localPaths: string[]) => {
     if (!hasSsh) {
       setUploadNotice({
-        message: '纯 VNC 模式暂不支持直接拖拽上传',
-        detail: 'RFB 原生协议不包含文件传输通道。建议在服务器设置中开启 SSH（或配置 FTP 传输），即可解锁拖拽极速上传；当前可使用顶栏「发送剪贴板」传输文本与脚本。',
+        message: t('vnc_ext_drop_unsupported_title'),
+        detail: t('vnc_ext_drop_unsupported_desc'),
         type: 'error',
       })
       return
@@ -460,7 +460,7 @@ export function VncViewerModule({
       }
 
       setUploadNotice({
-        message: `正在通过 SFTP 上传至桌面 (${currentIdx}/${totalFiles})`,
+        message: t('vnc_ext_uploading_desktop', { current: currentIdx, total: totalFiles }),
         detail: detailStr,
         progress: pct,
         type: 'info',
@@ -470,8 +470,8 @@ export function VncViewerModule({
     try {
       setIsUploading(true)
       setUploadNotice({
-        message: `正在准备上传至桌面 (0/${totalFiles})...`,
-        detail: `待传输 ${totalFiles} 个文件`,
+        message: t('vnc_ext_upload_preparing', { total: totalFiles }),
+        detail: t('vnc_ext_upload_pending_files', { total: totalFiles }),
         progress: 0,
         type: 'info',
       })
@@ -499,8 +499,8 @@ export function VncViewerModule({
       }
 
       setUploadNotice({
-        message: `正在通过 SFTP 上传至 ${targetDir} (1/${totalFiles})`,
-        detail: `目标目录: ${targetDir}`,
+        message: t('vnc_ext_uploading_dir', { dir: targetDir, total: totalFiles }),
+        detail: t('vnc_ext_upload_target_dir', { dir: targetDir }),
         progress: 0,
         type: 'info',
       })
@@ -518,14 +518,14 @@ export function VncViewerModule({
         const successCount = res.results.filter((r) => r.success).length
         if (failed.length > 0) {
           setUploadNotice({
-            message: `部分文件上传失败 (${successCount}/${totalFiles})`,
-            detail: `失败: ${failed.map((f) => f.fileName).join(', ')}`,
+            message: t('vnc_ext_upload_partial_fail', { success: successCount, total: totalFiles }),
+            detail: t('vnc_ext_upload_failed_list', { files: failed.map((f) => f.fileName).join(', ') }),
             type: 'error',
           })
         } else {
           setUploadNotice({
-            message: `🎉 已成功上传 (${successCount}/${totalFiles}) 至远程桌面！`,
-            detail: `已安全存入: ${targetDir}`,
+            message: t('vnc_ext_upload_success', { success: successCount, total: totalFiles }),
+            detail: t('vnc_ext_upload_saved_dir', { dir: targetDir }),
             progress: 100,
             type: 'success',
           })
@@ -533,20 +533,20 @@ export function VncViewerModule({
         }
       } else {
         setUploadNotice({
-          message: `上传失败: ${res.error || '未知错误'}`,
+          message: t('vnc_ext_upload_failed_msg', { error: res.error || t('vnc_ext_unknown_error') }),
           type: 'error',
         })
       }
     } catch (err) {
       setUploadNotice({
-        message: `上传出错: ${err instanceof Error ? err.message : String(err)}`,
+        message: t('vnc_ext_upload_error', { error: err instanceof Error ? err.message : String(err) }),
         type: 'error',
       })
     } finally {
       unsubProgress?.()
       setIsUploading(false)
     }
-  }, [hasSsh, server?.host, serverId])
+  }, [hasSsh, server?.host, serverId, t])
 
   // 监听全窗口文件拖放事件（进入 VNC 画布激活）
   useEffect(() => {
@@ -679,11 +679,11 @@ export function VncViewerModule({
       const text = await navigator.clipboard.readText()
       if (text) {
         rfbRef.current.sendClientCutText(text)
-        setClipboardHint('已同步至远端')
+        setClipboardHint(t('vnc_ext_clipboard_synced'))
         setTimeout(() => setClipboardHint(null), 2000)
       }
     } catch {
-      setClipboardHint('无法读取本地剪贴板')
+      setClipboardHint(t('vnc_ext_clipboard_read_failed'))
       setTimeout(() => setClipboardHint(null), 2000)
     }
   }
@@ -706,10 +706,10 @@ export function VncViewerModule({
 
     if (imeMode === 'keystroke') {
       rfbRef.current.sendText(textToSend)
-      setImeSuccessHint('✓ 已模拟击键穿透')
+      setImeSuccessHint(t('vnc_ext_ime_sent_keystroke'))
     } else {
       rfbRef.current.sendClientCutText(textToSend)
-      setImeSuccessHint('✓ 已同步至远程剪贴板')
+      setImeSuccessHint(t('vnc_ext_ime_sent_clipboard'))
     }
 
     setImeText('')
@@ -771,10 +771,10 @@ export function VncViewerModule({
             setTimeout(() => {
               if (document.body.contains(a)) document.body.removeChild(a)
             }, 1000)
-            setScreenshotHint(`📸 截图已成功保存至下载目录！`)
+            setScreenshotHint(t('vnc_ext_screenshot_saved'))
             setTimeout(() => setScreenshotHint(null), 3500)
           } catch {
-            setScreenshotHint('截图失败: 无法读取画面缓冲区')
+            setScreenshotHint(t('vnc_ext_screenshot_read_failed'))
             setTimeout(() => setScreenshotHint(null), 3000)
           }
           return
@@ -809,13 +809,17 @@ export function VncViewerModule({
         // 3. 弹出清晰提示
         setScreenshotHint(
           copied
-            ? '📸 截图已保存至下载目录，并已复制到剪贴板！可直接 Ctrl+V 粘贴'
-            : `📸 截图已成功保存至下载目录 (${filename})`,
+            ? t('vnc_ext_screenshot_saved_copied')
+            : t('vnc_ext_screenshot_saved_file', { filename }),
         )
         setTimeout(() => setScreenshotHint(null), 4000)
       }, 'image/png')
     } catch (err) {
-      setScreenshotHint(`截图出错: ${err instanceof Error ? err.message : String(err)}`)
+      setScreenshotHint(
+        t('vnc_ext_screenshot_error', {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      )
       setTimeout(() => setScreenshotHint(null), 3000)
     }
   }
@@ -967,7 +971,7 @@ export function VncViewerModule({
                 type="button"
                 onClick={onSwitchToSsh}
                 className="flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-background/70 transition-colors cursor-pointer"
-                title="切换回 SSH 终端与运维工作台"
+                title={t('vnc_ext_switch_to_ssh_title')}
               >
                 <Terminal className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t('module_terminal')}</span>
@@ -978,7 +982,7 @@ export function VncViewerModule({
                 type="button"
                 onClick={onSwitchToFileTransfer}
                 className="flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-background/70 transition-colors cursor-pointer"
-                title="打开 FTP 文件管理器"
+                title={t('vnc_ext_open_ftp_title')}
               >
                 <FolderOpen className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t('module_files')}</span>
@@ -992,7 +996,7 @@ export function VncViewerModule({
           <div className="flex items-center gap-1.5 shrink-0">
             <span
               className="text-xs font-mono text-muted-foreground shrink-0 hidden xl:inline-block"
-              title={`远程主机: ${server.host}:${vncPort}`}
+              title={t('vnc_ext_remote_host_title', { host: server.host, port: vncPort })}
             >
               {server.host}:{vncPort}
             </span>
@@ -1008,7 +1012,7 @@ export function VncViewerModule({
               )}
               title={
                 status === 'connected' && desktopInfo
-                  ? `桌面分辨率: ${desktopInfo.width}×${desktopInfo.height}`
+                  ? t('vnc_ext_desktop_res_title', { width: desktopInfo.width, height: desktopInfo.height })
                   : undefined
               }
             >
@@ -1023,39 +1027,39 @@ export function VncViewerModule({
               />
               <span>
                 {status === 'connected'
-                  ? t('btn_connected') || '已连接'
+                  ? t('btn_connected')
                   : isSshTunnelWaiting
-                    ? '建立隧道中...'
+                    ? t('vnc_ext_status_tunneling')
                     : status === 'connecting'
-                      ? '桥接中...'
+                      ? t('vnc_ext_status_bridging')
                       : status === 'handshaking'
-                        ? '握手中...'
+                        ? t('vnc_ext_status_handshaking')
                         : status === 'authenticating'
-                          ? '验证中...'
+                          ? t('vnc_ext_status_authenticating')
                           : status === 'password_required'
-                            ? '待输入密码'
+                            ? t('vnc_ext_status_pwd_required')
                             : status === 'error'
-                              ? '连接失败'
-                              : '未连接'}
+                              ? t('vnc_ext_status_error')
+                              : t('vnc_ext_status_disconnected')}
               </span>
             </span>
 
             {isTunneled ? (
               <span
                 className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-500 border border-emerald-500/20 shrink-0"
-                title="已通过 SSH Direct-TCPIP 隧道自动穿透打洞连接（免配端口映射，免疫运营商拦截，天然自带最高级别 AES 加密）"
+                title={t('vnc_ext_tunneled_title')}
               >
                 <ShieldCheck className="h-3 w-3" />
-                <span className="hidden lg:inline">SSH 加密穿透</span>
-                <span className="lg:hidden">穿透</span>
+                <span className="hidden lg:inline">{t('vnc_ext_tunneled_badge')}</span>
+                <span className="lg:hidden">{t('vnc_ext_tunneled_badge_short')}</span>
               </span>
             ) : isTls ? (
               <span
                 className="inline-flex items-center gap-1 rounded bg-sky-500/10 px-1.5 py-0.5 text-[11px] font-medium text-sky-500 border border-sky-500/20 shrink-0"
-                title="已通过 VeNCrypt 0.2 + TLS 1.3/1.2 安全握手建立原生端到端加密通道"
+                title={t('vnc_ext_tls_title')}
               >
                 <Lock className="h-3 w-3" />
-                <span className="hidden lg:inline">TLS 加密</span>
+                <span className="hidden lg:inline">{t('vnc_ext_tls_badge')}</span>
                 <span className="lg:hidden">TLS</span>
               </span>
             ) : null}
@@ -1063,7 +1067,11 @@ export function VncViewerModule({
             {status === 'connected' && sessionStats && (
               <div
                 className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 border border-border/50 px-2 py-0.5 text-[11px] font-mono text-muted-foreground shrink-0 shadow-2xs select-none"
-                title={`VNC 实时网络与渲染性能\n• 往返延迟 (Ping): ${sessionStats.latencyMs > 0 ? `${sessionStats.latencyMs}ms` : '<10ms'}\n• 渲染帧率 (FPS): ${sessionStats.fps} 帧/秒\n• 实时传输带宽: ${sessionStats.bandwidthKbps > 1024 ? `${(sessionStats.bandwidthKbps / 1024).toFixed(1)} Mbps` : `${sessionStats.bandwidthKbps} Kbps`}`}
+                title={t('vnc_ext_stats_title', {
+                  latency: sessionStats.latencyMs > 0 ? `${sessionStats.latencyMs}ms` : '<10ms',
+                  fps: sessionStats.fps,
+                  bandwidth: sessionStats.bandwidthKbps > 1024 ? `${(sessionStats.bandwidthKbps / 1024).toFixed(1)} Mbps` : `${sessionStats.bandwidthKbps} Kbps`,
+                })}
               >
                 <span
                   className={cn(
@@ -1103,7 +1111,7 @@ export function VncViewerModule({
         <div className="flex items-center gap-1 shrink-0">
           {status !== 'connected' && (
             <div className="flex items-center gap-1 mr-1">
-              <span className="text-[11px] text-muted-foreground">端口:</span>
+              <span className="text-[11px] text-muted-foreground">{t('vnc_ext_port_label')}</span>
               <input
                 type="number"
                 min={1}
@@ -1122,10 +1130,10 @@ export function VncViewerModule({
                 size="sm"
                 className="h-7 px-2 text-xs gap-1"
                 onClick={() => setScaleToFit((v) => !v)}
-                title={scaleToFit ? '当前：自适应窗口缩放（点击切换 1:1 原始尺寸）' : '当前：1:1 原始尺寸（点击切换自适应窗口）'}
+                title={scaleToFit ? t('vnc_ext_scale_fit_title') : t('vnc_ext_scale_1to1_title')}
               >
                 <Maximize2 className="h-3.5 w-3.5" />
-                <span>{scaleToFit ? '自适应' : '1:1'}</span>
+                <span>{scaleToFit ? t('vnc_ext_scale_fit_label') : '1:1'}</span>
               </Button>
 
               <DropdownMenu>
@@ -1134,11 +1142,11 @@ export function VncViewerModule({
                     variant="ghost"
                     size="sm"
                     className={cn('h-7 px-2 text-xs gap-1', autoMatchWindow && 'text-primary font-medium')}
-                    title="设置远程桌面分辨率（支持自动匹配窗口或常用分辨率一键切换）"
+                    title={t('vnc_ext_res_btn_title')}
                   >
                     <Scaling className="h-3.5 w-3.5" />
                     <span>
-                      {desktopInfo ? `${desktopInfo.width}×${desktopInfo.height}` : '分辨率'}
+                      {desktopInfo ? `${desktopInfo.width}×${desktopInfo.height}` : t('vnc_ext_res_label')}
                     </span>
                     <ChevronDown className="h-3 w-3 opacity-60" />
                   </Button>
@@ -1157,13 +1165,13 @@ export function VncViewerModule({
                     className="text-xs cursor-pointer justify-between font-medium"
                   >
                     <span className="flex items-center gap-1.5">
-                      <span>✨ 自动匹配窗口大小</span>
+                      <span>{t('vnc_ext_res_auto_match')}</span>
                     </span>
                     {autoMatchWindow && <Check className="h-3.5 w-3.5 text-primary" />}
                   </DropdownMenuItem>
                   <div className="h-px bg-border/60 my-1" />
                   <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                    常用分辨率一键切换
+                    {t('vnc_ext_res_presets_header')}
                   </div>
                   {PRESET_RESOLUTIONS.map((item) => (
                     <DropdownMenuItem
@@ -1174,7 +1182,7 @@ export function VncViewerModule({
                       }}
                       className="text-xs cursor-pointer justify-between"
                     >
-                      <span>{item.label}</span>
+                      <span>{item.labelKey ? t(item.labelKey) : item.label}</span>
                       {desktopInfo?.width === item.w && desktopInfo?.height === item.h && (
                         <Check className="h-3.5 w-3.5 text-primary" />
                       )}
@@ -1189,18 +1197,21 @@ export function VncViewerModule({
                     variant="ghost"
                     size="sm"
                     className="h-7 px-1.5 sm:px-2 text-xs gap-1 shrink-0"
-                    title="调节 VNC 图像画质与网络带宽（Tight 编码压缩级别）"
+                    title={t('vnc_ext_quality_btn_title')}
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                     <span className="hidden md:inline">
-                      {QUALITY_PRESETS.find((q) => q.key === qualityPreset)?.label || '画质'}
+                      {(() => {
+                        const q = QUALITY_PRESETS.find((item) => item.key === qualityPreset)
+                        return q ? t(q.labelKey) : t('vnc_ext_quality_label')
+                      })()}
                     </span>
                     <ChevronDown className="h-3 w-3 opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56 p-1">
                   <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                    Tight 编码传输画质
+                    {t('vnc_ext_quality_header')}
                   </div>
                   {QUALITY_PRESETS.map((item) => (
                     <DropdownMenuItem
@@ -1214,9 +1225,9 @@ export function VncViewerModule({
                       <div className="flex flex-col gap-0.5">
                         <div className="flex items-center gap-1.5 font-medium">
                           <span>{item.icon}</span>
-                          <span>{item.label}</span>
+                          <span>{t(item.labelKey)}</span>
                         </div>
-                        <span className="text-[10px] text-muted-foreground">{item.desc}</span>
+                        <span className="text-[10px] text-muted-foreground">{t(item.descKey)}</span>
                       </div>
                       {qualityPreset === item.key && (
                         <Check className="h-3.5 w-3.5 text-primary shrink-0 ml-2" />
@@ -1231,10 +1242,10 @@ export function VncViewerModule({
                 size="sm"
                 className={cn('h-7 px-1.5 sm:px-2 text-xs gap-1 shrink-0', viewOnly && 'text-amber-500')}
                 onClick={toggleViewOnly}
-                title={viewOnly ? '当前为仅查看模式，点击恢复键鼠控制' : '点击切换为仅查看模式（禁止发送键鼠操作）'}
+                title={viewOnly ? t('vnc_ext_view_only_title') : t('vnc_ext_interactive_title')}
               >
                 {viewOnly ? <Eye className="h-3.5 w-3.5" /> : <MousePointer className="h-3.5 w-3.5" />}
-                <span className="hidden lg:inline">{viewOnly ? '仅查看' : '可控制'}</span>
+                <span className="hidden lg:inline">{viewOnly ? t('vnc_ext_view_only_label') : t('vnc_ext_interactive_label')}</span>
               </Button>
 
               <DropdownMenu>
@@ -1244,10 +1255,10 @@ export function VncViewerModule({
                     size="sm"
                     className="h-7 px-1.5 sm:px-2 text-xs gap-1 shrink-0"
                     disabled={viewOnly}
-                    title="发送远程系统快捷键"
+                    title={t('vnc_ext_hotkeys_title')}
                   >
                     <Keyboard className="h-3.5 w-3.5" />
-                    <span className="hidden lg:inline">快捷键</span>
+                    <span className="hidden lg:inline">{t('vnc_ext_hotkeys_label')}</span>
                     <ChevronDown className="h-3 w-3 opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -1257,21 +1268,21 @@ export function VncViewerModule({
                     className="text-xs cursor-pointer justify-between"
                   >
                     <span>Ctrl + Alt + Del</span>
-                    <span className="text-[10px] text-muted-foreground">任务管理</span>
+                    <span className="text-[10px] text-muted-foreground">{t('vnc_ext_hotkey_task_mgr')}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => rfbRef.current?.sendWindowsKey()}
                     className="text-xs cursor-pointer justify-between"
                   >
-                    <span>Win 徽标键</span>
-                    <span className="text-[10px] text-muted-foreground">开始菜单</span>
+                    <span>{t('vnc_ext_hotkey_win_key')}</span>
+                    <span className="text-[10px] text-muted-foreground">{t('vnc_ext_hotkey_start_menu')}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => rfbRef.current?.sendAltTab()}
                     className="text-xs cursor-pointer justify-between"
                   >
                     <span>Alt + Tab</span>
-                    <span className="text-[10px] text-muted-foreground">切换窗口</span>
+                    <span className="text-[10px] text-muted-foreground">{t('vnc_ext_hotkey_switch_win')}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -1282,10 +1293,10 @@ export function VncViewerModule({
                 className="h-7 px-1.5 sm:px-2 text-xs gap-1 shrink-0"
                 disabled={viewOnly}
                 onClick={() => void handleSendClipboard()}
-                title="将本地剪贴板文本发送到远端 VNC 桌面"
+                title={t('vnc_ext_send_clipboard_title')}
               >
                 <ClipboardPaste className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">{clipboardHint || '发送剪贴板'}</span>
+                <span className="hidden xl:inline">{clipboardHint || t('vnc_ext_send_clipboard_label')}</span>
               </Button>
 
               <Button
@@ -1297,10 +1308,10 @@ export function VncViewerModule({
                 )}
                 disabled={viewOnly}
                 onClick={() => setShowImeBar((prev) => !prev)}
-                title="本地中文/IME 输入法悬浮穿透拦截器 (Alt+I)"
+                title={t('vnc_ext_ime_title')}
               >
                 <Languages className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">本地输入法</span>
+                <span className="hidden xl:inline">{t('vnc_ext_ime_label')}</span>
                 {showImeBar && <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />}
               </Button>
 
@@ -1309,7 +1320,7 @@ export function VncViewerModule({
                 size="sm"
                 className="h-7 px-1.5 sm:px-2 text-xs gap-1 shrink-0"
                 onClick={() => rfbRef.current?.requestFullRefresh()}
-                title="请求远端重绘全屏画面"
+                title={t('vnc_ext_refresh_title')}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
               </Button>
@@ -1319,10 +1330,10 @@ export function VncViewerModule({
                 size="sm"
                 className="h-7 px-1.5 sm:px-2 text-xs gap-1 shrink-0"
                 onClick={handleScreenshot}
-                title="保存当前桌面截图并复制到剪贴板 (PNG)"
+                title={t('vnc_ext_screenshot_title')}
               >
                 <Camera className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">{screenshotHint ? '已截图' : '截图'}</span>
+                <span className="hidden lg:inline">{screenshotHint ? t('vnc_ext_screenshot_done_label') : t('vnc_ext_screenshot_label')}</span>
               </Button>
 
               <Button
@@ -1330,7 +1341,7 @@ export function VncViewerModule({
                 size="sm"
                 className="h-7 px-1.5 sm:px-2 text-xs gap-1 shrink-0"
                 onClick={() => void toggleFullscreen()}
-                title={isFullscreen ? '退出全屏' : '全屏显示'}
+                title={isFullscreen ? t('vnc_ext_exit_fullscreen') : t('vnc_ext_enter_fullscreen')}
               >
                 {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
               </Button>
@@ -1345,7 +1356,7 @@ export function VncViewerModule({
               onClick={() => void handleDisconnect()}
             >
               <Square className="h-3 w-3" />
-              <span className="hidden sm:inline">断开</span>
+              <span className="hidden sm:inline">{t('vnc_ext_disconnect_btn')}</span>
             </Button>
           ) : (
             <Button
@@ -1354,7 +1365,7 @@ export function VncViewerModule({
               onClick={() => void startVncSession()}
             >
               <Play className="h-3 w-3" />
-              <span>连接桌面</span>
+              <span>{t('vnc_ext_connect_desktop_btn')}</span>
             </Button>
           )}
         </div>
@@ -1402,7 +1413,7 @@ export function VncViewerModule({
             <div className="flex items-center justify-between gap-2 pb-1 border-b border-border/50 text-xs">
               <div className="flex items-center gap-1.5 font-medium text-foreground">
                 <Languages className="h-4 w-4 text-primary" />
-                <span>本地输入法 (IME) 悬浮穿透</span>
+                <span>{t('vnc_ext_ime_bar_title')}</span>
                 <span className="text-[10px] text-muted-foreground font-mono bg-muted/70 px-1.5 py-0.5 rounded">Alt+I</span>
               </div>
               <div className="flex items-center gap-2">
@@ -1417,9 +1428,9 @@ export function VncViewerModule({
                         : 'text-muted-foreground hover:text-foreground'
                     )}
                     onClick={() => setImeMode('keystroke')}
-                    title="逐字模拟 Unicode 按键事件，适合日常交互与命令输入"
+                    title={t('vnc_ext_ime_mode_keystroke_title')}
                   >
-                    ⚡ 模拟击键
+                    {t('vnc_ext_ime_mode_keystroke')}
                   </button>
                   <button
                     type="button"
@@ -1430,16 +1441,16 @@ export function VncViewerModule({
                         : 'text-muted-foreground hover:text-foreground'
                     )}
                     onClick={() => setImeMode('clipboard')}
-                    title="通过 VNC 剪贴板注入，适合多行大段落、长代码与 SQL"
+                    title={t('vnc_ext_ime_mode_clipboard_title')}
                   >
-                    📋 剪贴板注入
+                    {t('vnc_ext_ime_mode_clipboard')}
                   </button>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowImeBar(false)}
                   className="text-muted-foreground hover:text-foreground p-0.5 rounded-md hover:bg-muted/80 transition-colors cursor-pointer"
-                  title="关闭 (Esc)"
+                  title={t('vnc_ext_ime_close_title')}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1455,8 +1466,8 @@ export function VncViewerModule({
                 onKeyDown={handleImeInputKeyDown}
                 placeholder={
                   imeEnterMode === 'enter_send'
-                    ? '输入中文或代码... Enter 发送，Shift+Enter 换行 (Esc 退出)'
-                    : '输入中文或代码... Ctrl+Enter 发送，Enter 换行 (Esc 退出)'
+                    ? t('vnc_ext_ime_ph_enter_send')
+                    : t('vnc_ext_ime_ph_ctrl_enter_send')
                 }
                 className="flex-1 w-full resize-y min-h-[38px] max-h-[160px] rounded-lg border border-border/80 bg-background/80 px-2.5 py-2 text-xs font-sans text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:bg-background transition-all"
                 autoFocus
@@ -1468,7 +1479,7 @@ export function VncViewerModule({
                 onClick={() => handleSendImeText()}
               >
                 <Send className="h-3.5 w-3.5" />
-                <span>发送</span>
+                <span>{t('vnc_ext_ime_send_btn')}</span>
               </Button>
             </div>
 
@@ -1480,7 +1491,7 @@ export function VncViewerModule({
                     {imeSuccessHint}
                   </span>
                 ) : (
-                  <span>支持微软拼音、搜狗、五笔及多行文本精准换行</span>
+                  <span>{t('vnc_ext_ime_footer_hint')}</span>
                 )}
               </span>
               <div className="flex items-center gap-2">
@@ -1488,12 +1499,16 @@ export function VncViewerModule({
                   type="button"
                   onClick={() => setImeEnterMode((prev) => (prev === 'enter_send' ? 'ctrl_enter_send' : 'enter_send'))}
                   className="text-[10px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer bg-muted/60 hover:bg-muted px-2 py-0.5 rounded flex items-center gap-1"
-                  title="点击切换回车换行模式"
+                  title={t('vnc_ext_ime_toggle_enter_title')}
                 >
-                  <span>{imeEnterMode === 'enter_send' ? 'Enter 发送 · Shift+Enter 换行' : 'Ctrl+Enter 发送 · Enter 换行'}</span>
-                  <span className="text-[9px] text-primary underline">切换</span>
+                  <span>
+                    {imeEnterMode === 'enter_send'
+                      ? t('vnc_ext_ime_enter_send_label')
+                      : t('vnc_ext_ime_ctrl_enter_send_label')}
+                  </span>
+                  <span className="text-[9px] text-primary underline">{t('vnc_ext_ime_switch')}</span>
                 </button>
-                <span className="text-[10px] text-muted-foreground/80">Esc 返回</span>
+                <span className="text-[10px] text-muted-foreground/80">{t('vnc_ext_ime_esc_back')}</span>
               </div>
             </div>
           </div>
@@ -1503,7 +1518,7 @@ export function VncViewerModule({
         {reconnectCountdown !== null && (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full bg-amber-500/90 text-white px-4 py-1.5 text-xs shadow-lg backdrop-blur-md animate-in fade-in slide-in-from-top-2">
             <WifiOff className="h-3.5 w-3.5 animate-pulse" />
-            <span>网络连接中断，正在自愈重连 (第 {reconnectAttempt}/5 次，{reconnectCountdown}s)...</span>
+            <span>{t('vnc_ext_reconnecting_banner', { attempt: reconnectAttempt, sec: reconnectCountdown })}</span>
             <button
               onClick={() => {
                 cancelAutoReconnect()
@@ -1511,12 +1526,12 @@ export function VncViewerModule({
               }}
               className="underline font-semibold ml-1 cursor-pointer hover:text-white/80"
             >
-              立即重试
+              {t('vnc_ext_retry_now')}
             </button>
             <button
               onClick={cancelAutoReconnect}
               className="text-white/70 hover:text-white cursor-pointer ml-1 text-sm font-bold"
-              title="取消自动重连"
+              title={t('vnc_ext_cancel_reconnect_title')}
             >
               ✕
             </button>
@@ -1529,9 +1544,10 @@ export function VncViewerModule({
             <div className="h-16 w-16 rounded-full bg-primary/20 flex items-center justify-center text-primary mb-3 shadow-md">
               <UploadCloud className="h-8 w-8 animate-bounce" />
             </div>
-            <h3 className="text-base font-semibold text-foreground">释放文件以立即上传至远程桌面</h3>
+            <h3 className="text-base font-semibold text-foreground">{t('vnc_ext_drop_overlay_title')}</h3>
             <p className="text-xs text-muted-foreground mt-1">
-              文件将自动通过安全隧道静默传输至 Linux 桌面的 <code className="bg-background/60 px-1.5 py-0.5 rounded text-foreground font-mono">~/Desktop</code>
+              {t('vnc_ext_drop_overlay_desc_before')}
+              <code className="bg-background/60 px-1.5 py-0.5 rounded text-foreground font-mono">~/Desktop</code>
             </p>
           </div>
         )}
@@ -1557,7 +1573,7 @@ export function VncViewerModule({
               <span className="font-medium flex-1 truncate">{uploadNotice.message}</span>
               <span
                 className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 shrink-0"
-                title="通过 SSH Direct-TCPIP 加密通道内置的 SFTP 协议传输"
+                title={t('vnc_ext_sftp_badge_title')}
               >
                 SFTP
               </span>
@@ -1594,12 +1610,12 @@ export function VncViewerModule({
             <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
             <p className="text-sm font-medium">
               {isSshTunnelWaiting
-                ? '正在建立 SSH 安全加密隧道...'
+                ? t('vnc_ext_busy_tunnel')
                 : status === 'connecting'
-                  ? `正在连接 ${server.host}:${vncPort} ...`
+                  ? t('vnc_ext_busy_connecting', { host: server.host, port: vncPort })
                   : status === 'handshaking'
-                    ? '正在进行 RFB 协议握手...'
-                    : '正在验证 VNC 密码...'}
+                    ? t('vnc_ext_busy_handshaking')
+                    : t('vnc_ext_busy_authenticating')}
             </p>
           </div>
         )}
@@ -1616,15 +1632,15 @@ export function VncViewerModule({
                   <Lock className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold">需要 VNC 访问密码</h3>
+                  <h3 className="text-sm font-semibold">{t('vnc_ext_pwd_prompt_title')}</h3>
                   <p className="text-xs text-muted-foreground">
-                    服务端 {server.host}:{vncPort} 要求输入 VNC 认证密码
+                    {t('vnc_ext_pwd_prompt_desc', { host: server.host, port: vncPort })}
                   </p>
                 </div>
               </div>
               <Input
                 type="password"
-                placeholder="请输入 VNC 密码"
+                placeholder={t('vnc_ext_pwd_prompt_ph')}
                 value={promptPassword}
                 onChange={(e) => setPromptPassword(e.target.value)}
                 autoFocus
@@ -1636,14 +1652,14 @@ export function VncViewerModule({
                   onChange={(e) => setSavePromptPassword(e.target.checked)}
                   className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer"
                 />
-                <span>记住此 VNC 密码并保存到该服务器</span>
+                <span>{t('vnc_ext_pwd_remember')}</span>
               </label>
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => void handleDisconnect()}>
-                  取消
+                  {t('common_cancel')}
                 </Button>
                 <Button type="submit" size="sm" disabled={!promptPassword}>
-                  确认连接
+                  {t('vnc_ext_confirm_connect_btn')}
                 </Button>
               </div>
             </form>
@@ -1658,9 +1674,9 @@ export function VncViewerModule({
                 <Monitor className="h-7 w-7" />
               </div>
               <div>
-                <h3 className="text-base font-semibold">VNC 远程桌面 ({server.host}:{vncPort})</h3>
+                <h3 className="text-base font-semibold">{t('vnc_ext_card_title', { host: server.host, port: vncPort })}</h3>
                 <p className="text-xs text-muted-foreground mt-1">
-                  内嵌 RFB 远程图形桌面，无需安装第三方 VNC 客户端
+                  {t('vnc_ext_card_desc')}
                 </p>
               </div>
 
@@ -1672,22 +1688,25 @@ export function VncViewerModule({
                   </div>
                   {/too many security failures/i.test(errorMsg) && (
                     <div className="text-[11px] text-muted-foreground bg-background/60 rounded p-2.5 mt-1 space-y-1.5 border border-border/40">
-                      <div className="font-semibold text-foreground">💡 为什么会出现此提示？</div>
+                      <div className="font-semibold text-foreground">{t('vnc_ext_lockout_why_title')}</div>
                       <div className="leading-relaxed">
-                        远端 Linux（TigerVNC）内置了防暴力破解安全机制。若此前连续输错密码或频繁重试，服务端会临时锁定该来源 IP（拒绝任何握手）。
+                        {t('vnc_ext_lockout_why_desc')}
                       </div>
-                      <div className="text-amber-500 font-medium pt-0.5">⚡ 快速解除方法：</div>
+                      <div className="text-amber-500 font-medium pt-0.5">{t('vnc_ext_lockout_fix_title')}</div>
                       <ul className="list-disc pl-4 space-y-1">
                         <li>
-                          <span className="font-medium text-foreground">方法一（最快立竿见影）：</span>
-                          点击顶部 <span className="font-semibold text-primary">SSH 终端</span>，执行命令重启服务即可瞬间清零锁定计数：
+                          <span className="font-medium text-foreground">{t('vnc_ext_lockout_method1_label')}</span>
+                          {t('vnc_ext_lockout_method1_before')}
+                          <span className="font-semibold text-primary">{t('vnc_ext_lockout_method1_tab')}</span>
+                          {t('vnc_ext_lockout_method1_after')}
                           <div className="mt-1 font-mono text-[10px] bg-muted/80 p-1.5 rounded text-foreground select-all">
                             vncserver -kill :1 && vncserver :1
                           </div>
                         </li>
                         <li>
-                          <span className="font-medium text-foreground">方法二（自然冷却）：</span>
-                          请静置等待 2~5 分钟再尝试连接。<span className="text-destructive font-medium">注意：期间切勿频繁点击「重新连接」，否则每次请求都会重置并延长惩罚倒计时！</span>
+                          <span className="font-medium text-foreground">{t('vnc_ext_lockout_method2_label')}</span>
+                          {t('vnc_ext_lockout_method2_before')}
+                          <span className="text-destructive font-medium">{t('vnc_ext_lockout_method2_warn')}</span>
                         </li>
                       </ul>
                     </div>
@@ -1698,7 +1717,7 @@ export function VncViewerModule({
               <div className="flex items-center justify-center gap-2 pt-1">
                 <Button onClick={() => void startVncSession()} className="gap-1.5">
                   <Play className="h-4 w-4" />
-                  <span>{status === 'error' ? '重新连接' : '立即连接 VNC 桌面'}</span>
+                  <span>{status === 'error' ? t('vnc_ext_reconnect_btn') : t('vnc_ext_connect_now_btn')}</span>
                 </Button>
               </div>
             </div>

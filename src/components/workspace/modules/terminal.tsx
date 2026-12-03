@@ -323,8 +323,7 @@ export function TerminalModule({
   onReconnect,
   onOpenSftpPanel,
 }: TerminalModuleProps) {
-  const { t, language } = useTranslation();
-  const tr = useCallback((zh: string, en: string) => (language.startsWith("zh") ? zh : en), [language]);
+  const { t } = useTranslation();
   const { toast } = useToast();
   const toastRef = useLatestRef(toast);
   const onReconnectRef = useLatestRef(onReconnect);
@@ -799,9 +798,9 @@ export function TerminalModule({
       /* ignore */
     }
     return [
-      { id: "preset-at", name: "AT 握手", type: "ascii", payload: "AT", suffix: "\r\n", checksumType: "none" },
-      { id: "preset-ver", name: "查询固件", type: "ascii", payload: "AT+GMR", suffix: "\r\n", checksumType: "none" },
-      { id: "preset-rst", name: "模块重启", type: "ascii", payload: "AT+RST", suffix: "\r\n", checksumType: "none" },
+      { id: "preset-at", name: t("tm_ext_preset_at_handshake"), type: "ascii", payload: "AT", suffix: "\r\n", checksumType: "none" },
+      { id: "preset-ver", name: t("tm_ext_preset_query_fw"), type: "ascii", payload: "AT+GMR", suffix: "\r\n", checksumType: "none" },
+      { id: "preset-rst", name: t("tm_ext_preset_module_reboot"), type: "ascii", payload: "AT+RST", suffix: "\r\n", checksumType: "none" },
     ];
   });
   const serialTimestampModeRef = useLatestRef(serialTimestampMode);
@@ -919,7 +918,7 @@ export function TerminalModule({
       if (!cfg.portName.trim()) return false;
       const inst = xtermInstances.current.get(termId);
       inst?.term.writeln(
-        `\r\n\x1b[33m${tr("[USB 守护] 串口已断开，正在后台等待设备重新上线...", "[USB Watchdog] Port disconnected, waiting for device to return...")}\x1b[0m`,
+        `\r\n\x1b[33m${t("tm_ext_usb_watchdog_waiting")}\x1b[0m`,
       );
       setSerialUsbWaiting({
         termId,
@@ -945,7 +944,7 @@ export function TerminalModule({
       }
       return true;
     },
-    [isSerialConsole, serverId, baseServerId, tr],
+    [isSerialConsole, serverId, baseServerId, t],
   );
 
   const persistSerialMacros = useCallback(
@@ -3342,7 +3341,7 @@ export function TerminalModule({
       sendText: async (text: string) => {
         const xinst = xtermInstances.current.get(activeTermId);
         if (!xinst?.sessionId) {
-          throw new Error("终端会话未连接");
+          throw new Error(t("tm_ext_session_not_connected"));
         }
         await sshService.writeToShell(xinst.sessionId, text);
       },
@@ -3352,7 +3351,7 @@ export function TerminalModule({
         if (serverFlags.isSerialServer) {
           const res = await sshService.writeSerialRaw(xinst.sessionId, Array.from(bytes));
           if (!res.success) {
-            throw new Error(res.error || "串口原始字节发送失败");
+            throw new Error(res.error || t("tm_ext_serial_raw_send_failed"));
           }
           return true;
         }
@@ -4477,13 +4476,13 @@ export function TerminalModule({
         context,
         (rule, action) => {
           if (action === "disconnect") {
-            toastRef.current.error(`[登录脚本超时断开] 期待 "${rule.expect}" 超时`);
+            toastRef.current.error(t("tm_ext_logon_timeout_disconnect", { expect: rule.expect }));
             const xinst = xtermInstances.current.get(termId);
             if (xinst?.sessionId) {
               void sshService.closeShell(xinst.sessionId);
             }
           } else if (action === "warn") {
-            toastRef.current.warning(`[登录脚本超时警告] 期待 "${rule.expect}" 超时`);
+            toastRef.current.warning(t("tm_ext_logon_timeout_warn", { expect: rule.expect }));
           }
         },
         globalLogonConfig,
@@ -4539,13 +4538,13 @@ export function TerminalModule({
           for (const reqParam of resolvedParams.missingRequired) {
             if (cancelled || isUnmountedRef.current) return;
             const entered = await requestAutomationPrompt(
-              `请输入登录脚本参数 "${reqParam.label || reqParam.name}"`,
+              t("tm_ext_logon_enter_param", { param: reqParam.label || reqParam.name }),
               reqParam.defaultValue || "",
               { secret: reqParam.secret, title: server?.name },
             );
             if (cancelled || isUnmountedRef.current) return;
             if (entered === null) {
-              toastRef.current.warning(`已取消登录脚本（缺少必填参数 ${reqParam.name}）`);
+              toastRef.current.warning(t("tm_ext_logon_cancelled_missing_param", { name: reqParam.name }));
               return;
             }
             context.params![reqParam.name] = entered;
@@ -5267,7 +5266,7 @@ export function TerminalModule({
               return;
             }
             xtermInfo.term.writeln(
-              `\r\n\x1b[31m${t("tm_connection_failed") || "连接异常"}: ${friendlyError(data.error || '').message}\x1b[0m`,
+              `\r\n\x1b[31m${t("tm_connection_failed")}: ${friendlyError(data.error || '').message}\x1b[0m`,
             );
             // E1：Shell 错误也属于断线场景，补充 toast.warning 提示
             toastRef.current.warning(t("tm_disconnected"));
@@ -7261,7 +7260,7 @@ export function TerminalModule({
           }
 
           term.writeln(
-            `\x1b[90m正在打开串口 ${serialCfg.portName} (${serialCfg.baudRate} baud, ${serialCfg.dataBits}${serialCfg.parity?.[0]?.toUpperCase() ?? ''}${serialCfg.stopBits})...\x1b[0m`,
+            `\x1b[90m${t("tm_ext_opening_serial", { port: serialCfg.portName, baud: serialCfg.baudRate, config: `${serialCfg.dataBits}${serialCfg.parity?.[0]?.toUpperCase() ?? ''}${serialCfg.stopBits}` })}\x1b[0m`,
           );
           console.log(
             `[Terminal Init] ${sId} 调用 sshService.createSerialShell(port=${serialCfg.portName}, baud=${serialCfg.baudRate})...`,
@@ -7300,14 +7299,14 @@ export function TerminalModule({
                 next.set(termId, {
                   ...inst,
                   status: "error",
-                  error: result.error || "无法打开串口",
+                  error: result.error || t("tm_ext_cannot_open_serial"),
                 });
               }
               terminalsRef.current = next;
               return next;
             });
             term.writeln(
-              `\r\n\x1b[31mError: ${result.error || "无法打开串口"}\x1b[0m`,
+              `\r\n\x1b[31mError: ${result.error || t("tm_ext_cannot_open_serial")}\x1b[0m`,
             );
             term.writeln(
               "\x1b[33m" + t("tm_disconnected_hint") + "\x1b[0m",
@@ -7818,7 +7817,7 @@ export function TerminalModule({
             if (isSerial && handleSerialDisconnectWatchdog(termId)) {
               return;
             }
-            term.writeln(`\r\n\x1b[31m${t("tm_connection_failed") || "连接异常"}: ${friendlyError(data.error || '').message}\x1b[0m`);
+            term.writeln(`\r\n\x1b[31m${t("tm_connection_failed")}: ${friendlyError(data.error || '').message}\x1b[0m`);
             // E1：Shell 错误也属于断线场景，补充 toast.warning 提示
             toastRef.current.warning(t("tm_disconnected"));
             const serverName = server?.name || "Unknown";
@@ -9193,9 +9192,7 @@ export function TerminalModule({
       const activeId = activeTermIdRef.current || activeTermId;
       const lockState = useTerminalLockStore.getState();
       if (lockState.isLockedTarget(activeId, tabId)) {
-        toastRef.current?.warning(
-          t("tm_lock_overlay_title") || "当前工作台已锁定",
-        );
+        toastRef.current?.warning(t("tm_lock_overlay_title"));
         return;
       }
 
@@ -9259,8 +9256,8 @@ export function TerminalModule({
         if (!isUserExplicit && wantsExecute && !shouldExecute) {
           toastRef.current?.info(
             aiMode === "disabled"
-              ? "当前为只读问答模式，命令已填入终端但不会自动执行"
-              : "当前为询问确认模式，命令已填入终端，请确认后按回车执行",
+              ? t("tm_ext_ai_readonly_mode")
+              : t("tm_ext_ai_ask_mode"),
           );
         }
 
@@ -10252,7 +10249,7 @@ export function TerminalModule({
       if (!canTransferFiles || !activeTermId) return;
       const sid = xtermInstances.current.get(activeTermId)?.sessionId;
       if (!sid || !sshService.isSessionAlive(sid)) {
-        toastRef.current?.warning(t("tm_disconnected_hint") || "当前会话未连接");
+        toastRef.current?.warning(t("tm_disconnected_hint"));
         return;
       }
       try {
@@ -10260,8 +10257,8 @@ export function TerminalModule({
           multiple: true,
           directory,
           title: directory
-            ? t("tm_upload_folder_sftp") || "上传文件夹到当前目录 (SFTP)"
-            : t("tm_upload_files_sftp") || "上传文件到当前目录 (SFTP)",
+            ? t("tm_upload_folder_sftp")
+            : t("tm_upload_files_sftp"),
         });
         if (!selected) return;
         const paths = Array.isArray(selected) ? selected : [selected];
@@ -10321,7 +10318,7 @@ export function TerminalModule({
     if (!canTransferZmodem || !activeTermId) return;
     const sid = xtermInstances.current.get(activeTermId)?.sessionId;
     if (!sid || !sshService.isSessionAlive(sid)) {
-      toastRef.current?.warning(t("tm_disconnected_hint") || "当前会话未连接");
+      toastRef.current?.warning(t("tm_disconnected_hint"));
       return;
     }
     if (zmodemSessionsRef.current.has(sid) || zmodemSentriesRef.current.has(sid)) {
@@ -10353,13 +10350,10 @@ export function TerminalModule({
     if (!canTransferZmodem || !activeTermId) return;
     const sid = xtermInstances.current.get(activeTermId)?.sessionId;
     if (!sid || !sshService.isSessionAlive(sid)) {
-      toastRef.current?.warning(t("tm_disconnected_hint") || "当前会话未连接");
+      toastRef.current?.warning(t("tm_disconnected_hint"));
       return;
     }
-    toastRef.current?.info(
-      t("tm_zmodem_receive_toast") ||
-        "请在终端输入 sz <文件名>，系统将自动唤起 ZMODEM 保存弹窗",
-    );
+    toastRef.current?.info(t("tm_zmodem_receive_toast"));
     focusActiveTerm(true);
   }, [canTransferZmodem, activeTermId, focusActiveTerm, t]);
 
@@ -10455,10 +10449,7 @@ export function TerminalModule({
           (path) => !path.toLowerCase().endsWith("inputfiles.lst"),
         );
         if (paths.length === 0) {
-          toastRef.current?.warning(
-            t("tm_drag_folder_hint") ||
-              "暂不支持直接拖拽文件夹，请右键「传输与文件 → 上传文件夹到当前目录 (SFTP)」",
-          );
+          toastRef.current?.warning(t("tm_drag_folder_hint"));
           return;
         }
         void uploadDroppedPathsViaSftp(paths);
@@ -10887,7 +10878,7 @@ export function TerminalModule({
           if (!cancelled && !isUnmountedRef.current) {
             manualDisconnectRef.current = false;
             toastRef.current.success(
-              tr(`串口 ${matched.portName} 已重新上线，正在自动重连`, `Serial port ${matched.portName} detected, reconnecting...`),
+              t("tm_ext_serial_reconnected", { port: matched.portName }),
               2200,
             );
             await reconnectTerminal(serialUsbWaiting.termId);
@@ -10905,7 +10896,7 @@ export function TerminalModule({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [serialUsbWaiting, isSerialConsole, applySerialConfigChange, reconnectTerminal, tr]);
+  }, [serialUsbWaiting, isSerialConsole, applySerialConfigChange, reconnectTerminal, t]);
 
   const toggleSerialDisplayPause = useCallback(() => {
     setSerialDisplayPaused((paused) => {
@@ -10934,13 +10925,13 @@ export function TerminalModule({
         if (item.checksumType && item.checksumType !== "none") {
           const res = appendChecksumToHex(hexPayload, item.checksumType);
           if (!res.valid) {
-            toastRef.current.error(res.error || "校验码计算失败");
+            toastRef.current.error(res.error || t("tm_ext_checksum_failed"));
             return false;
           }
           hexPayload = res.resultHex;
         }
         const res = await sshService.writeSerialHex(sessionId, hexPayload);
-        if (!res.success) toastRef.current.error(res.error || "HEX 发送失败");
+        if (!res.success) toastRef.current.error(res.error || t("tm_ext_hex_send_failed"));
         else if (serialLocalEchoRef.current) {
           xtermInstances.current.get(activeTermId || "")?.term.write(`\x1b[90m[TX] ${hexPayload}\x1b[0m\r\n`);
         }
@@ -11109,13 +11100,13 @@ export function TerminalModule({
           if (checkRes.valid) {
             hexToSend = checkRes.resultHex;
           } else {
-            toastRef.current.error(`校验码计算失败: ${checkRes.error}`, 2500);
+            toastRef.current.error(t("tm_ext_checksum_failed_detail", { error: checkRes.error || "" }), 2500);
             return false;
           }
         }
         const res = await sshService.writeSerialHex(sessionId, hexToSend);
         if (!res.success) {
-          toastRef.current.error(`HEX 发送失败: ${res.error}`, 2500);
+          toastRef.current.error(t("tm_ext_hex_send_failed_detail", { error: res.error || "" }), 2500);
           return false;
         }
         if (serialLocalEchoRef.current) {
@@ -11145,7 +11136,7 @@ export function TerminalModule({
       return true;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      toastRef.current.error(`发送失败: ${msg}`, 3000);
+      toastRef.current.error(t("tm_ext_send_failed_detail", { error: msg }), 3000);
       return false;
     }
   }, [activeTermId, serialSendText, serialSendType, serialChecksumType, serialSendSuffix, serialEncodingLabel, serialLineDelay, serialCharDelay, t]);
@@ -11700,9 +11691,9 @@ export function TerminalModule({
                         ? "border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400 font-medium"
                         : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted",
                     )}
-                    title={tr("日志过滤与高亮", "Log Filter & Highlight")}
+                    title={t("tm_ext_serial_filter_hl_tip")}
                   >
-                    <span className="flex items-center gap-1 truncate"><Filter className="h-3 w-3 shrink-0" />{tr("过滤/高亮", "Filter/HL")}</span>
+                    <span className="flex items-center gap-1 truncate"><Filter className="h-3 w-3 shrink-0" />{t("tm_ext_serial_filter_hl")}</span>
                     <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialLogFilter.enabled || serialLogHighlightEnabled ? "bg-sky-500" : "bg-muted-foreground/30")} />
                   </button>
                   <button
@@ -11725,9 +11716,9 @@ export function TerminalModule({
                         ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                         : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted",
                     )}
-                    title={tr("USB 拔插断线后自动监听重连", "Auto-reconnect when USB serial returns")}
+                    title={t("tm_ext_usb_guard_tip")}
                   >
-                    <span className="truncate">{tr("USB 重连", "USB Guard")}</span>
+                    <span className="truncate">{t("tm_ext_usb_guard")}</span>
                     <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", serialAutoReconnect ? "bg-emerald-500" : "bg-muted-foreground/30")} />
                   </button>
                 </div>
@@ -12095,7 +12086,7 @@ export function TerminalModule({
           <div className="serial-log-filter-bar absolute left-1/2 top-2.5 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-500/45 bg-background/95 px-3 py-1 text-xs text-amber-700 shadow-lg backdrop-blur dark:text-amber-300">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500 shrink-0" />
             <span className="font-mono text-[11px] whitespace-nowrap">
-              {tr(`等待 USB 设备 (${serialUsbWaiting.target.portName}) 重新上线...`, `Waiting for ${serialUsbWaiting.target.portName} to reconnect...`)}
+              {t("tm_ext_usb_waiting_reconnect", { port: serialUsbWaiting.target.portName })}
             </span>
             <button
               type="button"
@@ -12112,7 +12103,7 @@ export function TerminalModule({
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 font-semibold text-[11px] text-foreground">
                 <Filter className="h-3 w-3 text-sky-500" />
-                {tr("实时过滤 & 自定义日志着色", "Live Log Filter & Highlight")}
+                {t("tm_ext_live_filter_hl")}
               </span>
               <button
                 type="button"
@@ -12138,9 +12129,9 @@ export function TerminalModule({
                   }
                 }}
                 className="h-7 shrink-0 rounded border border-border/60 bg-muted/40 px-1.5 text-[10px] font-medium hover:bg-muted cursor-pointer"
-                title={tr("切换只看匹配 / 排除匹配", "Include vs Exclude matching lines")}
+                title={t("tm_ext_filter_mode_tip")}
               >
-                {serialLogFilter.mode === "include" ? tr("仅匹配", "Match") : tr("排除", "Exclude")}
+                {serialLogFilter.mode === "include" ? t("tm_ext_filter_match") : t("tm_ext_filter_exclude")}
               </button>
               <input
                 type="text"
@@ -12157,7 +12148,7 @@ export function TerminalModule({
                     replaySerialFilteredLog(activeTermId, nextFilter, serialLogHighlightEnabled, serialLogHighlightRules);
                   }
                 }}
-                placeholder={tr("输入过滤词或正则...", "Filter keyword or regex...")}
+                placeholder={t("tm_ext_filter_placeholder")}
                 className="h-7 min-w-0 flex-1 rounded border border-border/70 bg-background px-2 font-mono text-[11px] outline-none focus:border-primary"
               />
               <button
@@ -12173,7 +12164,7 @@ export function TerminalModule({
                   "h-7 rounded border px-1.5 font-mono text-[10px] cursor-pointer",
                   serialLogFilter.isRegex ? "border-primary/50 bg-primary/15 text-primary font-semibold" : "border-border/60 text-muted-foreground",
                 )}
-                title={tr("正则表达式", "Regex")}
+                title={t("tm_ext_filter_regex")}
               >
                 .*
               </button>
@@ -12190,7 +12181,7 @@ export function TerminalModule({
                   "h-7 rounded border px-1.5 font-mono text-[10px] cursor-pointer",
                   serialLogFilter.caseSensitive ? "border-primary/50 bg-primary/15 text-primary font-semibold" : "border-border/60 text-muted-foreground",
                 )}
-                title={tr("区分大小写", "Case Sensitive")}
+                title={t("tm_ext_filter_case")}
               >
                 Aa
               </button>
@@ -12205,7 +12196,7 @@ export function TerminalModule({
                     }
                   }}
                   className="flex h-7 w-6 items-center justify-center rounded border border-border/60 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                  title={tr("清空过滤并还原全部日志", "Clear filter & restore all logs")}
+                  title={t("tm_ext_filter_clear_tip")}
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -12217,7 +12208,7 @@ export function TerminalModule({
               <div className="mb-1.5 flex items-center justify-between">
                 <span className="flex items-center gap-1 text-[10.5px] font-medium text-muted-foreground">
                   <Highlighter className="h-3 w-3 text-amber-500" />
-                  {tr("关键字着色规则", "Highlight Rules")}
+                  {t("tm_ext_hl_rules")}
                 </span>
                 <button
                   type="button"
@@ -12233,7 +12224,7 @@ export function TerminalModule({
                     serialLogHighlightEnabled ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "border-border/60 text-muted-foreground",
                   )}
                 >
-                  {serialLogHighlightEnabled ? tr("已启用", "ON") : tr("已停用", "OFF")}
+                  {serialLogHighlightEnabled ? t("tm_ext_hl_on") : t("tm_ext_hl_off")}
                 </button>
               </div>
               <div className="flex flex-wrap gap-1">
@@ -12283,7 +12274,7 @@ export function TerminalModule({
                   type="text"
                   value={serialNewHlPattern}
                   onChange={(e) => setSerialNewHlPattern(e.target.value)}
-                  placeholder={tr("添加关键字...", "Add keyword...")}
+                  placeholder={t("tm_ext_hl_add_placeholder")}
                   className="h-6 min-w-0 flex-1 rounded border border-border/60 bg-background px-1.5 font-mono text-[10px] outline-none"
                 />
                 <input

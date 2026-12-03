@@ -53,8 +53,7 @@ export function SerialIapDialog({
   onClose,
 }: SerialIapDialogProps) {
   const { toast } = useToast()
-  const { language } = useTranslation()
-  const tr = useCallback((zh: string, en: string) => language.startsWith('zh') ? zh : en, [language])
+  const { t } = useTranslation()
   const [filePath, setFilePath] = useState('')
   const [firmwareInfo, setFirmwareInfo] = useState<FirmwareInfo | null>(null)
   const [parsing, setParsing] = useState(false)
@@ -114,8 +113,8 @@ export function SerialIapDialog({
       const selected = await openDialog({
         multiple: false,
         filters: [
-          { name: tr('固件镜像 (*.bin, *.hex)', 'Firmware images (*.bin, *.hex)'), extensions: ['bin', 'hex', 'raw'] },
-          { name: tr('所有文件 (*.*)', 'All files (*.*)'), extensions: ['*'] },
+          { name: t('iap_filter_firmware'), extensions: ['bin', 'hex', 'raw'] },
+          { name: t('iap_filter_all'), extensions: ['*'] },
         ],
       })
       if (!selected || typeof selected !== 'string') return
@@ -123,26 +122,26 @@ export function SerialIapDialog({
       setFilePath(selected)
       setFirmwareInfo(null)
       setParsing(true)
-      appendLog(`${tr('已选定固件文件', 'Selected firmware')}: ${selected}`, 'info')
+      appendLog(`${t('iap_selected_firmware')}: ${selected}`, 'info')
 
       try {
         const info = await sshService.parseFirmware(selected)
         setFirmwareInfo(info)
         appendLog(
-          `${tr('固件解析成功', 'Firmware parsed')}: ${info.fileName} (${info.formattedSize}, ${tr('类型', 'type')}: ${info.fileType.toUpperCase()}${info.startAddress ? `, ${tr('基地址', 'base')}: ${info.startAddress}` : ''}, CRC32: ${info.crc32})`,
+          `${t('iap_firmware_parsed')}: ${info.fileName} (${info.formattedSize}, ${t('iap_firmware_type')}: ${info.fileType.toUpperCase()}${info.startAddress ? `, ${t('iap_base_addr_inline')}: ${info.startAddress}` : ''}, CRC32: ${info.crc32})`,
           'success',
         )
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
         setFirmwareInfo(null)
-        toast.error(`${tr('固件解析失败', 'Firmware parsing failed')}: ${msg}`)
-        appendLog(`${tr('固件解析异常', 'Firmware parsing error')}: ${msg}`, 'error')
+        toast.error(`${t('iap_parse_failed')}: ${msg}`)
+        appendLog(`${t('iap_parse_error')}: ${msg}`, 'error')
       } finally {
         setParsing(false)
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      toast.error(`${tr('打开文件对话框失败', 'Failed to open file picker')}: ${msg}`)
+      toast.error(`${t('iap_open_dialog_failed')}: ${msg}`)
     }
   }
 
@@ -168,17 +167,17 @@ export function SerialIapDialog({
         activeRunSessionRef.current = null
         setIsRunning(false)
         startInFlightRef.current = false
-        toast.success(data.phase === 'verified' ? tr('固件传输完成，设备响应验证成功', 'Firmware transferred and device response verified') : tr('协议传输已完成，请确认设备已正常烧写并启动', 'Protocol transfer completed; confirm that the device was flashed and restarted'))
+        toast.success(data.phase === 'verified' ? t('iap_transfer_verified') : t('iap_transfer_completed'))
       } else if (data.phase === 'error') {
         activeRunSessionRef.current = null
         setIsRunning(false)
         startInFlightRef.current = false
-        toast.error(`${tr('升级失败', 'Upgrade failed')}: ${data.error || data.message}`)
+        toast.error(`${t('iap_upgrade_failed')}: ${data.error || data.message}`)
       } else if (data.phase === 'cancelled') {
         activeRunSessionRef.current = null
         setIsRunning(false)
         startInFlightRef.current = false
-        toast.info(tr('固件升级已中止', 'Firmware upgrade aborted'))
+        toast.info(t('iap_upgrade_aborted'))
       }
 
       if (['completed', 'verified', 'error', 'cancelled'].includes(data.phase) && runMetaRef.current) {
@@ -212,7 +211,7 @@ export function SerialIapDialog({
     return () => {
       unlisten()
     }
-  }, [open, sessionId, appendLog, tr])
+  }, [open, sessionId, appendLog, t])
 
   // 若升级途中串口意外关闭且未收到结束事件，安全解锁弹窗关闭按钮
   useEffect(() => {
@@ -222,19 +221,19 @@ export function SerialIapDialog({
           activeRunSessionRef.current = null
           startInFlightRef.current = false
           setIsRunning(false)
-          appendLog('[ERROR] 串口连接已断开，升级被迫终止', 'error')
-          toast.error(tr('串口连接已断开，固件升级终止', 'Serial disconnected, firmware upgrade aborted'))
+          appendLog(t('iap_serial_disconnected_log'), 'error')
+          toast.error(t('iap_serial_disconnected_toast'))
         }
       }, 600)
       return () => clearTimeout(timer)
     }
-  }, [isRunning, sessionId, appendLog, tr])
+  }, [isRunning, sessionId, appendLog, t])
 
   // 开始升级
   const handleStartIap = async () => {
     if (startInFlightRef.current || isRunning) return
     if (!filePath || !firmwareInfo) {
-      toast.warning(tr('请先选择有效的 .bin 或 .hex 固件文件', 'Select a valid .bin or .hex firmware file'))
+      toast.warning(t('iap_select_valid_firmware'))
       return
     }
 
@@ -245,15 +244,15 @@ export function SerialIapDialog({
     const rawDelay = Number(rawDelayMs)
     const rawSize = Number(rawChunkSize)
     const postDelay = Number(postDelayMs)
-    if (!Number.isFinite(timeout) || timeout < 5 || timeout > 300) return void toast.warning(tr('握手超时范围应为 5–300 秒', 'Handshake timeout must be 5–300 seconds'))
-    if (!Number.isInteger(retries) || retries < 1 || retries > 50) return void toast.warning(tr('重试次数范围应为 1–50', 'Retries must be between 1 and 50'))
-    if (!Number.isFinite(preDelay) || preDelay < 0 || preDelay > 60000) return void toast.warning(tr('前置等待范围应为 0–60000 ms', 'Pre-trigger delay must be 0–60000ms'))
-    if (!Number.isFinite(breakDuration) || breakDuration < 0 || breakDuration > 10000) return void toast.warning(tr('Break 时长范围应为 0–10000 ms', 'Break duration must be 0–10000ms'))
-    if (!Number.isFinite(rawDelay) || rawDelay < 0 || rawDelay > 5000) return void toast.warning(tr('Raw 包间延时范围应为 0–5000 ms', 'Raw inter-chunk delay must be 0–5000ms'))
-    if (protocol === 'raw' && (!Number.isInteger(rawSize) || rawSize < 64 || rawSize > 4096)) return void toast.warning(tr('Raw 单包大小范围应为 64–4096 字节', 'Raw chunk size must be 64–4096 bytes'))
-    if (!Number.isFinite(postDelay) || postDelay < 0 || postDelay > 120000) return void toast.warning(tr('升级后等待范围应为 0–120000 ms', 'Post-upgrade delay must be 0–120000ms'))
-    if (Boolean(verificationCommand.trim()) !== Boolean(verificationExpected)) return void toast.warning(tr('升级后验证命令与期望响应必须同时填写', 'Verification command and expected response must both be provided'))
-    if (expectedSha256.trim() && !/^[0-9a-fA-F]{64}$/.test(expectedSha256.trim())) return void toast.warning(tr('期望 SHA256 必须是 64 位十六进制字符串', 'Expected SHA256 must contain 64 hexadecimal characters'))
+    if (!Number.isFinite(timeout) || timeout < 5 || timeout > 300) return void toast.warning(t('iap_err_timeout_range'))
+    if (!Number.isInteger(retries) || retries < 1 || retries > 50) return void toast.warning(t('iap_err_retries_range'))
+    if (!Number.isFinite(preDelay) || preDelay < 0 || preDelay > 60000) return void toast.warning(t('iap_err_pre_delay_range'))
+    if (!Number.isFinite(breakDuration) || breakDuration < 0 || breakDuration > 10000) return void toast.warning(t('iap_err_break_range'))
+    if (!Number.isFinite(rawDelay) || rawDelay < 0 || rawDelay > 5000) return void toast.warning(t('iap_err_raw_delay_range'))
+    if (protocol === 'raw' && (!Number.isInteger(rawSize) || rawSize < 64 || rawSize > 4096)) return void toast.warning(t('iap_err_raw_size_range'))
+    if (!Number.isFinite(postDelay) || postDelay < 0 || postDelay > 120000) return void toast.warning(t('iap_err_post_delay_range'))
+    if (Boolean(verificationCommand.trim()) !== Boolean(verificationExpected)) return void toast.warning(t('iap_err_verify_pair'))
+    if (expectedSha256.trim() && !/^[0-9a-fA-F]{64}$/.test(expectedSha256.trim())) return void toast.warning(t('iap_err_sha256_format'))
 
     const config: SerialIapConfig = {
       sessionId,
@@ -284,8 +283,8 @@ export function SerialIapDialog({
     setIsRunning(true)
     setProgress(null)
     appendLog(`========================================`, 'info')
-    appendLog(`🚀 ${tr('启动串口 IAP 升级', 'Starting serial IAP upgrade')}: ${firmwareInfo.fileName}`, 'info')
-    appendLog(`⚙️ ${tr('模式', 'Mode')}: ${protocol.toUpperCase()}, ${tr('单包大小', 'packet size')}: ${config.packetSize} ${tr('字节', 'bytes')}`, 'info')
+    appendLog(`🚀 ${t('iap_starting_upgrade')}: ${firmwareInfo.fileName}`, 'info')
+    appendLog(`⚙️ ${t('iap_mode_label')}: ${protocol.toUpperCase()}, ${t('iap_packet_size_label')}: ${config.packetSize} ${t('iap_bytes_unit')}`, 'info')
     runMetaRef.current = { fileName: firmwareInfo.fileName, sha256: firmwareInfo.sha256, protocol, startedAt: Date.now() }
 
     try {
@@ -294,28 +293,28 @@ export function SerialIapDialog({
         startInFlightRef.current = false
         runMetaRef.current = null
         setIsRunning(false)
-        toast.error(`${tr('启动 IAP 失败', 'Failed to start IAP')}: ${result.error || tr('未知错误', 'Unknown error')}`)
-        appendLog(`${tr('启动失败', 'Start failed')}: ${result.error}`, 'error')
+        toast.error(`${t('iap_start_failed_toast')}: ${result.error || t('iap_unknown_error')}`)
+        appendLog(`${t('iap_start_failed_log')}: ${result.error}`, 'error')
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       startInFlightRef.current = false
       runMetaRef.current = null
       setIsRunning(false)
-      toast.error(`${tr('调用 IAP 引擎失败', 'IAP engine call failed')}: ${msg}`)
-      appendLog(`${tr('调用异常', 'Invocation error')}: ${msg}`, 'error')
+      toast.error(`${t('iap_engine_call_failed')}: ${msg}`)
+      appendLog(`${t('iap_invoke_error')}: ${msg}`, 'error')
     }
   }
 
   // 中止升级
   const handleCancelIap = async () => {
     try {
-      appendLog(`[ACTION] ${tr('正在发送取消指令并中止升级...', 'Sending cancel request and aborting...')}`, 'warn')
+      appendLog(`[ACTION] ${t('iap_cancelling_log')}`, 'warn')
       const result = await sshService.cancelSerialIap(sessionId)
-      if (!result.success) throw new Error(result.error || tr('后端未能取消升级', 'Backend could not cancel the upgrade'))
+      if (!result.success) throw new Error(result.error || t('iap_backend_cancel_failed'))
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      toast.error(`${tr('取消失败', 'Cancellation failed')}: ${msg}`)
+      toast.error(`${t('iap_cancel_failed')}: ${msg}`)
     }
   }
 
@@ -350,35 +349,35 @@ export function SerialIapDialog({
                   <AlertCircle className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-semibold text-foreground">{tr('确认开始固件升级', 'Confirm firmware upgrade')}</h3>
+                  <h3 className="text-sm font-semibold text-foreground">{t('iap_confirm_title')}</h3>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {tr('升级期间串口会被独占。请确认目标设备、固件和协议正确，并确保设备供电稳定且不要拔出串口。', 'The serial port is exclusively locked during the upgrade. Verify the target, firmware, and protocol, keep power stable, and do not unplug the device.')}
+                    {t('iap_confirm_desc')}
                   </p>
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-xl border border-border/60 bg-muted/25 p-3 text-xs">
-                <span className="text-muted-foreground">{tr('目标设备', 'Target')}</span>
-                <span className="truncate font-medium text-foreground">{serverName || tr('当前串口', 'Current serial port')} · {portName || 'Serial'} @ {baudRate || 115200}</span>
-                <span className="text-muted-foreground">{tr('固件', 'Firmware')}</span>
+                <span className="text-muted-foreground">{t('iap_confirm_target')}</span>
+                <span className="truncate font-medium text-foreground">{serverName || t('iap_current_serial')} · {portName || 'Serial'} @ {baudRate || 115200}</span>
+                <span className="text-muted-foreground">{t('iap_confirm_firmware')}</span>
                 <span className="truncate font-medium text-foreground" title={firmwareInfo.fileName}>{firmwareInfo.fileName} · {firmwareInfo.formattedSize}</span>
                 <span className="text-muted-foreground">SHA256</span>
                 <span className="break-all font-mono text-[10px] text-foreground">{firmwareInfo.sha256}</span>
-                <span className="text-muted-foreground">{tr('协议', 'Protocol')}</span>
+                <span className="text-muted-foreground">{t('iap_confirm_protocol')}</span>
                 <span className="font-mono font-medium text-foreground">{pendingConfig.protocol.toUpperCase()} · {pendingConfig.packetSize}B</span>
-                <span className="text-muted-foreground">{tr('结果验证', 'Verification')}</span>
+                <span className="text-muted-foreground">{t('iap_confirm_verify')}</span>
                 <span className={pendingConfig.verificationCommand ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
-                  {pendingConfig.verificationCommand ? tr('已配置设备响应验证', 'Device response verification configured') : tr('未配置；只能确认协议传输完成', 'Not configured; only protocol transfer can be confirmed')}
+                  {pendingConfig.verificationCommand ? t('iap_verify_configured') : t('iap_verify_not_configured')}
                 </span>
               </div>
               {pendingConfig.protocol === 'raw' && (
                 <p className="mt-3 rounded-lg border border-rose-500/25 bg-rose-500/8 px-3 py-2 text-[11px] leading-relaxed text-rose-600 dark:text-rose-400">
-                  {tr('Raw 模式没有握手、ACK 或自动重传，除非配置升级后验证，否则无法判断设备是否正确接收。', 'Raw mode has no handshake, ACK, or automatic retry. Configure post-upgrade verification if delivery must be confirmed.')}
+                  {t('iap_raw_warning')}
                 </p>
               )}
               <div className="mt-5 flex justify-end gap-2">
-                <Button variant="outline" size="sm" onClick={() => setPendingConfig(null)} className="h-8 text-xs">{tr('返回检查', 'Review')}</Button>
+                <Button variant="outline" size="sm" onClick={() => setPendingConfig(null)} className="h-8 text-xs">{t('iap_review_btn')}</Button>
                 <Button size="sm" onClick={() => void confirmStartIap()} className="h-8 bg-amber-600 text-xs text-white hover:bg-amber-700">
-                  {tr('已确认，开始升级', 'Confirm and start')}
+                  {t('iap_confirm_start_btn')}
                 </Button>
               </div>
             </div>
@@ -392,13 +391,13 @@ export function SerialIapDialog({
             </div>
             <div>
               <DialogTitle className="text-base font-semibold flex items-center gap-2">
-                {tr('串口 IAP 固件升级', 'Serial IAP firmware upgrade')}
+                {t('iap_title')}
                 <span className="text-[11px] font-normal px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono">
-                  {tr('通用串口 Bootloader', 'Generic serial bootloader')}
+                  {t('iap_generic_bootloader')}
                 </span>
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5 flex items-center gap-2">
-                <span>{tr('目标:', 'Target:')} {serverName || tr('当前串口', 'Current serial port')}</span>
+                <span>{t('iap_target_colon')} {serverName || t('iap_current_serial')}</span>
                 {portName && <span className="font-mono font-medium text-foreground">({portName} @ {baudRate || 115200} baud)</span>}
               </DialogDescription>
             </div>
@@ -412,7 +411,7 @@ export function SerialIapDialog({
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
                 <FileCode className="h-3.5 w-3.5 text-primary" />
-                {tr('固件镜像文件', 'Firmware image')} (.bin / .hex)
+                {t('iap_firmware_image')} (.bin / .hex)
               </label>
               <Button
                 size="sm"
@@ -422,7 +421,7 @@ export function SerialIapDialog({
                 className="h-7 text-xs gap-1.5 border-primary/40 hover:border-primary cursor-pointer hover:bg-primary/5"
               >
                 <Upload className="h-3.5 w-3.5 text-primary" />
-                {tr('浏览本地文件', 'Browse')}
+                {t('iap_browse_btn')}
               </Button>
             </div>
 
@@ -446,7 +445,7 @@ export function SerialIapDialog({
                   {firmwareInfo.startAddress && (
                     <div className="flex items-center gap-1">
                       <HardDrive className="h-3 w-3 text-muted-foreground/70 shrink-0" />
-                      <span>{tr('基地址:', 'Base address:')} <span className="text-foreground font-semibold">{firmwareInfo.startAddress}</span></span>
+                      <span>{t('iap_base_address_colon')} <span className="text-foreground font-semibold">{firmwareInfo.startAddress}</span></span>
                     </div>
                   )}
                   <div className="flex items-center gap-1 col-span-2 sm:col-span-1 truncate" title={firmwareInfo.sha256}>
@@ -464,8 +463,8 @@ export function SerialIapDialog({
                 )}
               >
                 <Upload className="h-6 w-6 text-muted-foreground/60 mb-0.5" />
-                <p className="text-xs font-medium text-foreground">{tr('点击选择固件文件', 'Select a firmware file')}</p>
-                <p className="text-[11px] text-muted-foreground">{tr('支持单片机通用二进制 (.bin) 与 Intel HEX (.hex) 格式，自动识别内存布局', 'Supports binary (.bin) and Intel HEX (.hex) images with automatic memory-layout detection')}</p>
+                <p className="text-xs font-medium text-foreground">{t('iap_drop_select_title')}</p>
+                <p className="text-[11px] text-muted-foreground">{t('iap_drop_select_desc')}</p>
               </div>
             )}
           </div>
@@ -475,14 +474,14 @@ export function SerialIapDialog({
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
                 <Layers className="h-3.5 w-3.5 text-primary" />
-                {tr('传输协议模式', 'Transfer protocol')}
+                {t('iap_transfer_protocol')}
               </label>
               <button
                 type="button"
                 onClick={() => setShowAdvanced(!showAdvanced)}
                 className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
               >
-                <span>{tr('高级选项', 'Advanced')}</span>
+                <span>{t('iap_advanced')}</span>
                 {showAdvanced ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
               </button>
             </div>
@@ -490,11 +489,11 @@ export function SerialIapDialog({
             {/* 协议 Pill 单选组 */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {[
-                { key: 'ymodem-1k', label: tr('YModem-1K (推荐)', 'YModem-1K (recommended)'), desc: tr('1024B 大包 + CRC16 校验', '1024B packets + CRC16') },
-                { key: 'ymodem', label: tr('YModem 标准', 'YModem standard'), desc: tr('128B 分包 + CRC16 校验', '128B packets + CRC16') },
-                { key: 'xmodem-1k', label: 'XModem-1K', desc: tr('1024B 分包 + CRC16 校验', '1024B packets + CRC16') },
-                { key: 'xmodem', label: 'XModem', desc: tr('经典单包 CRC / 校验和', 'Classic CRC/checksum packets') },
-                { key: 'raw', label: tr('Raw 延时分包', 'Raw delayed chunks'), desc: tr('简易 Bootloader 定长流式下发', 'Fixed-size stream for simple bootloaders') },
+                { key: 'ymodem-1k', label: t('iap_proto_ymodem_1k'), desc: t('iap_proto_ymodem_1k_desc') },
+                { key: 'ymodem', label: t('iap_proto_ymodem'), desc: t('iap_proto_ymodem_desc') },
+                { key: 'xmodem-1k', label: 'XModem-1K', desc: t('iap_proto_xmodem_1k_desc') },
+                { key: 'xmodem', label: 'XModem', desc: t('iap_proto_xmodem_desc') },
+                { key: 'raw', label: t('iap_proto_raw'), desc: t('iap_proto_raw_desc') },
               ].map((item) => (
                 <button
                   key={item.key}
@@ -518,59 +517,59 @@ export function SerialIapDialog({
               ))}
             </div>
             <p className="rounded-lg border border-amber-500/25 bg-amber-500/8 px-3 py-2 text-[10.5px] leading-relaxed text-amber-700 dark:text-amber-300">
-              {tr('仅适用于设备 Bootloader 已实现对应 X/YModem 或 Raw 接收协议的场景；这不是 STM32、ESP32、NXP 等厂商私有烧录协议。', 'Use only when the device bootloader implements the selected X/YModem or Raw receiver. This is not a vendor-specific STM32, ESP32, or NXP flashing protocol.')}
+              {t('iap_proto_disclaimer')}
             </p>
 
             {/* 高级折叠面板 */}
             {showAdvanced && (
               <div className="pt-3 border-t border-border/50 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="text-[11px] text-muted-foreground mb-1 block">{tr('前置唤醒指令（可选）', 'Pre-trigger command (optional)')}</label>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_pre_cmd_label')}</label>
                   <Input
-                    placeholder={tr('如 reboot iap\\r\\n 或 1', 'For example reboot iap\\r\\n or 1')}
+                    placeholder={t('iap_pre_cmd_placeholder')}
                     value={preCommand}
                     disabled={isRunning}
                     onChange={(e) => setPreCommand(e.target.value)}
                     className="h-7 text-xs font-mono"
                   />
-                  <span className="text-[10px] text-muted-foreground">{tr('在启动 IAP 传输前先通过串口发送该指令引导设备', 'Send this command before transfer to enter the bootloader')}</span>
+                  <span className="text-[10px] text-muted-foreground">{t('iap_pre_cmd_hint')}</span>
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="text-[11px] text-muted-foreground mb-1 block">{tr('发布固件 SHA256（可选，推荐生产环境填写）', 'Published firmware SHA256 (optional, recommended in production)')}</label>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_sha256_label')}</label>
                   <Input
                     value={expectedSha256}
                     disabled={isRunning}
                     onChange={(e) => setExpectedSha256(e.target.value.replace(/\s/g, ''))}
-                    placeholder={tr('64 位 SHA256；启动前与实际固件强制比对', '64-character SHA256 verified before transfer')}
+                    placeholder={t('iap_sha256_placeholder')}
                     className="h-7 text-xs font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-muted-foreground mb-1 block">{tr('升级后验证命令（可选）', 'Post-upgrade verification command (optional)')}</label>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_verify_cmd_label')}</label>
                   <Input
                     value={verificationCommand}
                     disabled={isRunning}
                     onChange={(e) => setVerificationCommand(e.target.value)}
-                    placeholder={tr('如 version\\r\\n', 'For example version\\r\\n')}
+                    placeholder={t('iap_verify_cmd_placeholder')}
                     className="h-7 text-xs font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-muted-foreground mb-1 block">{tr('期望响应内容（与验证命令配套）', 'Expected response')}</label>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_verify_expected_label')}</label>
                   <Input
                     value={verificationExpected}
                     disabled={isRunning}
                     onChange={(e) => setVerificationExpected(e.target.value)}
-                    placeholder={tr('如 v1.2.3 或 CRC OK', 'For example v1.2.3 or CRC OK')}
+                    placeholder={t('iap_verify_expected_placeholder')}
                     className="h-7 text-xs font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-muted-foreground mb-1 block">{tr('传输后等待设备就绪 (ms)', 'Wait for device after transfer (ms)')}</label>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_post_delay_label')}</label>
                   <Input
                     type="number"
                     min={0}
@@ -583,20 +582,20 @@ export function SerialIapDialog({
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-muted-foreground mb-1 block">{tr('前置 Break 打断脉冲 (ms)', 'Pre-transfer Break pulse (ms)')}</label>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_pre_break_label')}</label>
                   <Input
                     type="number"
-                    placeholder={tr('0 为不发送，如 250', '0 disables it; for example 250')}
+                    placeholder={t('iap_pre_break_placeholder')}
                     value={preBreakDuration}
                     disabled={isRunning}
                     onChange={(e) => setPreBreakDuration(e.target.value)}
                     className="h-7 text-xs font-mono"
                   />
-                  <span className="text-[10px] text-muted-foreground">{tr('用于打断 U-Boot 倒计时或单片机自动启动', 'Interrupt a U-Boot countdown or MCU auto-start')}</span>
+                  <span className="text-[10px] text-muted-foreground">{t('iap_pre_break_hint')}</span>
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-muted-foreground mb-1 block">{tr('前置动作后等待 (ms)', 'Wait after pre-trigger (ms)')}</label>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_pre_delay_label')}</label>
                   <Input
                     type="number"
                     min={0}
@@ -609,7 +608,7 @@ export function SerialIapDialog({
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-muted-foreground mb-1 block">{tr('握手超时时间 (秒)', 'Handshake timeout (seconds)')}</label>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_timeout_label')}</label>
                   <Input
                     type="number"
                     value={timeoutSecs}
@@ -620,7 +619,7 @@ export function SerialIapDialog({
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-muted-foreground mb-1 block">{tr('单包最大重传重试次数', 'Maximum retries per packet')}</label>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_retries_label')}</label>
                   <Input
                     type="number"
                     value={maxRetries}
@@ -633,7 +632,7 @@ export function SerialIapDialog({
                 {protocol === 'raw' && (
                   <>
                     <div>
-                      <label className="text-[11px] text-muted-foreground mb-1 block">{tr('Raw 单包字节大小', 'Raw chunk size')}</label>
+                      <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_raw_size_label')}</label>
                       <Input
                         type="number"
                         value={rawChunkSize}
@@ -643,7 +642,7 @@ export function SerialIapDialog({
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] text-muted-foreground mb-1 block">{tr('Raw 包间发送延时 (ms)', 'Raw inter-chunk delay (ms)')}</label>
+                      <label className="text-[11px] text-muted-foreground mb-1 block">{t('iap_raw_delay_label')}</label>
                       <Input
                         type="number"
                         value={rawDelayMs}
@@ -663,7 +662,7 @@ export function SerialIapDialog({
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
                   <Clock className="h-3.5 w-3.5 text-primary" />
-                  {tr('最近升级记录', 'Recent upgrades')}
+                  {t('iap_history_title')}
                 </label>
                 <button
                   type="button"
@@ -674,7 +673,7 @@ export function SerialIapDialog({
                   }}
                   className="text-[10.5px] text-muted-foreground hover:text-destructive disabled:opacity-50"
                 >
-                  {tr('清空记录', 'Clear history')}
+                  {t('iap_clear_history')}
                 </button>
               </div>
               <div className="divide-y divide-border/50 rounded-lg border border-border/50 overflow-hidden">
@@ -687,7 +686,7 @@ export function SerialIapDialog({
                     <span className="font-mono text-muted-foreground">{item.protocol.toUpperCase()}</span>
                     <div className="text-right">
                       <div className={cn('font-medium', item.result === 'verified' || item.result === 'completed' ? 'text-emerald-600 dark:text-emerald-400' : item.result === 'cancelled' ? 'text-amber-500' : 'text-rose-500')}>
-                        {item.result === 'verified' ? tr('验证成功', 'Verified') : item.result === 'completed' ? tr('传输完成', 'Transferred') : item.result === 'cancelled' ? tr('已取消', 'Cancelled') : tr('失败', 'Failed')}
+                        {item.result === 'verified' ? t('iap_result_verified') : item.result === 'completed' ? t('iap_result_completed') : item.result === 'cancelled' ? t('iap_result_cancelled') : t('iap_result_failed')}
                       </div>
                       <div className="text-muted-foreground">{new Date(item.finishedAt).toLocaleString()}</div>
                     </div>
@@ -702,10 +701,10 @@ export function SerialIapDialog({
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
                 <Activity className="h-3.5 w-3.5 text-primary" />
-                {tr('升级进度与遥测指标', 'Upgrade progress and telemetry')}
+                {t('iap_progress_title')}
               </label>
               <span className="text-[11px] font-mono text-muted-foreground">
-                {progress ? progress.message : tr('准备就绪', 'Ready')}
+                {progress ? progress.message : t('iap_ready')}
               </span>
             </div>
 
@@ -738,42 +737,42 @@ export function SerialIapDialog({
             {/* 6 块核心遥测指标卡片 */}
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1">
               <div className="bg-muted/30 border border-border/40 rounded-lg p-2 text-center">
-                <span className="text-[10px] text-muted-foreground block">{tr('已发/总计', 'Sent/total')}</span>
+                <span className="text-[10px] text-muted-foreground block">{t('iap_stat_sent_total')}</span>
                 <span className="text-xs font-mono font-semibold text-foreground">
                   {progress ? `${(progress.bytesSent / 1024).toFixed(1)}K` : '0K'}/{firmwareInfo ? `${(firmwareInfo.sizeBytes / 1024).toFixed(1)}K` : '0K'}
                 </span>
               </div>
 
               <div className="bg-muted/30 border border-border/40 rounded-lg p-2 text-center">
-                <span className="text-[10px] text-muted-foreground block">{tr('传输速率', 'Speed')}</span>
+                <span className="text-[10px] text-muted-foreground block">{t('iap_stat_speed')}</span>
                 <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
                   {progress ? formatSpeed(progress.speedBps) : '0.00 KB/s'}
                 </span>
               </div>
 
               <div className="bg-muted/30 border border-border/40 rounded-lg p-2 text-center">
-                <span className="text-[10px] text-muted-foreground block">{tr('当前包号', 'Packet')}</span>
+                <span className="text-[10px] text-muted-foreground block">{t('iap_stat_packet')}</span>
                 <span className="text-xs font-mono font-semibold text-foreground">
                   {progress ? `${progress.currentPacket}/${progress.totalPackets}` : '0/0'}
                 </span>
               </div>
 
               <div className="bg-muted/30 border border-border/40 rounded-lg p-2 text-center">
-                <span className="text-[10px] text-muted-foreground block">{tr('重试次数', 'Retries')}</span>
+                <span className="text-[10px] text-muted-foreground block">{t('iap_stat_retries')}</span>
                 <span className={cn("text-xs font-mono font-semibold", progress && progress.retries > 0 ? "text-amber-500 font-bold" : "text-foreground")}>
                   {progress ? progress.retries : 0}
                 </span>
               </div>
 
               <div className="bg-muted/30 border border-border/40 rounded-lg p-2 text-center">
-                <span className="text-[10px] text-muted-foreground block">{tr('已用时间', 'Elapsed')}</span>
+                <span className="text-[10px] text-muted-foreground block">{t('iap_stat_elapsed')}</span>
                 <span className="text-xs font-mono font-semibold text-foreground">
                   {progress ? formatTime(progress.elapsedSecs) : '00:00'}
                 </span>
               </div>
 
               <div className="bg-muted/30 border border-border/40 rounded-lg p-2 text-center">
-                <span className="text-[10px] text-muted-foreground block">{tr('预估剩余', 'Remaining')}</span>
+                <span className="text-[10px] text-muted-foreground block">{t('iap_stat_remaining')}</span>
                 <span className="text-xs font-mono font-semibold text-foreground">
                   {progress ? formatTime(progress.estimatedRemainingSecs) : '00:00'}
                 </span>
@@ -783,19 +782,19 @@ export function SerialIapDialog({
             {/* 协议日志视窗 */}
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>{tr('交互日志', 'Protocol log')}</span>
+                <span>{t('iap_log_title')}</span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       const text = logs.map((l) => `[${l.time}] ${l.text}`).join('\n')
                       navigator.clipboard.writeText(text)
-                      toast.success(tr('日志已复制到剪贴板', 'Log copied to clipboard'))
+                      toast.success(t('iap_log_copied'))
                     }}
                     className="hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <Copy className="h-3 w-3" />
-                    {tr('复制', 'Copy')}
+                    {t('iap_copy_btn')}
                   </button>
                   <button
                     type="button"
@@ -803,7 +802,7 @@ export function SerialIapDialog({
                     className="hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <Trash2 className="h-3 w-3" />
-                    {tr('清空', 'Clear')}
+                    {t('iap_clear_btn')}
                   </button>
                 </div>
               </div>
@@ -814,7 +813,7 @@ export function SerialIapDialog({
               >
                 {logs.length === 0 ? (
                   <div className="h-full flex items-center justify-center text-slate-500">
-                    {tr('等待开始 IAP 升级，交互帧将在此处实时显示...', 'Waiting to start; protocol frames will appear here...')}
+                    {t('iap_log_empty')}
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -844,7 +843,7 @@ export function SerialIapDialog({
         <div className="px-6 py-3.5 border-t border-border/60 bg-muted/20 flex items-center justify-between">
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             <span className={cn("inline-block h-2 w-2 rounded-full mr-0.5", isRunning ? "bg-emerald-500 animate-ping" : "bg-muted-foreground/40")} />
-            <span>{tr('升级期间串口将被独占；完成后请依据验证结果确认设备状态', 'The serial port is locked during upgrade; confirm device state from the verification result')}</span>
+            <span>{t('iap_footer_hint')}</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -856,7 +855,7 @@ export function SerialIapDialog({
                 className="h-8 text-xs gap-1.5 cursor-pointer shadow-sm"
               >
                 <XCircle className="h-3.5 w-3.5" />
-                {tr('中止升级', 'Abort upgrade')}
+                {t('iap_abort_btn')}
               </Button>
             ) : (
               <Button
@@ -867,7 +866,7 @@ export function SerialIapDialog({
                 className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold cursor-pointer shadow-md transition-all hover:shadow-primary/20"
               >
                 <Upload className="h-3.5 w-3.5" />
-                {tr('开始 IAP 升级', 'Start IAP upgrade')}
+                {t('iap_start_btn')}
               </Button>
             )}
 
@@ -878,7 +877,7 @@ export function SerialIapDialog({
               onClick={onClose}
               className="h-8 text-xs cursor-pointer border-border/70"
             >
-              {tr('关闭', 'Close')}
+              {t('iap_close_btn')}
             </Button>
           </div>
         </div>

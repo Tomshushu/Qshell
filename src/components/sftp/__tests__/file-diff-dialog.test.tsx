@@ -1,9 +1,13 @@
 import '@testing-library/jest-dom/vitest'
+import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import * as iconv from 'iconv-lite'
+import { I18nProvider } from '@/i18n/i18n-provider'
 import { FileDiffDialog, type FileDiffCandidate } from '../file-diff-dialog'
 import { encodeTextFile, isBinaryBytes } from '@/utils/text-file-codec'
+
+const render = (ui: React.ReactElement) => rtlRender(<I18nProvider>{ui}</I18nProvider>)
 
 vi.mock('@/hooks/use-modal-stack', () => ({
   useModalStack: () => 'modal-test-id',

@@ -97,7 +97,7 @@ export function useServerCardActions({
         }
       })()
     } else {
-      toast.warning(t('server_no_port') || '未配置连接端口')
+      toast.warning(t('server_no_port'))
     }
   }, [server.id, server.name, server.targetType, server.protocol, server.protocols, server.port, server.rdpPort, server.vncPort, openTab, toast, t])
 
