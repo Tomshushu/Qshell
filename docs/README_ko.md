@@ -49,7 +49,7 @@ Qshell은 **가볍고 민첩하며 안전한 올인원** 차세대 서버 관리
   캡슐 필(Pill) 계층형 브레드크럼, 수직 격자선을 제거한 순수 헤어라인 테이블, 전용 `FolderUp` 상위 이동 행, 고병렬 재귀 전송 풀을 탑재했습니다. Word (`.docx`), Excel (`.xlsx`), PPT (`.pptx`), PDF, 코드 구문 강조, 각종 압축 파일을 별도 외부 뷰어 없이 즉시 미리볼 수 있습니다.
 
 - 🖥️ **올인원 멀티 프로토콜 자산 허브**  
-  **SSH, Telnet, 산업용 시리얼(COM), Windows 네이티브 RDP, 대역 외 관리 BMC Redfish** 프로토콜을 기본 지원합니다. 다단계 ProxyJump, SSH 터널 포트 포워딩, 트리형 계층 그룹 관리를 완벽히 지원합니다.
+  **SSH, 로컬 셸, Telnet, 산업용 시리얼(COM), VNC, FTP / FTPS, Windows 네이티브 RDP, 대역 외 관리 BMC Redfish** 프로토콜을 기본 지원합니다. 다단계 ProxyJump, SSH 터널 포트 포워딩, 트리형 계층 그룹 관리를 완벽히 지원합니다.
 
 - 📊 **에이전트 없는 심층 시스템 관제 및 DevOps**  
   원격 서버에 별도 에이전트 데몬을 설치할 필요가 없습니다. 안전한 SSH 채널을 통해 CPU, 상세 메모리, 디스크 I/O, 네트워크 대역폭을 실시간 측정하며, **Systemd 서비스 관리**(`journalctl` 스트림 포함), 프로세스 트리, **Docker 컨테이너 수명 주기**를 손쉽게 제어합니다.
@@ -60,13 +60,16 @@ Qshell은 **가볍고 민첩하며 안전한 올인원** 차세대 서버 관리
 - 🛡️ **무제한 자유 화면 분할과 쾌적한 인터랙션**  
   이진 트리 기반 무제한 멀티 페인 분할, 독립 작업 공간(Workspace), 탭 잠금 및 컬러 라벨링, 동적 비디오 배경화면 동기화, 터미널 텍스트 선택 복사 시 지연 없는 즉시 닫기 등을 제공합니다.
 
+- 🤖 **AI 운영 어시스턴트 · 확장형 MCP 플러그인 허브**  
+  Docker, JVM, Kubernetes, Nginx, Linux 커널 5가지 무설정 진단 플러그인을 기본 내장하여 저장된 SSH 연결을 바로 재사용합니다. **AI 설정 → MCP 플러그인 허브**에서 표준 MCP Server(로컬 Stdio / 원격 HTTP·SSE)를 손쉽게 연동할 수 있으며, 도구 검증·읽기/쓰기 권한 승인·자격 증명 암호화·DLP 감사를 종단간으로 적용합니다. 자세한 내용은 [MCP 플러그인 허브 가이드](./MCP_PLUGIN_HUB.md)를 참고하세요.
+
 ---
 
 ## 📖 프로젝트 소개 (Introduction)
 
 **Qshell**은 개발자, 시스템 관리자, DevOps 엔지니어를 위해 정교하게 설계된 **현대적인 초고속 데스크톱 서버 운영 관리 워크벤치**입니다.
 
-**Tauri 2 + Rust + React 19**를 기반으로 네이티브 하드웨어 성능을 온전히 활용합니다. 호스트 자산 관리, 멀티 프로토콜 터미널, 고병렬 SFTP 파일 관리, 에이전트리스 시스템 모니터링, Systemd 제어, Docker 오케스트레이션, SSH 터널링, 원클릭 문서 미리보기 및 **종단간 제로 지식 암호화 동기화**가 단 하나의 직관적인 워크벤치에 통합되어 있습니다.
+**Tauri 2 + Rust + React 19**를 기반으로 네이티브 하드웨어 성능을 온전히 활용합니다. 호스트 자산 관리, 멀티 프로토콜 터미널 및 데스크톱(SSH / 로컬 셸 / Telnet / Serial / VNC / RDP / FTP·FTPS / BMC Redfish), 엔터프라이즈 인증(PKCS#11 스마트카드·YubiKey PIV / Kerberos GSSAPI SSO / 2FA·OTP / OpenSSH CA 인증서), 고병렬 SFTP 파일 관리, 세션 녹화·재생, 에이전트리스 시스템 모니터링, Systemd 제어, Docker 오케스트레이션, SSH 터널링, 원클릭 문서 미리보기 및 **종단간 제로 지식 암호화 동기화**가 단 하나의 직관적인 워크벤치에 통합되어 있습니다.
 
 ---
 
@@ -107,12 +110,12 @@ Qshell은 **가볍고 민첩하며 안전한 올인원** 차세대 서버 관리
 
 ### 4. 📁 현대적인 SFTP 및 즉시 문서 미리보기
 - **캡슐 필 브레드크럼**: 활성 디렉터리에 `FolderOpen` 아이콘을 표시하고 루트 및 드라이브 전환을 간편하게 지원.
-- **수직선 없는 순수 헤어라인 테이블**: 엑셀형 수직 격자선을 배제하고 전용 `FolderUp` 상위 행과 `<Kbd>Alt+↑</Kbd>` 단축키 힌트를 배치.
+- **수직선 없는 순수 헤어라인 테이블**: 엑셀형 수직 격자선을 배제하고 실수로 이름을 바꾸는 것을 방지하는 전용 `FolderUp` 상위 행을 배치.
 - **고병렬 재귀 전송 풀**: 폴더의 재귀 탐색과 멀티태스킹 전송 파이프라인을 최적화하여 부드러운 대역폭 측정 제공.
 - **외부 소프트웨어 없는 네이티브 문서 미리보기**:
   - 📄 **문서**: Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`), PDF, Markdown;
-  - 🖼️ **이미지**: PNG, JPG, WEBP, GIF, SVG, BMP, HEIC, PSD;
-  - 📦 **압축 파일**: Zip, Tar, Gz, 7z, Xz 구조 탐색 및 빠른 해제;
+  - 🖼️ **이미지**: PNG, JPG, WEBP, GIF, SVG, BMP, TIFF, PSD;
+  - 📦 **압축 파일**: Zip / Jar / Apk 트리 탐색, Tar, Gz, 7z, Rar 인라인 미리보기 및 다중 포맷(Xz, Bz2 포함) 압축 해제;
   - 📝 **코드 및 로그**: 주요 프로그래밍 언어 구문 강조 및 경량 인플레이스 편집.
 
 ### 5. 🔐 제로 지식 E2EE 클라우드 동기화
@@ -130,7 +133,7 @@ Qshell은 **가볍고 민첩하며 안전한 올인원** 차세대 서버 관리
   - **Windows 대상**: 시스템 기본 RDP 클라이언트 원클릭 호출;
   - **BMC 원격 관리**: Redfish over HTTPS를 통한 하드웨어 상태 확인 및 원격 전원 제어.
 - **SSH 터널링 (포트 포워딩)**: 로컬 포워딩 (`-L`), 원격 포워딩 (`-R`), 동적 SOCKS5 (`-D`).
-- **엔터프라이즈 인증 및 확장 프로토콜**: 비밀번호, 암호화된 개인키, SSH 에이전트, **OpenSSH CA 인증서**, **2FA / OTP (`keyboard-interactive`)**, **PKCS#11 하드웨어 보안키 (YubiKey PIV / 스마트카드)**, **Kerberos / GSSAPI (`gssapi-with-mic`) SSO**, 다단계 ProxyJump, 그리고 VNC / FTP(S) / 로컬 셸 및 터미널 세션 녹화·재생(`.qsr` / `.cast`) 지원.
+- **엔터프라이즈 인증 및 확장 프로토콜**: 비밀번호, 암호화된 개인키, SSH 에이전트, **OpenSSH CA 인증서**, **2FA / OTP (`keyboard-interactive`)**, **PKCS#11 하드웨어 보안키 (YubiKey PIV / 스마트카드)**, **Kerberos / GSSAPI (`gssapi-with-mic`) SSO**, 다단계 ProxyJump, 그리고 VNC / FTP(S) / 로컬 셸 및 터미널 세션 녹화·재생(`.jsonl` / `.cast`) 지원.
 - **서버 휴지통**: 실수 방지를 위한 소프트 삭제 및 원클릭 복구.
 
 ### 7. 📊 에이전트리스 모니터링 및 DevOps 툴박스
@@ -205,9 +208,12 @@ graph TB
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | **이전 탭**으로 순환 전환 |
 | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>L</kbd> | <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>L</kbd> | **앱 잠금** (화면 잠금 / 비밀번호 설정) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | <kbd>Cmd</kbd> + <kbd>F</kbd> | **터미널 검색창 열기** (고정폭 숫자 떨림 방지) |
-| <kbd>Alt</kbd> + <kbd>↑</kbd> | <kbd>Option</kbd> + <kbd>↑</kbd> | **SFTP 상위 디렉터리로 이동** (전용 `FolderUp` 가이드 행) |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> | <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> | **다중 행 명령 작성 바 (Compose Bar)** 토글 |
+| <kbd>Alt</kbd> + <kbd>C</kbd> | <kbd>Alt</kbd> + <kbd>C</kbd> | **빠른 명령 (Quick Commands)** 패널 열기 |
+| <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | <kbd>Cmd</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | **터미널 글꼴 크기 조절** (확대 / 축소 / 초기화) |
+| <kbd>F11</kbd> | <kbd>F11</kbd> | **터미널 전체 화면** 전환 |
+| <kbd>F5</kbd> / <kbd>F2</kbd> / <kbd>Delete</kbd> | <kbd>F5</kbd> / <kbd>F2</kbd> / <kbd>Delete</kbd> | **SFTP 파일 작업** (새로 고침 / 이름 바꾸기 / 삭제) |
 | <kbd>Esc</kbd> | <kbd>Esc</kbd> | 검색창 / 팔레트 / 다이얼로그를 닫고 터미널로 포커스 복귀 |
-| <kbd>Ctrl</kbd> + <kbd>L</kbd> | <kbd>Cmd</kbd> + <kbd>L</kbd> | 터미널 버퍼 화면 지우기 |
 | **탭을 패널 모서리로 드래그** | **탭을 패널 모서리로 드래그** | **무제한 멀티 페인 분할**: 상/하/좌/우 하이라이트 영역에 드롭 |
 | **탭 우클릭 메뉴** | **탭 우클릭 메뉴** | 세션 복제, 탭 이름 변경, 잠금 보호, 컬러 태그 지정 |
 
@@ -267,7 +273,9 @@ npm run build
 
 ## 📚 문서
 
-- [MCP 플러그인 허브 가이드](./MCP_PLUGIN_HUB.md): AI 운영 어시스턴트 플러그인 구조, IPC 명령, 보안 모델 및 사용자 지정 MCP Server 설정.
+- [MCP 플러그인 허브 가이드](./MCP_PLUGIN_HUB.md): AI 운영 어시스턴트 플러그인 구조, IPC 명령, 보안 모델 및 사용자 지정 MCP Server 설정
+- [프로젝트 가이드](./PROJECT_GUIDE.md): 저장소 구조 및 모듈 구성
+- [릴리스 가이드](../RELEASE_GUIDE.md): 자동 릴리스 워크플로우, 서명 및 매니페스트 동기화 안내
 
 ---
 

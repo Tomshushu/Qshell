@@ -49,7 +49,7 @@ Qshell 致力於打造一款**輕巧、敏捷、安全且全能**的新一代伺
   高整合度 SFTP 檔案管理系統，配備全新 Raycast 風格的微藥丸雙欄路徑導覽（Capsule Breadcrumbs）、純淨無豎線髮絲表格、專屬 `FolderUp` 上級引導行與並發遞迴傳輸池；更首創免外部第三方軟體直接預覽 Word (`.docx`)、Excel (`.xlsx`)、PPT (`.pptx`)、PDF、程式碼語法醒目提示與各類壓縮包歸檔。
 
 - 🖥️ **一站式多協定資產樞紐**  
-  原生覆蓋 **SSH、Telnet、工業級 Serial 序列埠、Windows 原生 RDP 與頻外管理 BMC Redfish** 協定，支援多級鏈式跳板（ProxyJump）、SSH 通道連接埠轉發、信創國產化作業系統適配與樹狀分組拓撲，滿足從雲端主機到機房硬體的全場景連線。
+  原生覆蓋 **SSH、本機 Shell、Telnet、工業級 Serial 序列埠、VNC、FTP / FTPS、Windows 原生 RDP 與頻外管理 BMC Redfish** 協定，支援多級鏈式跳板（ProxyJump）、SSH 通道連接埠轉發、信創國產化作業系統適配與樹狀分組拓撲，滿足從雲端主機到機房硬體的全場景連線。
 
 - 📊 **免 Agent 深度系統感知與維運**  
   告別在遠端伺服器部署侵入式常駐 Agent 的繁瑣。基於安全 SSH 管道，開箱即得 CPU、記憶體細分、磁碟 IO、網路吞吐動態儀表板；並深度整合 **Systemd 系統服務管理**（含 journalctl 即時日誌）、行程資源拓撲與 **Docker 容器生命週期**一鍵管理。
@@ -60,13 +60,16 @@ Qshell 致力於打造一款**輕巧、敏捷、安全且全能**的新一代伺
 - 🛡️ **自由分屏與無縫互動**  
   支援**無上限任意多路拖曳分屏**、獨立多工作區切換、標籤鎖定與彩色標記、動態影片背景跨端解析；終端機選取複製即刻消失無干擾，兼具生產力效率與賞心悅目的操作體驗。
 
+- 🤖 **AI 維運小助手 · 可擴充 MCP 插件中心**  
+  內建 Docker、JVM、Kubernetes、Nginx、Linux 核心 5 大免配置排障插件，直接複用已儲存的 SSH 連線；也可在 **AI 設定 → MCP 插件中心** 接入任意標準 MCP Server（本機 Stdio 子行程或遠端 HTTP / SSE），全程執行工具註冊校驗、唯讀/寫入授權、憑證加密與 DLP 稽核。詳見 [MCP 插件中心指南](./MCP_PLUGIN_HUB.md)。
+
 ---
 
 ## 📖 專案簡介 (Introduction)
 
 **Qshell** 是一款面向開發者、系統管理員與 DevOps 工程師精心打造的**現代化極速桌面伺服器維運與多協定工作台**。
 
-專案採用極簡輕量的高效能桌面架構，基於 **Tauri 2 + Rust + React 19** 構建，以原生硬體效能驅動終端機互動。Qshell 將主機資產樹、多協定終端機（SSH / Telnet / Serial / RDP / BMC Redfish）、帶並發斷點續傳的 SFTP 檔案管理、零侵入系統指標監控、Systemd 服務管理、Docker 容器編排、SSH 通道轉發、全格式檔案即時預覽與**端到端零知識加密（E2EE）全量配置漫遊**深度融合於同一個優雅直觀的工作台中。
+專案採用極簡輕量的高效能桌面架構，基於 **Tauri 2 + Rust + React 19** 構建，以原生硬體效能驅動終端機互動。Qshell 將主機資產樹、全協定終端機與遠端桌面（SSH / 本機 Shell / Telnet / Serial / VNC / RDP / FTP & FTPS / BMC Redfish）、企業級認證矩陣（PKCS#11 智慧卡與 YubiKey PIV / Kerberos GSSAPI 單一登入 / 2FA 雙因素認證 / OpenSSH CA 憑證）、帶並發斷點續傳的 SFTP 檔案管理、工作階段錄製回放、零侵入系統指標監控、Systemd 服務管理、Docker 容器編排、SSH 通道轉發、全格式檔案即時預覽與**端到端零知識加密（E2EE）全量配置漫遊**深度融合於同一個優雅直觀的工作台中。
 
 ---
 
@@ -108,12 +111,12 @@ Qshell 致力於打造一款**輕巧、敏捷、安全且全能**的新一代伺
 
 ### 4. 📁 現代化 SFTP 與全格式開箱即用原生預覽
 - **微藥丸雙欄路徑導覽 (Capsule Breadcrumbs)**：每一個路徑層級均為圓角懸浮膠囊，目前活躍末級目錄醒目提示並攜帶展開資料夾微圖示 (`FolderOpen`)，支援根路徑與磁碟機代號一鍵選取切換。
-- **極簡髮絲排版與專屬上級導覽**：徹底摒棄傳統 Excel 風格的縱向分割豎線，採用純淨水平髮絲排版；獨立的 `FolderUp` 上級引導行與 `<Kbd>Alt+↑</Kbd>` 快捷提示，避免誤觸重新命名。
+- **極簡髮絲排版與專屬上級導覽**：徹底摒棄傳統 Excel 風格的縱向分割豎線，採用純淨水平髮絲排版；配備獨立的 `FolderUp` 上級引導行，避免誤觸重新命名。
 - **遞迴目錄高並發傳輸池 (Worker Pool)**：深度優化資料夾遞迴掃描與並發上傳/下載任務並發池，即時傳輸吞吐率高精平滑估算。
 - **開箱即用多格式原生預覽**：無須依賴第三方外部軟體，直接在應用程式內快速預覽：
   - 📄 **文書檔案**：Word (`.docx`)、Excel (`.xlsx`)、PowerPoint (`.pptx`)、PDF、Markdown；
-  - 🖼️ **圖片與向量圖**：PNG, JPG, WEBP, GIF, SVG, BMP, HEIC, PSD 等；
-  - 📦 **主流壓縮包**：Zip, Tar, Gz, 7z, Xz 歸檔目錄樹互動式展開與快速解壓縮；
+  - 🖼️ **圖片與向量圖**：PNG, JPG, WEBP, GIF, SVG, BMP, TIFF, PSD 等；
+  - 📦 **主流壓縮包**：Zip / Jar / Apk 互動式樹狀瀏覽，Tar, Gz, 7z, Rar 線上預覽，以及多格式（含 Xz、Bz2）快速解壓縮；
   - 📝 **程式碼與日誌**：支援多種主流程式語言語法醒目提示與輕量級線上快速編輯儲存。
 
 ### 5. 🔐 零知識全量端到端雲漫遊 (Zero-Knowledge E2EE Sync)
@@ -132,7 +135,7 @@ Qshell 致力於打造一款**輕巧、敏捷、安全且全能**的新一代伺
   - **伺服器頻外管理 (BMC)**：Redfish over HTTPS 協定，硬體狀態與電源遠端開關/重開機。
 - **SSH 通道與連接埠轉發 (Tunneling)**：
   - 內聯支援本機轉發（Local `-L`）、遠端轉發（Remote `-R`）與動態 SOCKS5 代理轉發（Dynamic `-D`），隨伺服器連線自動建立。
-- **企業級多層次安全認證**：支援密碼、加密私密金鑰（Passphrase）、SSH Agent 身分列舉、**OpenSSH CA 憑證認證**、**2FA / OTP 雙因素互動認證 (`keyboard-interactive`)**、**PKCS#11 硬體智慧卡 / YubiKey PIV**、**Kerberos / GSSAPI (`gssapi-with-mic`) 企業單一登入**、全域身分憑證範本，以及 VNC / FTP(S) / 本地 Shell 與終端機工作階段錄製回放（`.qsr` / `.cast`）。
+- **企業級多層次安全認證**：支援密碼、加密私密金鑰（Passphrase）、SSH Agent 身分列舉、**OpenSSH CA 憑證認證**、**2FA / OTP 雙因素互動認證 (`keyboard-interactive`)**、**PKCS#11 硬體智慧卡 / YubiKey PIV**、**Kerberos / GSSAPI (`gssapi-with-mic`) 企業單一登入**、全域身分憑證範本，以及 VNC / FTP(S) / 本機 Shell 與終端機工作階段錄製回放（`.jsonl` / `.cast`）。
 - **資產安全防誤觸**：內建伺服器資源回收筒（Recycle Bin），支援軟刪除與一鍵找回。
 
 ### 7. 📊 免 Agent 深度系統感知與維運工具箱
@@ -207,9 +210,12 @@ Qshell 為各大主流作業系統提供了開箱即用的安裝包與綠色便�
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | 循環切換至**上一個標籤頁** |
 | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>L</kbd> | <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>L</kbd> | **一鍵鎖定應用** (呼出安全鎖屏或初次設定應用鎖) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | <kbd>Cmd</kbd> + <kbd>F</kbd> | 呼出終端機螢幕關鍵字**醒目搜尋框** (Tabular 數字等寬防抖) |
-| <kbd>Alt</kbd> + <kbd>↑</kbd> | <kbd>Option</kbd> + <kbd>↑</kbd> | **SFTP 快速返回上一級目錄** (專屬 FolderUp 引導行) |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> | <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> | 開啟 / 收合**多行指令編排列** |
+| <kbd>Alt</kbd> + <kbd>C</kbd> | <kbd>Alt</kbd> + <kbd>C</kbd> | 開啟**快捷指令**抽屜面板 |
+| <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | <kbd>Cmd</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | **終端機字型縮放** (放大 / 縮小 / 重設) |
+| <kbd>F11</kbd> | <kbd>F11</kbd> | 切換**終端機全螢幕模式** |
+| <kbd>F5</kbd> / <kbd>F2</kbd> / <kbd>Delete</kbd> | <kbd>F5</kbd> / <kbd>F2</kbd> / <kbd>Delete</kbd> | **SFTP 檔案常用操作** (重新整理 / 重新命名 / 刪除) |
 | <kbd>Esc</kbd> | <kbd>Esc</kbd> | **關閉浮動搜尋欄 / 調色板 / 對話框**，焦點智慧無縫返還終端機 |
-| <kbd>Ctrl</kbd> + <kbd>L</kbd> | <kbd>Cmd</kbd> + <kbd>L</kbd> | 清除目前終端機緩衝區螢幕內容並重設視口 |
 | **滑鼠拖曳標籤頁至窗格邊緣** | **滑鼠拖曳標籤頁至窗格邊緣** | **無限多路分屏**：拖曳至窗格上/下/左/右亮點，實現任意無上限嵌套切分 |
 | **標籤頁右鍵選單** | **標籤頁右鍵選單** | 工作階段快速複製、重新命名、**防誤關加鎖**、自訂彩色標記分類 |
 
@@ -270,7 +276,9 @@ npm run build
 
 ## 📚 延伸文件
 
-- [MCP 插件中心指南](./MCP_PLUGIN_HUB.md)：AI 維運小助手的插件架構、IPC 指令、安全模型與自訂 MCP Server 設定。
+- [MCP 插件中心指南](./MCP_PLUGIN_HUB.md)：AI 維運小助手的插件架構、IPC 指令、安全模型與自訂 MCP Server 設定
+- [專案結構指南](./PROJECT_GUIDE.md)：儲存庫結構與模組分佈
+- [發版指南](../RELEASE_GUIDE.md)：自動化發版流程、雙端同步與清單規範
 
 ---
 
