@@ -2974,6 +2974,12 @@ export default {
     'A file named "{name}" already exists in "{location}". Overwriting will clear its contents. Continue?',
   sftp_create_folder_exists:
     "A directory with the same name already exists: {name}",
+  sftp_create_folder_file_exists:
+    'Cannot create folder "{name}": a file with the same name already exists in this directory',
+  sftp_create_file_folder_exists:
+    'Cannot create file "{name}": a folder with the same name already exists in this directory',
+  sftp_rename_type_conflict:
+    'Cannot rename to "{name}": a conflicting file or folder of a different type already exists',
   sftp_overwrite: "Overwrite",
   // Host list and panel titles
   sftp_remote_default: "Remote",
