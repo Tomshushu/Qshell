@@ -62,20 +62,68 @@ export function ConfirmDialog({
   const { t } = useTranslation()
   const cancelRef = useRef<HTMLButtonElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
+  const childrenContainerRef = useRef<HTMLDivElement>(null)
+
+  const findInitialInput = () => {
+    const container = childrenContainerRef.current
+    if (!container) return null
+    return container.querySelector<HTMLElement>(
+      '[autofocus]:not([disabled]), input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([disabled]), textarea:not([disabled])',
+    )
+  }
 
   useEffect(() => {
     if (open) {
       // 危险操作（destructive）弹 Warn 提醒用户慎重；普通确认弹 Confirm 中性提示
       playSound(variant === 'destructive' ? SoundType.Warn : SoundType.Confirm)
-      // Focus the cancel button by default when opened to prevent accidental confirm
+      // 若包含文本输入控件，优先保证输入焦点不被其它弹框/右键菜单关闭动作夺走；
+      // 仅纯确认弹框默认聚焦取消按钮，防止误按回车直接触发危险操作。
       const timer = setTimeout(() => {
-        cancelRef.current?.focus()
-      }, 50)
+        const input = findInitialInput()
+        if (input) {
+          if (!childrenContainerRef.current?.contains(document.activeElement)) {
+            input.focus()
+          }
+        } else {
+          cancelRef.current?.focus()
+        }
+      }, 60)
       return () => clearTimeout(timer)
     }
   }, [open, variant])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    const target = e.target as HTMLElement | null
+    const isTextInputTarget = Boolean(
+      target &&
+        (target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          (target.tagName === 'INPUT' &&
+            !['checkbox', 'radio', 'button', 'submit', 'reset'].includes(
+              (target as HTMLInputElement).type,
+            ))),
+    )
+
+    // 单行输入框按回车直接确认提交（避开中文输入法候选词回车）
+    if (
+      e.key === 'Enter' &&
+      !e.nativeEvent.isComposing &&
+      !pending &&
+      target?.tagName === 'INPUT' &&
+      isTextInputTarget &&
+      childrenContainerRef.current?.contains(target)
+    ) {
+      e.preventDefault()
+      onConfirm()
+      return
+    }
+
+    // 在文本输入框中编辑时，放行左右方向键用于移动文本光标
+    if (isTextInputTarget) {
+      return
+    }
+
     if (e.key === 'ArrowLeft') {
       e.preventDefault()
       cancelRef.current?.focus()
@@ -96,6 +144,13 @@ export function ConfirmDialog({
       <DialogContent
         className={cn('max-w-[420px] p-6 gap-4 overflow-hidden', widthClass)}
         showCloseButton={false}
+        onOpenAutoFocus={(e) => {
+          const input = findInitialInput()
+          if (input) {
+            e.preventDefault()
+            input.focus()
+          }
+        }}
         onKeyDown={handleKeyDown}
         onInteractOutside={(e) => { e.preventDefault() }}
         onPointerDownOutside={(e) => { e.preventDefault() }}
@@ -126,7 +181,7 @@ export function ConfirmDialog({
           </div>
         </div>
 
-        {children && <div className="min-w-0 max-w-full overflow-hidden mt-1">{children}</div>}
+        {children && <div ref={childrenContainerRef} className="min-w-0 max-w-full overflow-visible [overflow-wrap:anywhere] mt-1">{children}</div>}
 
         {showDontAskAgain && (
           <label

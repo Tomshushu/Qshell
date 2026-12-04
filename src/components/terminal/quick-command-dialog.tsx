@@ -106,6 +106,12 @@ export function QuickCommandDialog({
             <Input
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing && cmd.trim() && !isSaving) {
+                  e.preventDefault();
+                  void handleSave();
+                }
+              }}
               placeholder={t("quick_cmd_name_placeholder")}
               className="h-8 text-xs"
               autoFocus={!editingCommand}
@@ -122,7 +128,8 @@ export function QuickCommandDialog({
               onChange={(e) => setCmd(e.target.value)}
               placeholder={t("quick_cmd_command_placeholder")}
               rows={3}
-              className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-xs font-mono ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              autoFocus={!!editingCommand}
+              className="w-full resize-none rounded-md border border-input bg-muted/40 px-3 py-2 text-xs font-mono transition-all duration-200 placeholder:text-muted-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:bg-background disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>
 

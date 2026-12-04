@@ -16,8 +16,8 @@
   <a href="./README_ko.md"><b>한국어</b></a>
 </p>
 
-[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.23-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
-[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.23-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
+[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.24-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
+[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.24-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
 [![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
@@ -189,11 +189,11 @@ Qshell 為各大主流作業系統提供了開箱即用的安裝包與綠色便�
 
 | 作業系統 | 架構 | 安裝包格式 | 國內高速載點 (Gitee) | 全球發布源 (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Windows** | x86_64 / x64 | `.exe` (NSIS 安裝包) | [⚡ 下載 exe 安裝包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
-| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ 下載 aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
-| **macOS** | Apple Silicon (便攜包) | `.app.tar.gz` | [⚡ 下載 aarch64 壓縮包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
-| **Linux** | x86_64 / amd64 | `.AppImage` (免安裝便攜版) | [⚡ 下載 AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
-| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (系統安裝包) | [⚡ 下載 deb 包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
+| **Windows** | x86_64 / x64 | `.exe` (NSIS 安裝包) | [⚡ 下載 exe 安裝包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
+| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ 下載 aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
+| **macOS** | Apple Silicon (便攜包) | `.app.tar.gz` | [⚡ 下載 aarch64 壓縮包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
+| **Linux** | x86_64 / amd64 | `.AppImage` (免安裝便攜版) | [⚡ 下載 AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
+| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (系統安裝包) | [⚡ 下載 deb 包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
 
 > 🔄 **全自動無感 OTA 線上升級**：已安裝 Qshell 的使用者無須手動重新下載，客戶端內建 GitHub 與 Gitee 雙通道智慧測速與 Minisign 驗簽更新引擎。在【設定】->【檢查更新】中即可一鍵完成安全差量升級。
 

@@ -436,6 +436,19 @@ export function BatchRenameDialog({
           value={mode}
           onValueChange={(v) => setMode(v as RenameMode)}
           className="shrink-0"
+          onKeyDown={(e) => {
+            const target = e.target as HTMLInputElement | null;
+            if (
+              e.key === "Enter" &&
+              !e.nativeEvent.isComposing &&
+              canApply &&
+              target?.tagName === "INPUT" &&
+              target.type !== "checkbox"
+            ) {
+              e.preventDefault();
+              void handleApply();
+            }
+          }}
         >
           <TabsList className="grid w-full grid-cols-3 h-8">
             <TabsTrigger value="replace" className="text-xs gap-1.5 h-6">
@@ -463,6 +476,7 @@ export function BatchRenameDialog({
                 </label>
                 <Input
                   id="batch-rename-find"
+                  autoFocus
                   value={findPattern}
                   onChange={(e) => setFindPattern(e.target.value)}
                   placeholder={useRegex ? t("bren_ext_placeholder_find_regex") : t("bren_ext_placeholder_find_text")}

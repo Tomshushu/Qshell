@@ -102,7 +102,12 @@ import { FileDirectoryTree } from './files/file-directory-tree'
 import { FileToolbar } from './files/file-toolbar'
 import { InlineRenameInput } from '@/components/sftp/inline-rename-input'
 import { SftpOverwriteDialog } from '@/components/sftp/sftp-overwrite-dialog'
-import { validateFileName, getIconSizeClass } from '@/components/sftp/sftp-utils'
+import {
+  validateFileName,
+  resolveEntryNameConflict,
+  getDefaultNewFileName,
+  getIconSizeClass,
+} from '@/components/sftp/sftp-utils'
 
 function findTreeNode(root: TreeNode, path: string): TreeNode | null {
   if (root.path === path) return root
@@ -1895,35 +1900,40 @@ export function FilesModule({
   }
 
   const handleNewItem = async () => {
-    if (!newItemName.trim()) return
-    // B1: 校验名称不能包含路径分隔符,也不能为 . 或 ..
-    if (newItemName.includes('/') || newItemName.includes('\\')) {
-      toastRef.current.error(t('common_name_too_long_separator'))
+    const newName = newItemName.trim()
+    if (!newName) return
+    const validateErr = validateFileName(newName, t, 'remote')
+    if (validateErr) {
+      toastRef.current.error(validateErr)
       return
     }
-    if (newItemName === '.' || newItemName === '..') {
-      toastRef.current.error(t('common_name_too_long_separator'))
+    const isDir = newItemType === 'dir'
+    // 区分同名文件与同名文件夹：新建目录遇到任意同名项、新建文件遇到同名文件夹均直接阻止
+    const conflict = resolveEntryNameConflict({
+      entries: files,
+      targetName: newName,
+      targetIsDirectory: isDir,
+      action: 'create',
+      location: currentPath,
+      t,
+    })
+    if (conflict?.blocking) {
+      toastRef.current.error(conflict.message)
       return
     }
-    const fullPath = currentPath === '/' ? `/${newItemName}` : `${currentPath}/${newItemName}`
+    if (conflict) {
+      const ok = await askOverwrite(conflict.title, conflict.message)
+      if (!ok) return
+    }
+    const fullPath = currentPath === '/' ? `/${newName}` : `${currentPath}/${newName}`
     try {
-      if (newItemType === 'dir') {
+      if (isDir) {
         const result = await sshService.mkdir(serverId, fullPath)
         if (result.exitCode !== 0) {
           setError(`${t('fs_err_mkdir')}: ${result.stderr || t('common_unknown_error')}`)
           return
         }
       } else {
-        // 与 SFTP 面板一致：writeFile 会清空已存在文件，必须先确认覆盖
-        if (files.some(f => f.name === newItemName)) {
-          const ok = await askOverwrite(
-            t('sftp_create_file_overwrite_title'),
-            t('sftp_create_file_overwrite_desc')
-              .replace('{location}', currentPath)
-              .replace('{name}', newItemName),
-          )
-          if (!ok) return
-        }
         const result = await sshService.writeFile(serverId, fullPath, '')
         if (result.exitCode !== 0) {
           // B2: 新建文件分支应使用保存失败的错误码,而非 mkdir
@@ -1971,15 +1981,25 @@ export function FilesModule({
       return
     }
 
-    // 冲突检查：目标文件名已存在
-    const conflict = files.some(f => f.name === trimmed && f.path !== oldPath)
+    // 冲突检查：文件↔文件夹跨类型冲突直接阻止，同类型再询问是否覆盖
+    const sourceEntry = files.find(f => f.path === oldPath)
+    const conflict = resolveEntryNameConflict({
+      entries: files,
+      targetName: trimmed,
+      targetIsDirectory: sourceEntry?.isDirectory ?? false,
+      action: 'rename',
+      location: parentPath,
+      t,
+      excludePath: oldPath,
+    })
     if (conflict) {
-      const ok = await askOverwrite(
-        t('sftp_rename_overwrite_title'),
-        t('sftp_rename_overwrite_desc')
-          .replace('{location}', parentPath)
-          .replace('{name}', trimmed),
-      )
+      if (conflict.blocking) {
+        toastRef.current.error(conflict.message)
+        setRenamingFile(null)
+        setRenameValue('')
+        return
+      }
+      const ok = await askOverwrite(conflict.title, conflict.message)
       if (!ok) {
         setRenamingFile(null)
         setRenameValue('')
@@ -3262,8 +3282,9 @@ export function FilesModule({
         onClose={() => setCtxMenu(null)}
         onRefresh={handleRefresh}
         onNewItem={(type) => {
-          setShowNewItem(true)
           setNewItemType(type)
+          setNewItemName(type === 'file' ? getDefaultNewFileName(files) : '')
+          setShowNewItem(true)
         }}
         onNativeUpload={handleNativeUpload}
         onDownloadMultiple={handleDownloadMultiple}

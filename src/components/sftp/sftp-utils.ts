@@ -171,6 +171,133 @@ export function validateFileName(
   return null;
 }
 
+export interface EntryNameCheckTarget {
+  name: string;
+  path?: string;
+  isDirectory: boolean;
+}
+
+export type EntryNameConflictKind =
+  | "folder-exists"
+  | "folder-blocked-by-file"
+  | "file-overwrite"
+  | "file-blocked-by-folder"
+  | "rename-overwrite"
+  | "rename-type-conflict";
+
+export interface EntryNameConflictResult {
+  entry: EntryNameCheckTarget;
+  kind: EntryNameConflictKind;
+  /** true 表示存在跨类型冲突或目录重名冲突，无法覆盖，应直接阻止操作 */
+  blocking: boolean;
+  title: string;
+  message: string;
+}
+
+/**
+ * 在同级目录列表中检测新建/重命名目标名是否冲突，并区分冲突条目类型（文件 vs 文件夹）。
+ * - 新建文件夹：同名目录或同名文件均直接阻止（不可覆盖）；
+ * - 新建文件：遇到同名文件夹直接阻止，遇到同名文件才允许询问是否覆盖；
+ * - 重命名：文件↔文件夹跨类型冲突直接阻止，同类型冲突再询问是否覆盖。
+ */
+export function resolveEntryNameConflict(params: {
+  entries: readonly EntryNameCheckTarget[];
+  targetName: string;
+  targetIsDirectory: boolean;
+  action: "create" | "rename";
+  location: string;
+  t: (key: string) => string;
+  excludePath?: string;
+  ignoreCase?: boolean;
+}): EntryNameConflictResult | null {
+  const {
+    entries,
+    targetName,
+    targetIsDirectory,
+    action,
+    location,
+    t,
+    excludePath,
+    ignoreCase = false,
+  } = params;
+  const normalizedTarget = ignoreCase ? targetName.toLowerCase() : targetName;
+  const conflict = entries.find((entry) => {
+    if (excludePath && entry.path === excludePath) return false;
+    const candidate = ignoreCase ? entry.name.toLowerCase() : entry.name;
+    return candidate === normalizedTarget;
+  });
+  if (!conflict) return null;
+
+  if (action === "create") {
+    if (targetIsDirectory) {
+      return conflict.isDirectory
+        ? {
+            entry: conflict,
+            kind: "folder-exists",
+            blocking: true,
+            title: t("sftp_err_mkdir_failed"),
+            message: t("sftp_create_folder_exists").replace(
+              "{name}",
+              targetName,
+            ),
+          }
+        : {
+            entry: conflict,
+            kind: "folder-blocked-by-file",
+            blocking: true,
+            title: t("sftp_err_mkdir_failed"),
+            message: t("sftp_create_folder_file_exists").replace(
+              "{name}",
+              targetName,
+            ),
+          };
+    }
+
+    if (conflict.isDirectory) {
+      return {
+        entry: conflict,
+        kind: "file-blocked-by-folder",
+        blocking: true,
+        title: t("sftp_err_write_failed"),
+        message: t("sftp_create_file_folder_exists").replace(
+          "{name}",
+          targetName,
+        ),
+      };
+    }
+
+    return {
+      entry: conflict,
+      kind: "file-overwrite",
+      blocking: false,
+      title: t("sftp_create_file_overwrite_title"),
+      message: t("sftp_create_file_overwrite_desc")
+        .replace("{location}", location)
+        .replace("{name}", targetName),
+    };
+  }
+
+  if (conflict.isDirectory !== targetIsDirectory) {
+    return {
+      entry: conflict,
+      kind: "rename-type-conflict",
+      blocking: true,
+      title: t("sftp_err_rename_failed"),
+      message: t("sftp_rename_type_conflict").replace("{name}", targetName),
+    };
+  }
+
+  return {
+    entry: conflict,
+    kind: "rename-overwrite",
+    blocking: false,
+    title: t("sftp_rename_overwrite_title"),
+    message: t("sftp_rename_overwrite_desc")
+      .replace("{location}", location)
+      .replace("{name}", targetName),
+  };
+}
+
 export function generateDuplicateName(
   originalName: string,
   existingNames: Set<string>,
@@ -183,6 +310,30 @@ export function generateDuplicateName(
     if (!existingNames.has(candidate)) return candidate;
   }
   return `${stem}(${Date.now()})${ext}`;
+}
+
+/**
+ * 生成新建文件时的默认文件名（默认附带 .txt 后缀，避免无扩展名意外撞上同名文件夹）。
+ */
+export function getDefaultNewFileName(
+  entries: readonly Pick<EntryNameCheckTarget, "name">[] = [],
+  baseName = "new-file.txt",
+): string {
+  const existing = new Set(entries.map((entry) => entry.name));
+  if (!existing.has(baseName)) return baseName;
+  return generateDuplicateName(baseName, existing);
+}
+
+/**
+ * 选中文件名中最后一个扩展名之前的主文件名，保留 .txt 等后缀便于用户直接覆盖输入或删改后缀。
+ */
+export function selectFileNameStem(el: HTMLInputElement): void {
+  const dotIdx = el.value.lastIndexOf(".");
+  if (dotIdx > 0) {
+    el.setSelectionRange(0, dotIdx);
+  } else {
+    el.select();
+  }
 }
 
 export function formatFailureList(failures: string[]): string {

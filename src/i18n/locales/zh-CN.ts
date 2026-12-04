@@ -2936,6 +2936,12 @@ export default {
   sftp_create_file_overwrite_desc:
     '位置 "{location}" 已存在同名文件 "{name}"。覆盖将清空原文件内容，是否继续？',
   sftp_create_folder_exists: "同名目录已存在：{name}",
+  sftp_create_folder_file_exists:
+    '无法创建文件夹 "{name}"：当前位置已存在同名文件（同一目录下文件与文件夹不能重名）',
+  sftp_create_file_folder_exists:
+    '无法创建文件 "{name}"：当前位置已存在同名文件夹（同一目录下文件与文件夹不能重名）',
+  sftp_rename_type_conflict:
+    '无法重命名为 "{name}"：当前位置已存在同名的不同类型项目（文件与文件夹不能重名）',
   sftp_overwrite: "覆盖",
   // 主机列表与面板标题
   sftp_remote_default: "远程",

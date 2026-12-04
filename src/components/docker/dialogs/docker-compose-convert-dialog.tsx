@@ -39,6 +39,7 @@ export function DockerComposeConvertDialog({
   return (
     <ConfirmDialog
       open={open}
+      variant="default"
       title={t("dk_compose_convert")}
       description={t("dk_compose_convert_desc")}
       confirmLabel={t("dk_compose_convert_confirm")}
@@ -55,7 +56,8 @@ export function DockerComposeConvertDialog({
               {t("dk_compose_convert_cmd")}
             </label>
             <textarea
-              className="w-full h-20 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:ring-1 focus:ring-ring resize-none"
+              autoFocus
+              className="w-full h-20 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:border-ring focus:ring-2 focus:ring-ring/25 resize-none"
               placeholder={
                 "docker run -d --name web -p 8080:80 -e TZ=Asia/Shanghai -v /data:/usr/share/nginx/html --restart unless-stopped nginx:latest"
               }
