@@ -282,7 +282,20 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
             {isEdit ? t('key_ext_dialog_edit_title') : t('key_ext_dialog_add_title')}
           </DialogTitle>
 
-          <div className="space-y-4">
+          <div
+            className="space-y-4"
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Enter' &&
+                !e.nativeEvent.isComposing &&
+                !saving &&
+                (e.target as HTMLElement)?.tagName === 'INPUT'
+              ) {
+                e.preventDefault()
+                void handleSave()
+              }
+            }}
+          >
             {/* 密钥类型选择器（分段按钮） */}
             <div>
               <label className="text-xs font-semibold mb-1.5 block text-muted-foreground">
@@ -326,6 +339,7 @@ export function EditKeyDialog({ open, onClose, keyId, initialKeyType = 'private'
                 {t('key_ext_key_name_required')}
               </label>
               <Input
+                autoFocus
                 value={name}
                 maxLength={100}
                 onChange={(e) => setName(e.target.value)}

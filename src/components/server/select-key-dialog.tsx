@@ -381,7 +381,20 @@ export function SelectKeyDialog({
             </DialogTitle>
           </DialogHeader>
 
-          <div className="p-4 space-y-3">
+          <div
+            className="p-4 space-y-3"
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Enter' &&
+                !e.nativeEvent.isComposing &&
+                keyModalForm.name.trim() &&
+                (e.target as HTMLElement)?.tagName === 'INPUT'
+              ) {
+                e.preventDefault()
+                void handleSaveImport()
+              }
+            }}
+          >
             {/* 名称 */}
             <div className="flex items-center gap-3">
               <label className="text-xs font-normal text-foreground w-16 text-right shrink-0">

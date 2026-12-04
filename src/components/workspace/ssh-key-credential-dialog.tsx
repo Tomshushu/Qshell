@@ -82,8 +82,15 @@ export function SshKeyCredentialDialog({
           <div className="flex items-center gap-3">
             <label className="w-16 shrink-0 text-right text-xs text-foreground">{t('ssh_credential_username')}:</label>
             <Input
+              autoFocus
               value={username}
               onChange={(event) => setUsername(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing && !submitting) {
+                  event.preventDefault()
+                  submit()
+                }
+              }}
               disabled={submitting}
               className="h-7 flex-1 text-xs font-mono bg-background"
               autoComplete="username"

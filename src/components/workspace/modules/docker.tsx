@@ -3978,6 +3978,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
       {/* === 创建网络对话框 === */}
       <ConfirmDialog
         open={createNetworkDialog !== null}
+        variant="default"
         title={t('docker_network_create_title')}
         description=""
         confirmLabel={t('common_confirm')}
@@ -3991,13 +3992,13 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
           <div className="space-y-2.5 text-left">
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">{t('docker_network_name_placeholder')} *</label>
-              <Input className="h-8 text-xs font-mono" value={createNetworkDialog.name}
+              <Input autoFocus className="h-8 text-xs font-mono" value={createNetworkDialog.name}
                 onChange={(e) => setCreateNetworkDialog((p) => (p ? { ...p, name: e.target.value } : p))} />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="text-[10px] text-muted-foreground mb-1 block">{t('docker_network_driver')}</label>
-                <select className="w-full h-8 px-2 rounded-md border border-border bg-background text-xs font-mono outline-none focus:ring-1 focus:ring-ring"
+                <select className="w-full h-8 px-2 rounded-md border border-border bg-background text-xs font-mono outline-none focus:border-ring focus:ring-2 focus:ring-ring/25"
                   value={createNetworkDialog.driver}
                   onChange={(e) => setCreateNetworkDialog((p) => (p ? { ...p, driver: e.target.value } : p))}>
                   <option value="bridge">bridge</option>
@@ -4258,6 +4259,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
       {/* === 拉取镜像对话框 === */}
       <ConfirmDialog
         open={pullDialog !== null}
+        variant="default"
         title={t('docker_pull_title')}
         description={t('docker_pull_desc')}
         confirmLabel={t('common_confirm')}
@@ -4266,8 +4268,9 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
         onConfirm={handlePullImage}
         onCancel={() => { if (!pullDialog?.pulling) setPullDialog(null) }}
       >
-        <input
-          className="w-full h-9 px-3 rounded-md border border-border bg-background text-sm font-mono outline-none focus:ring-1 focus:ring-ring"
+        <Input
+          autoFocus
+          className="font-mono"
           placeholder={t('docker_pull_placeholder')}
           value={pullDialog?.image ?? ''}
           disabled={pullDialog?.pulling === true}
@@ -4278,6 +4281,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
       {/* === 运行新容器 / 修改配置对话框（editId 非空时为修改配置模式：保存=删旧同名重建） === */}
       <ConfirmDialog
         open={runDialog !== null}
+        variant="default"
         title={runDialog?.editId ? t('dk_edit_config') : t('docker_run_title')}
         description={runDialog?.editId ? t('dk_edit_config_desc') : t('docker_run_desc')}
         confirmLabel={runDialog?.editId ? t('dk_save_config') : t('common_confirm')}
@@ -4293,6 +4297,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
               <div>
                 <label className="text-[10px] text-muted-foreground mb-1 block">{t('docker_run_name')} *</label>
                 <Input
+                  autoFocus={!runDialog.editId}
                   className="h-8 text-xs font-mono"
                   value={runDialog.name}
                   // 修改配置模式名称锁定（同名重建）
@@ -4303,6 +4308,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
               <div>
                 <label className="text-[10px] text-muted-foreground mb-1 block">{t('docker_run_image')} *</label>
                 <Input
+                  autoFocus={!!runDialog.editId}
                   className="h-8 text-xs font-mono"
                   value={runDialog.image}
                   disabled={runDialog.running}
@@ -4313,7 +4319,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">{t('docker_run_ports')}</label>
               <textarea
-                className="w-full h-14 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:ring-1 focus:ring-ring resize-none"
+                className="w-full h-14 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:border-ring focus:ring-2 focus:ring-ring/25 resize-none"
                 placeholder={t('docker_run_ports_hint')}
                 value={runDialog.ports}
                 disabled={runDialog.running}
@@ -4323,7 +4329,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">{t('docker_run_volumes')}</label>
               <textarea
-                className="w-full h-14 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:ring-1 focus:ring-ring resize-none"
+                className="w-full h-14 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:border-ring focus:ring-2 focus:ring-ring/25 resize-none"
                 placeholder={t('docker_run_volumes_hint')}
                 value={runDialog.volumes}
                 disabled={runDialog.running}
@@ -4333,7 +4339,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">{t('docker_run_env')}</label>
               <textarea
-                className="w-full h-14 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:ring-1 focus:ring-ring resize-none"
+                className="w-full h-14 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:border-ring focus:ring-2 focus:ring-ring/25 resize-none"
                 placeholder={t('docker_run_env_hint')}
                 value={runDialog.env}
                 disabled={runDialog.running}
@@ -4344,7 +4350,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
               <div>
                 <label className="text-[10px] text-muted-foreground mb-1 block">{t('docker_run_restart')}</label>
                 <select
-                  className="w-full h-8 px-2 rounded-md border border-border bg-background text-xs outline-none focus:ring-1 focus:ring-ring"
+                  className="w-full h-8 px-2 rounded-md border border-border bg-background text-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/25"
                   value={runDialog.restart}
                   disabled={runDialog.running}
                   onChange={(e) => setRunDialog((p) => (p ? { ...p, restart: e.target.value } : p))}
@@ -4392,6 +4398,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
       {/* === Compose 新建项目对话框 === */}
       <ConfirmDialog
         open={createDialog !== null}
+        variant="default"
         title={t('dk_compose_create')}
         description={t('dk_compose_create_desc')}
         confirmLabel={t('common_confirm')}
@@ -4407,6 +4414,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
               <div>
                 <label className="text-[10px] text-muted-foreground mb-1 block">{t('dk_compose_create_name')} *</label>
                 <Input
+                  autoFocus
                   className="h-8 text-xs font-mono"
                   value={createDialog.name}
                   disabled={createDialog.creating}
@@ -4431,7 +4439,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">{t('dk_compose_create_yaml')}</label>
               <textarea
-                className="w-full h-44 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:ring-1 focus:ring-ring resize-none"
+                className="w-full h-44 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:border-ring focus:ring-2 focus:ring-ring/25 resize-none"
                 value={createDialog.yaml}
                 disabled={createDialog.creating}
                 onChange={(e) => setCreateDialog((p) => (p ? { ...p, yaml: e.target.value } : p))}
@@ -4473,6 +4481,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
       {/* === Registry 登录对话框 === */}
       <ConfirmDialog
         open={loginDialog !== null}
+        variant="default"
         title={t('dk_login_title')}
         description={t('dk_login_desc')}
         confirmLabel={t('common_confirm')}
@@ -4507,6 +4516,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">{t('dk_login_registry')}</label>
               <Input
+                autoFocus
                 className="h-8 text-xs font-mono"
                 placeholder="registry.example.com:5000"
                 value={loginDialog.registry}

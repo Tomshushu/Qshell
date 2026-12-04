@@ -172,6 +172,9 @@ import {
   toBaseServerId,
   joinPath,
   validateFileName,
+  resolveEntryNameConflict,
+  getDefaultNewFileName,
+  selectFileNameStem,
   generateDuplicateName,
   formatFailureList,
   getFileExt,
@@ -872,6 +875,9 @@ export function SftpPanel() {
 
   const [showCreateFile, setShowCreateFile] = useState<boolean>(false)
   const [newFileName, setNewFileName] = useState<string>('')
+  const [createDialogError, setCreateDialogError] = useState<string | null>(null)
+  const createFileInputRef = useRef<HTMLInputElement>(null)
+  const createFileInitialNameRef = useRef<string>('')
 
   // 文件夹和操作的目标与显示状态
   const [deleteTarget, setDeleteTarget] = useState<LocalFileEntry | FileEntry | null>(null)
@@ -894,6 +900,32 @@ export function SftpPanel() {
   const dblClickedRef = useRef(false)
   const [newFolderName, setNewFolderName] = useState<string>('')
   const [showCreateFolder, setShowCreateFolder] = useState<boolean>(false)
+
+  // 打开/关闭新建文件或文件夹弹框时清理上次校验错误
+  useEffect(() => {
+    setCreateDialogError(null)
+  }, [showCreateFolder, showCreateFile])
+
+  // 打开新建文件弹框时选中 .txt 之前的主文件名，方便直接输入文件名同时允许用户修改或删去后缀
+  useEffect(() => {
+    if (!showCreateFile) return
+    const selectStemIfUntouched = (forceFocus: boolean) => {
+      const el = createFileInputRef.current
+      if (!el) return
+      if (forceFocus && document.activeElement !== el) {
+        el.focus()
+      }
+      if (el.value === createFileInitialNameRef.current) {
+        selectFileNameStem(el)
+      }
+    }
+    const immediateTimer = setTimeout(() => selectStemIfUntouched(false), 0)
+    const retryTimer = setTimeout(() => selectStemIfUntouched(true), 75)
+    return () => {
+      clearTimeout(immediateTimer)
+      clearTimeout(retryTimer)
+    }
+  }, [showCreateFile])
 
   // 关闭服务器标签前的二次确认：记录待关闭的服务器 id
   const [pendingCloseServerId, setPendingCloseServerId] = useState<string | null>(null)
@@ -5103,8 +5135,14 @@ export function SftpPanel() {
   // 1. 本地重命名
   const handleRenameLocal = async () => {
     if (!renameTarget) return
-    const validateErr = validateFileName(renameValue, t)
-    if (validateErr) { setLocalError(validateErr); return }
+    const isLeftRemote = leftSideType === 'remote' && !!leftServerId
+    const validateErr = validateFileName(renameValue, t, isLeftRemote ? 'remote' : 'local')
+    if (validateErr) {
+      setLocalError(validateErr)
+      setRenameTarget(null)
+      setRenameValue('')
+      return
+    }
     const newName = renameValue.trim()
     // 名称未变化（大小写完全一致）：直接关闭对话框，避免无意义的 rename 调用
     if (newName === renameTarget.name) {
@@ -5112,14 +5150,26 @@ export function SftpPanel() {
       setRenameValue('')
       return
     }
-    // 冲突检测：目标名已存在且非自身（排除自身以支持大小写改名等场景）
-    const conflict = localFiles.some(f => f.name === newName && f.path !== renameTarget.path)
+    // 冲突检测：区分同类型覆盖 vs 文件↔文件夹跨类型冲突（排除自身以支持大小写改名等场景）
+    const parentPath = getParentPath(renameTarget.path) || ''
+    const conflict = resolveEntryNameConflict({
+      entries: localFiles,
+      targetName: newName,
+      targetIsDirectory: renameTarget.isDirectory,
+      action: 'rename',
+      location: parentPath,
+      t,
+      excludePath: renameTarget.path,
+      ignoreCase: !isLeftRemote && getLocalOs() === 'windows',
+    })
     if (conflict) {
-      const parentPath = getParentPath(renameTarget.path) || ''
-      const ok = await askOverwrite(
-        t('sftp_rename_overwrite_title'),
-        t('sftp_rename_overwrite_desc').replace('{location}', parentPath).replace('{name}', newName)
-      )
+      if (conflict.blocking) {
+        setLocalError(conflict.message)
+        setRenameTarget(null)
+        setRenameValue('')
+        return
+      }
+      const ok = await askOverwrite(conflict.title, conflict.message)
       if (!ok) {
         setRenameTarget(null)
         setRenameValue('')
@@ -5181,11 +5231,20 @@ export function SftpPanel() {
       return
     }
     const validateErr = validateFileName(newFolderName, t, isLeftRemote ? 'remote' : 'local')
-    if (validateErr) { setLocalError(validateErr); return }
+    if (validateErr) { setCreateDialogError(validateErr); return }
     const newName = newFolderName.trim()
-    // 文件夹不允许覆盖式创建（mkdir 无 -p 时会报错，但显式提示更友好）
-    if (localFiles.some(f => f.name === newName)) {
-      setLocalError(t('sftp_create_folder_exists').replace('{name}', newName))
+    // 新建文件夹遇到同名目录或同名文件均直接阻止，并按类型给出准确提示
+    const conflict = resolveEntryNameConflict({
+      entries: localFiles,
+      targetName: newName,
+      targetIsDirectory: true,
+      action: 'create',
+      location: localPath,
+      t,
+      ignoreCase: !isLeftRemote && getLocalOs() === 'windows',
+    })
+    if (conflict?.blocking) {
+      setCreateDialogError(conflict.message)
       return
     }
     try {
@@ -5193,22 +5252,24 @@ export function SftpPanel() {
         const pathString = localPath.endsWith('/') ? localPath + newName : localPath + '/' + newName
         const res = await sshService.mkdir(leftServerId, pathString)
         if (res.exitCode !== 0) {
-          setLocalError(res.stderr || t('sftp_create_directory_failed'))
+          setCreateDialogError(res.stderr || t('sftp_create_directory_failed'))
           return
         }
+        setCreateDialogError(null)
         setShowCreateFolder(false)
         setNewFolderName('')
         loadLocalDirectory(localPath, 'remote', leftServerId, { isRefresh: true })
       } else {
         const pathString = joinPath(localPath, newName)
         await mkdirLocal(pathString)
+        setCreateDialogError(null)
         setShowCreateFolder(false)
         setNewFolderName('')
         loadLocalDirectory(localPath, undefined, undefined, { isRefresh: true })
       }
     } catch (err: unknown) {
       console.error('Failed to create directory:', err)
-      setLocalError(getErrorMessage(err, String(err)))
+      setCreateDialogError(getErrorMessage(err, String(err)))
     }
   }
 
@@ -5220,14 +5281,24 @@ export function SftpPanel() {
       return
     }
     const validateErr = validateFileName(newFileName, t, isLeftRemote ? 'remote' : 'local')
-    if (validateErr) { setLocalError(validateErr); return }
+    if (validateErr) { setCreateDialogError(validateErr); return }
     const newName = newFileName.trim()
-    // 文件已存在：writeFile 会清空原文件内容，必须明确确认后才执行
-    if (localFiles.some(f => f.name === newName)) {
-      const ok = await askOverwrite(
-        t('sftp_create_file_overwrite_title'),
-        t('sftp_create_file_overwrite_desc').replace('{location}', localPath).replace('{name}', newName)
-      )
+    // 区分同名文件夹（直接阻止）与同名文件（询问是否清空覆盖）
+    const conflict = resolveEntryNameConflict({
+      entries: localFiles,
+      targetName: newName,
+      targetIsDirectory: false,
+      action: 'create',
+      location: localPath,
+      t,
+      ignoreCase: !isLeftRemote && getLocalOs() === 'windows',
+    })
+    if (conflict?.blocking) {
+      setCreateDialogError(conflict.message)
+      return
+    }
+    if (conflict) {
+      const ok = await askOverwrite(conflict.title, conflict.message)
       if (!ok) return // 用户取消，保留对话框供修改名称
     }
     try {
@@ -5235,22 +5306,24 @@ export function SftpPanel() {
         const pathString = localPath.endsWith('/') ? localPath + newName : localPath + '/' + newName
         const res = await sshService.writeFile(leftServerId, pathString, '')
         if (res.exitCode !== 0) {
-          setLocalError(res.stderr || t('sftp_upload_failed'))
+          setCreateDialogError(res.stderr || t('sftp_upload_failed'))
           return
         }
+        setCreateDialogError(null)
         setShowCreateFile(false)
         setNewFileName('')
         loadLocalDirectory(localPath, 'remote', leftServerId, { isRefresh: true })
       } else {
         const pathString = joinPath(localPath, newName)
         await writeLocal(pathString, '')
+        setCreateDialogError(null)
         setShowCreateFile(false)
         setNewFileName('')
         loadLocalDirectory(localPath, undefined, undefined, { isRefresh: true })
       }
     } catch (err: unknown) {
       console.error('Failed to create file:', err)
-      setLocalError(getErrorMessage(err, String(err)))
+      setCreateDialogError(getErrorMessage(err, String(err)))
     }
   }
 
@@ -5262,14 +5335,23 @@ export function SftpPanel() {
       return
     }
     const validateErr = validateFileName(newFileName, t, 'remote')
-    if (validateErr) { setRemoteError(validateErr); return }
+    if (validateErr) { setCreateDialogError(validateErr); return }
     const newName = newFileName.trim()
-    // 文件已存在：远程 writeFile 会清空原文件内容，必须明确确认后才执行
-    if (remoteFiles.some(f => f.name === newName)) {
-      const ok = await askOverwrite(
-        t('sftp_create_file_overwrite_title'),
-        t('sftp_create_file_overwrite_desc').replace('{location}', remotePath).replace('{name}', newName)
-      )
+    // 区分同名文件夹（直接阻止）与同名文件（询问是否清空覆盖）
+    const conflict = resolveEntryNameConflict({
+      entries: remoteFiles,
+      targetName: newName,
+      targetIsDirectory: false,
+      action: 'create',
+      location: remotePath,
+      t,
+    })
+    if (conflict?.blocking) {
+      setCreateDialogError(conflict.message)
+      return
+    }
+    if (conflict) {
+      const ok = await askOverwrite(conflict.title, conflict.message)
       if (!ok) return // 用户取消，保留对话框供修改名称
     }
     try {
@@ -5277,15 +5359,16 @@ export function SftpPanel() {
       const pathString = remotePath.endsWith('/') ? remotePath + newName : remotePath + '/' + newName
       const res = await sshService.writeFile(selectedServerId, pathString, '')
       if (res.exitCode !== 0) {
-        setRemoteError(res.stderr || t('sftp_upload_failed'))
+        setCreateDialogError(res.stderr || t('sftp_upload_failed'))
         return
       }
+      setCreateDialogError(null)
       setShowCreateFile(false)
       setNewFileName('')
       loadRemoteDirectory(selectedServerId, remotePath)
     } catch (err: unknown) {
       console.error('Failed to create remote file:', err)
-      setRemoteError(getErrorMessage(err, String(err)))
+      setCreateDialogError(getErrorMessage(err, String(err)))
     }
   }
 
@@ -5439,7 +5522,13 @@ export function SftpPanel() {
       return
     }
     const validateErr = validateFileName(renameValue, t, 'remote')
-    if (validateErr) { setRemoteError(validateErr); return }
+    if (validateErr) {
+      setRemoteError(validateErr)
+      setRenameTarget(null)
+      setRenameValue('')
+      setRenameServerId('')
+      return
+    }
     const newName = renameValue.trim()
     // 名称未变化（大小写完全一致）：直接关闭对话框，避免无意义的 renameFile 调用
     if (newName === renameTarget.name) {
@@ -5449,15 +5538,27 @@ export function SftpPanel() {
       return
     }
     // 确定要检查的文件列表：左侧远程（sid === leftServerId）→ localFiles；右侧 → remoteFiles
-    // 远程 mv 会静默覆盖目标文件，需在执行前明确询问用户
+    // 远程 mv 会静默覆盖同类目标文件，而文件↔文件夹跨类型冲突直接阻止
     const checkList = (sid === leftServerId) ? localFiles : remoteFiles
-    const conflict = checkList.some(f => f.name === newName && f.path !== renameTarget.path)
+    const parent = getParentPath(renameTarget.path) || '/'
+    const conflict = resolveEntryNameConflict({
+      entries: checkList,
+      targetName: newName,
+      targetIsDirectory: renameTarget.isDirectory,
+      action: 'rename',
+      location: parent,
+      t,
+      excludePath: renameTarget.path,
+    })
     if (conflict) {
-      const parent = getParentPath(renameTarget.path) || '/'
-      const ok = await askOverwrite(
-        t('sftp_rename_overwrite_title'),
-        t('sftp_rename_overwrite_desc').replace('{location}', parent).replace('{name}', newName)
-      )
+      if (conflict.blocking) {
+        setRemoteError(conflict.message)
+        setRenameTarget(null)
+        setRenameValue('')
+        setRenameServerId('')
+        return
+      }
+      const ok = await askOverwrite(conflict.title, conflict.message)
       if (!ok) {
         setRenameTarget(null)
         setRenameValue('')
@@ -5465,7 +5566,6 @@ export function SftpPanel() {
         return
       }
     }
-    const parent = getParentPath(renameTarget.path) || '/'
     // 远程路径分隔符恒为 /
     const newPath = parent.endsWith('/') ? parent + newName : parent + '/' + newName
     try {
@@ -5497,11 +5597,19 @@ export function SftpPanel() {
       return
     }
     const validateErr = validateFileName(newFolderName, t, 'remote')
-    if (validateErr) { setRemoteError(validateErr); return }
+    if (validateErr) { setCreateDialogError(validateErr); return }
     const newName = newFolderName.trim()
-    // 文件夹不允许覆盖式创建（远程 mkdir 失败会返回 stderr，但显式提示更友好且避免一次往返）
-    if (remoteFiles.some(f => f.name === newName)) {
-      setRemoteError(t('sftp_create_folder_exists').replace('{name}', newName))
+    // 新建文件夹遇到同名目录或同名文件均直接阻止，并按类型给出准确提示
+    const conflict = resolveEntryNameConflict({
+      entries: remoteFiles,
+      targetName: newName,
+      targetIsDirectory: true,
+      action: 'create',
+      location: remotePath,
+      t,
+    })
+    if (conflict?.blocking) {
+      setCreateDialogError(conflict.message)
       return
     }
     // 远程路径分隔符恒为 /
@@ -5509,15 +5617,15 @@ export function SftpPanel() {
     try {
       const res = await sshService.mkdir(selectedServerId, path)
       if (res.exitCode === 0) {
+        setCreateDialogError(null)
+        setShowCreateFolder(false)
+        setNewFolderName('')
         loadRemoteDirectory(selectedServerId, remotePath)
       } else {
-        setRemoteError(res.stderr || t('sftp_create_directory_failed'))
+        setCreateDialogError(res.stderr || t('sftp_create_directory_failed'))
       }
     } catch (err) {
-      setRemoteError(err instanceof Error ? err.message : t('sftp_create_directory_failed'))
-    } finally {
-      setShowCreateFolder(false)
-      setNewFolderName('')
+      setCreateDialogError(err instanceof Error ? err.message : t('sftp_create_directory_failed'))
     }
   }
 
@@ -6243,6 +6351,16 @@ export function SftpPanel() {
     setNewFolderName('')
     setShowCreateFolder(true)
   }, [])
+
+  // 打开新建文件弹框并预填带 .txt 后缀的默认名称
+  const openCreateFileDialog = useCallback((side: 'local' | 'remote') => {
+    const entries = side === 'local' ? localFiles : remoteFiles
+    const initialName = getDefaultNewFileName(entries)
+    setCreateFileSide(side)
+    setNewFileName(initialName)
+    createFileInitialNameRef.current = initialName
+    setShowCreateFile(true)
+  }, [localFiles, remoteFiles])
 
   // actionsRef：持有所有快捷键动作的最新引用，keydown 监听只注册一次
   const actionsRef = useRef({
@@ -7753,11 +7871,7 @@ export function SftpPanel() {
                   setNewFolderName('')
                   setShowCreateFolder(true)
                 }}
-                onNewFile={() => {
-                  setCreateFileSide('local')
-                  setNewFileName('')
-                  setShowCreateFile(true)
-                }}
+                onNewFile={() => openCreateFileDialog('local')}
                 onSelectAll={handleSelectAllLocal}
                 onTransfer={() => {
                   if (sftpPaneMode !== 'dual' || !selectedServerId) return
@@ -8561,11 +8675,7 @@ export function SftpPanel() {
                             <span className="whitespace-nowrap">{t('sftp_new_folder')}</span>
                             <ContextMenuShortcut>Ctrl+Shift+N</ContextMenuShortcut>
                           </ContextMenuItem>
-                          <ContextMenuItem onClick={() => {
-                            setCreateFileSide('local')
-                            setShowCreateFile(true)
-                            setNewFileName('')
-                          }}>
+                          <ContextMenuItem onClick={() => openCreateFileDialog('local')}>
                             <File className="mr-2 h-4 w-4 text-muted-foreground" />
                             <span>{t('sftp_new_file')}</span>
                           </ContextMenuItem>
@@ -9165,11 +9275,7 @@ export function SftpPanel() {
                       setNewFolderName('')
                       setShowCreateFolder(true)
                     }}
-                    onNewFile={() => {
-                      setCreateFileSide('remote')
-                      setNewFileName('')
-                      setShowCreateFile(true)
-                    }}
+                    onNewFile={() => openCreateFileDialog('remote')}
                     onSelectAll={handleSelectAllRemote}
                     onTransfer={() => {
                       if (sftpPaneMode !== 'dual') return
@@ -9949,11 +10055,7 @@ export function SftpPanel() {
                             <span className="whitespace-nowrap">{t('sftp_new_folder')}</span>
                             <ContextMenuShortcut>Ctrl+Shift+N</ContextMenuShortcut>
                           </ContextMenuItem>
-                          <ContextMenuItem onClick={() => {
-                            setCreateFileSide('remote')
-                            setShowCreateFile(true)
-                            setNewFileName('')
-                          }}>
+                          <ContextMenuItem onClick={() => openCreateFileDialog('remote')}>
                             <File className="mr-2 h-4 w-4 text-muted-foreground" />
                             <span>{t('sftp_new_file')}</span>
                           </ContextMenuItem>
@@ -10026,6 +10128,7 @@ export function SftpPanel() {
       {/* C. 新建文件夹 */}
       <ConfirmDialog
         open={showCreateFolder}
+        variant="default"
         title={t('sftp_create_folder_title')}
         description={t('sftp_create_folder_desc')}
         confirmText={t('sftp_create')}
@@ -10034,16 +10137,25 @@ export function SftpPanel() {
         onCancel={() => {
           setShowCreateFolder(false)
           setNewFolderName('')
+          setCreateDialogError(null)
         }}
       >
         <Input
           type="text"
           value={newFolderName}
-          onChange={(e) => setNewFolderName(e.target.value)}
+          onChange={(e) => {
+            setNewFolderName(e.target.value)
+            if (createDialogError) setCreateDialogError(null)
+          }}
           className="mt-2 text-xs"
           placeholder={t('sftp_input_folder_placeholder')}
           autoFocus
         />
+        {createDialogError && (
+          <p className="mt-1.5 text-xs text-destructive" role="alert">
+            {createDialogError}
+          </p>
+        )}
       </ConfirmDialog>
 
       {/* C2. 关闭（断开）服务器标签二次确认（勾选「不再提醒」后直接断开） */}
@@ -10067,6 +10179,7 @@ export function SftpPanel() {
       {/* D. 新建文件 */}
       <ConfirmDialog
         open={showCreateFile}
+        variant="default"
         title={t('sftp_create_file_title')}
         description={t('sftp_create_file_desc')}
         confirmText={t('sftp_create_file_confirm')}
@@ -10075,16 +10188,26 @@ export function SftpPanel() {
         onCancel={() => {
           setShowCreateFile(false)
           setNewFileName('')
+          setCreateDialogError(null)
         }}
       >
         <Input
+          ref={createFileInputRef}
           type="text"
           value={newFileName}
-          onChange={(e) => setNewFileName(e.target.value)}
+          onChange={(e) => {
+            setNewFileName(e.target.value)
+            if (createDialogError) setCreateDialogError(null)
+          }}
           className="mt-2 text-xs"
           placeholder={t('sftp_create_file_placeholder')}
           autoFocus
         />
+        {createDialogError && (
+          <p className="mt-1.5 text-xs text-destructive" role="alert">
+            {createDialogError}
+          </p>
+        )}
       </ConfirmDialog>
 
       {/* E0. 关闭文件查看器时的未保存确认（替代 window.confirm） */}
@@ -11144,6 +11267,7 @@ export function SftpPanel() {
       {/* U2: 自定义预约延迟传输秒数弹窗 */}
       <ConfirmDialog
         open={customScheduleState.open}
+        variant="default"
         onCancel={() => {
           setCustomScheduleState((prev) => ({ ...prev, open: false }))
         }}

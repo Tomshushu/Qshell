@@ -44,6 +44,7 @@ export function DockerComposeImportDialog({
   return (
     <ConfirmDialog
       open={open}
+      variant="default"
       title={t("dk_compose_import")}
       description={t("dk_compose_import_desc")}
       confirmLabel={t("dk_compose_import_confirm")}
@@ -60,7 +61,8 @@ export function DockerComposeImportDialog({
               {t("dk_compose_import_dirs")}
             </label>
             <textarea
-              className="w-full h-24 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:ring-1 focus:ring-ring resize-none"
+              autoFocus
+              className="w-full h-24 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-mono outline-none focus:border-ring focus:ring-2 focus:ring-ring/25 resize-none"
               placeholder={"/opt/stacks/myapp\n/srv/legacy-stack"}
               value={importDialog.dirsText}
               disabled={importDialog.scanning || importDialog.importing}

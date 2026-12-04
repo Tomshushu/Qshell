@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import {
   HardDrive,
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { SftpBookmarkDropdown, ViewModeDropdown } from '@/components/sftp/sftp-dropdowns'
+import { selectFileNameStem } from '@/components/sftp/sftp-utils'
 import { useAppStore } from '@/store'
 import { useSettingsDialogStore } from '@/store/settings-dialog-store'
 import type { SftpViewMode } from '@/types'
@@ -133,6 +135,22 @@ export function FileToolbar({
   onStopExternalEdit,
   t,
 }: FileToolbarProps) {
+  const newItemInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!showNewItem) return
+    const timer = setTimeout(() => {
+      const el = newItemInputRef.current
+      if (!el) return
+      el.focus()
+      // 新建文件默认预填了 .txt 后缀时，选中主文件名方便直接覆盖输入
+      if (newItemType === 'file' && el.value) {
+        selectFileNameStem(el)
+      }
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [showNewItem, newItemType])
+
   return (
     <>
       {/* Toolbar */}
@@ -305,13 +323,19 @@ export function FileToolbar({
             {newItemType === 'dir' ? `${t('fs_new_folder')}:` : `${t('fs_new_file')}:`}
           </span>
           <Input
+            ref={newItemInputRef}
             value={newItemName}
             onChange={(e) => setNewItemName(e.target.value)}
             placeholder={t('fs_new_name_placeholder')}
             className="h-8 text-sm w-56"
             onKeyDown={(e) => {
-              if (e.key === 'Enter') onNewItemConfirm()
-              if (e.key === 'Escape') onNewItemCancel()
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                if (newItemName.trim()) onNewItemConfirm()
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                onNewItemCancel()
+              }
             }}
             autoFocus
           />
