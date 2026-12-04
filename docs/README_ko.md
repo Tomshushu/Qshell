@@ -16,8 +16,8 @@
   <a href="./README_ko.md"><b>한국어</b></a>
 </p>
 
-[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.23-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
-[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.23-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
+[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.24-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
+[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.24-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
 [![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
@@ -187,11 +187,11 @@ graph TB
 
 | 운영체제 | 아키텍처 | 형식 | 고속 다운로드 (Gitee) | 글로벌 릴리스 (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Windows** | x86_64 / x64 | `.exe` (NSIS) | [⚡ exe 설치 파일](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
-| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
-| **macOS** | Apple Silicon (포터블) | `.app.tar.gz` | [⚡ aarch64 tar.gz](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
-| **Linux** | x86_64 / amd64 | `.AppImage` (포터블) | [⚡ AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
-| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (deb 패키지) | [⚡ deb 패키지](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.23/Qshell_1.0.23_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.23) |
+| **Windows** | x86_64 / x64 | `.exe` (NSIS) | [⚡ exe 설치 파일](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
+| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
+| **macOS** | Apple Silicon (포터블) | `.app.tar.gz` | [⚡ aarch64 tar.gz](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
+| **Linux** | x86_64 / amd64 | `.AppImage` (포터블) | [⚡ AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
+| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (deb 패키지) | [⚡ deb 패키지](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
 
 > 🔄 **무중단 자동 OTA 업데이트**: 이미 Qshell이 설치되어 있다면 별도 수동 재설치 없이 [설정] -> [업데이트 확인]을 통해 최적 경로에서 차분 업데이트를 받을 수 있습니다.
 
