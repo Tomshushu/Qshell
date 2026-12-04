@@ -294,12 +294,24 @@ export function LaunchActionHandler() {
                   {t('launch_transfer_remote_dir')}
                 </label>
                 <Input
+                  autoFocus
                   value={pendingTransfer.remoteDir}
                   onChange={(e) =>
                     setPendingTransfer((prev) =>
                       prev ? { ...prev, remoteDir: e.target.value } : null,
                     )
                   }
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === 'Enter' &&
+                      !e.nativeEvent.isComposing &&
+                      pendingTransfer?.targetServerId &&
+                      !submittingTransfer
+                    ) {
+                      e.preventDefault()
+                      void confirmTransferUpload()
+                    }
+                  }}
                   className="h-8 text-xs font-mono"
                 />
               </div>

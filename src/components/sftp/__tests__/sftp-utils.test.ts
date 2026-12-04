@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest'
 import {
   joinPath,
   validateFileName,
+  resolveEntryNameConflict,
   generateDuplicateName,
+  getDefaultNewFileName,
+  selectFileNameStem,
   getSyncPathFromRoot,
   parsePermissions,
   getOctalMode,
@@ -375,6 +378,165 @@ describe('sftp-utils', () => {
       expect(results[1].ok).toBe(false)
       expect((results[1].error as Error).message).toBe('Boom')
       expect(results[2]).toEqual({ ok: true, value: 'OK2', index: 2 })
+    })
+  })
+
+  describe('resolveEntryNameConflict', () => {
+    const entries = [
+      { name: 'cs', path: '/data/cs', isDirectory: true },
+      { name: 'notes.txt', path: '/data/notes.txt', isDirectory: false },
+      { name: 'README', path: '/data/README', isDirectory: false },
+    ]
+
+    it('blocks creating a file when a folder with the same name exists', () => {
+      const res = resolveEntryNameConflict({
+        entries,
+        targetName: 'cs',
+        targetIsDirectory: false,
+        action: 'create',
+        location: '/data',
+        t,
+      })
+      expect(res).toMatchObject({
+        kind: 'file-blocked-by-folder',
+        blocking: true,
+        message: 'sftp_create_file_folder_exists',
+      })
+    })
+
+    it('allows creating a file with an extension alongside a same-stem folder', () => {
+      const res = resolveEntryNameConflict({
+        entries,
+        targetName: 'cs.txt',
+        targetIsDirectory: false,
+        action: 'create',
+        location: '/data',
+        t,
+      })
+      expect(res).toBeNull()
+    })
+
+    it('prompts overwrite only when creating a file over an existing file', () => {
+      const res = resolveEntryNameConflict({
+        entries,
+        targetName: 'README',
+        targetIsDirectory: false,
+        action: 'create',
+        location: '/data',
+        t,
+      })
+      expect(res).toMatchObject({
+        kind: 'file-overwrite',
+        blocking: false,
+        title: 'sftp_create_file_overwrite_title',
+        message: 'sftp_create_file_overwrite_desc',
+      })
+    })
+
+    it('distinguishes folder vs file conflicts when creating a folder', () => {
+      const folderConflict = resolveEntryNameConflict({
+        entries,
+        targetName: 'cs',
+        targetIsDirectory: true,
+        action: 'create',
+        location: '/data',
+        t,
+      })
+      expect(folderConflict).toMatchObject({
+        kind: 'folder-exists',
+        blocking: true,
+        message: 'sftp_create_folder_exists',
+      })
+
+      const fileConflict = resolveEntryNameConflict({
+        entries,
+        targetName: 'README',
+        targetIsDirectory: true,
+        action: 'create',
+        location: '/data',
+        t,
+      })
+      expect(fileConflict).toMatchObject({
+        kind: 'folder-blocked-by-file',
+        blocking: true,
+        message: 'sftp_create_folder_file_exists',
+      })
+    })
+
+    it('blocks cross-type rename conflicts and prompts for same-type overwrites', () => {
+      const fileToFolder = resolveEntryNameConflict({
+        entries,
+        targetName: 'cs',
+        targetIsDirectory: false,
+        action: 'rename',
+        location: '/data',
+        t,
+        excludePath: '/data/notes.txt',
+      })
+      expect(fileToFolder).toMatchObject({
+        kind: 'rename-type-conflict',
+        blocking: true,
+        message: 'sftp_rename_type_conflict',
+      })
+
+      const fileToFile = resolveEntryNameConflict({
+        entries,
+        targetName: 'README',
+        targetIsDirectory: false,
+        action: 'rename',
+        location: '/data',
+        t,
+        excludePath: '/data/notes.txt',
+      })
+      expect(fileToFile).toMatchObject({
+        kind: 'rename-overwrite',
+        blocking: false,
+      })
+    })
+
+    it('handles case-insensitive local checks while allowing case-only self rename', () => {
+      const caseCreateConflict = resolveEntryNameConflict({
+        entries,
+        targetName: 'CS',
+        targetIsDirectory: false,
+        action: 'create',
+        location: '/data',
+        t,
+        ignoreCase: true,
+      })
+      expect(caseCreateConflict?.kind).toBe('file-blocked-by-folder')
+
+      const caseOnlySelfRename = resolveEntryNameConflict({
+        entries,
+        targetName: 'CS',
+        targetIsDirectory: true,
+        action: 'rename',
+        location: '/data',
+        t,
+        excludePath: '/data/cs',
+        ignoreCase: true,
+      })
+      expect(caseOnlySelfRename).toBeNull()
+    })
+  })
+
+  describe('getDefaultNewFileName & selectFileNameStem', () => {
+    it('defaults to new-file.txt when unused and increments when taken', () => {
+      expect(getDefaultNewFileName([{ name: 'cs' }])).toBe('new-file.txt')
+      expect(
+        getDefaultNewFileName([
+          { name: 'new-file.txt' },
+          { name: 'new-file(1).txt' },
+        ]),
+      ).toBe('new-file(2).txt')
+    })
+
+    it('selects stem before .txt extension so typing replaces only the filename stem', () => {
+      const input = document.createElement('input')
+      input.value = 'new-file.txt'
+      selectFileNameStem(input)
+      expect(input.selectionStart).toBe(0)
+      expect(input.selectionEnd).toBe(8)
     })
   })
 })
