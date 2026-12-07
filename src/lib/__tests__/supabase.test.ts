@@ -9,9 +9,15 @@ import {
   CUSTOM_SUPABASE_URL_KEY,
   CUSTOM_SUPABASE_ANON_KEY,
 } from '@/lib/supabase'
+import {
+  clearSecretVaultMemory,
+  getSecret,
+  VAULT_KEY_SUPABASE_ANON_KEY,
+} from '@/lib/secret-vault'
 
 describe('Supabase Client Configuration & Security', () => {
   beforeEach(() => {
+    clearSecretVaultMemory()
     localStorage.clear()
     resetCustomSupabaseConfig()
   })
@@ -26,7 +32,8 @@ describe('Supabase Client Configuration & Security', () => {
     setCustomSupabaseConfig('https://my-self-hosted.supabase.co', 'my-custom-anon-key')
 
     expect(localStorage.getItem(CUSTOM_SUPABASE_URL_KEY)).toBe('https://my-self-hosted.supabase.co')
-    expect(localStorage.getItem(CUSTOM_SUPABASE_ANON_KEY)).toBe('my-custom-anon-key')
+    expect(localStorage.getItem(CUSTOM_SUPABASE_ANON_KEY)).toBeNull()
+    expect(getSecret(VAULT_KEY_SUPABASE_ANON_KEY)).toBe('my-custom-anon-key')
 
     const config = getSupabaseConfig()
     expect(config.isCustom).toBe(true)

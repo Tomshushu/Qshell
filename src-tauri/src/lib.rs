@@ -86,7 +86,6 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -497,6 +496,11 @@ pub fn run() {
             commands::files::files_diagnose_sftp,
             commands::files::files_get_system_roots,
             commands::files::files_list_local_directory,
+            commands::files::files_local_mkdir,
+            commands::files::files_local_rename,
+            commands::files::files_local_remove,
+            commands::files::files_local_read_chunk,
+            commands::files::files_local_stat,
             commands::files::files_scan_directory_tree,
             commands::files::files_extract_archive,
             commands::files::files_install_extraction_tool,
@@ -506,6 +510,7 @@ pub fn run() {
             commands::files::files_list_active_external_edits,
             // 系统打开器（绕开 shell 插件 open 的 URL scope 限制）
             commands::open::open_path,
+            commands::oauth::oauth_prepare_login,
             commands::files::files_get_quick_access,
             // Docker
             commands::docker::docker_ps,
@@ -676,6 +681,11 @@ pub fn run() {
             commands::desktop_integration::app_take_pending_launch_actions,
             commands::desktop_integration::desktop_integration_status,
             commands::desktop_integration::desktop_integration_set_context_menu,
+            // 通用加密凭据密库（AES-256-GCM）
+            commands::vault::vault_get_all,
+            commands::vault::vault_set,
+            commands::vault::vault_set_many,
+            commands::vault::vault_delete,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

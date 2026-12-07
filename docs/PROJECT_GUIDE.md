@@ -27,9 +27,10 @@ Qshell 是一款桌面端 SSH 运维工具（Tauri 2 打包），核心能力：
 
 ```bash
 npm install          # 安装依赖
-npm run tauri dev    # 本地开发（前端 vite + Rust 后端）
+npm run dev:tauri    # 本地开发（前端 vite + Rust 后端）
+npm run check:ipc    # 前后端 IPC 命令契约检查
 npm run build        # check:undefined + tsc + vite build（前端产物）
-npm run tauri build  # 打包桌面应用
+npm run build:tauri  # 打包桌面应用
 npm test             # vitest 全量
 npx tsc --noEmit -p tsconfig.app.json   # 类型检查（见 §7 注意事项）
 ```
@@ -122,7 +123,7 @@ src-tauri/src/
 
 ## 6. 测试
 
-- `npm test` 跑全量；当前基线 **148 文件 / 1507 用例全绿**
+- `npm test` 跑全量；当前基线 **150 文件 / 1523+ 用例全绿**
 - 测试分布：utils（codec/path-utils）、store（split-integration/sync-store）、services（reconnect/ssh-connection-state/telemetry）、组件（terminal、dialog、viewer 类）
 - 新功能请至少覆盖 utils 级单测；组件测试用 vitest + jsdom（已有大量范例可抄）
 

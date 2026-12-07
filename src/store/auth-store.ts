@@ -8,6 +8,7 @@ import {
   type User,
   type Session,
 } from '@/lib/supabase'
+import { hydrateSecretVault } from '@/lib/secret-vault'
 import { isTauri } from '@/services/api'
 import { useTransferQueueStore } from '@/store/transfer-queue-store'
 import { translate } from '@/i18n'
@@ -54,6 +55,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   closeAuthDialog: () => set({ isAuthDialogOpen: false }),
 
   init: async () => {
+    await hydrateSecretVault()
     const config = getSupabaseConfig()
     set({
       isConfigured: config.isConfigured,
@@ -258,6 +260,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     set({ isLoading: true })
     try {
+      if (isTauri) {
+        const { invoke } = await import('@tauri-apps/api/core')
+        await invoke('oauth_prepare_login')
+      }
       const redirectUrl = isTauri ? 'http://127.0.0.1:45678/callback' : window.location.origin
 
       const { data, error } = await client.auth.signInWithOAuth({

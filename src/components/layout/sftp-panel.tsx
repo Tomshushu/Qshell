@@ -16,15 +16,14 @@ import {
   ContextMenuShortcut
 } from '@/components/ui/context-menu'
 import {
-  mkdir as mkdirLocal,
-  rename as renameLocal,
-  remove as removeLocal,
-  writeTextFile as writeLocal,
-  readTextFile as readTextFileLocal,
-  readFile as readFileLocal,
-  open as openLocalFile,
-  SeekMode,
-} from '@tauri-apps/plugin-fs'
+  mkdirLocal,
+  renameLocal,
+  removeLocal,
+  writeAppTextFile as writeLocal,
+  readAppTextFile as readTextFileLocal,
+  readAppBinaryFile as readFileLocal,
+  readLocalFileChunk,
+} from '@/lib/local-fs'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Kbd } from '@/components/ui/kbd'
@@ -227,25 +226,6 @@ import { readClipboardPath } from '@/lib/clipboard-path'
 
 const SFTP_MAX_TREE_NODES = 500
 const SFTP_BINARY_DIFF_THRESHOLD = 2 * 1024 * 1024 // 2MB: 以上自动启用分块二进制差异对比
-
-async function readLocalFileChunk(path: string, offset: number, len: number): Promise<Uint8Array> {
-  const handle = await openLocalFile(path, { read: true })
-  try {
-    if (offset > 0) {
-      await handle.seek(offset, SeekMode.Start)
-    }
-    const buf = new Uint8Array(len)
-    let totalRead = 0
-    while (totalRead < len) {
-      const n = await handle.read(buf.subarray(totalRead))
-      if (n === null || n === 0) break
-      totalRead += n
-    }
-    return totalRead === len ? buf : buf.slice(0, totalRead)
-  } finally {
-    await handle.close().catch(() => {})
-  }
-}
 
 function createRemoteChunkLoader(serverId: string, filePath: string): (offset: number, len: number) => Promise<Uint8Array> {
   return async (offset: number, len: number) => {
@@ -1547,7 +1527,7 @@ export function SftpPanel() {
               URL.revokeObjectURL(viewerObjectUrlRef.current)
               viewerObjectUrlRef.current = null
             }
-            const blob = new Blob([bytes], { type: mime })
+            const blob = new Blob([bytes as BlobPart], { type: mime })
             const url = URL.createObjectURL(blob)
             viewerObjectUrlRef.current = url
             updateIfMine({ loading: false, mediaSrc: url })

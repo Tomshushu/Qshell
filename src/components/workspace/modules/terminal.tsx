@@ -166,19 +166,19 @@ import {
 } from "@/lib/session-recording";
 import {
   buildDefaultSavePath,
+  readAppBinaryFile,
   resolveRecordingDirectory,
   writeAppBinaryFile,
   writeAppTextFile,
 } from "@/lib/app-paths";
+import { statLocalFile } from "@/lib/local-fs";
 
 import { useToast } from "@/components/ui/toast";
 import { playSound, SoundType } from "@/lib/sound";
 import { useShortcutStore } from "@/store/shortcut-store";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { writeFile } from "@tauri-apps/plugin-fs";
 import { join } from "@tauri-apps/api/path";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { readFile, stat } from "@tauri-apps/plugin-fs";
 import { invoke } from "@tauri-apps/api/core";
 import ZmodemModule from "zmodem.js";
 // Browser bundle augments the core with Browser.send_files/save_to_disk.
@@ -9717,7 +9717,7 @@ export function TerminalModule({
                         merged.set(p, offset);
                         offset += p.length;
                       }
-                      await writeFile(targetPath, merged);
+                      await writeAppBinaryFile(targetPath, merged);
                       toastRef.current.success(
                         t("zmodem_save_success", { name }),
                       );
@@ -9938,9 +9938,9 @@ export function TerminalModule({
       try {
         files = await Promise.all(
           paths.map(async (path) => {
-            const bytes = await readFile(path);
+            const bytes = await readAppBinaryFile(path);
             const name = path.split(/[\\/]/).pop() || "file";
-            return new File([bytes], name, { lastModified: Date.now() });
+            return new File([bytes as BlobPart], name, { lastModified: Date.now() });
           }),
         );
       } catch (error) {
@@ -10658,11 +10658,11 @@ export function TerminalModule({
     serialFileTransferActiveRef.current = true;
     try {
       await serialTextWriteQueues.get(sessionId)?.catch(() => undefined);
-      const metadata = await stat(path);
+      const metadata = await statLocalFile(path);
       if (!metadata.isFile) throw new Error(t("serial_file_regular_only"));
       if (metadata.size <= 0) throw new Error(t("serial_file_empty"));
       if (metadata.size > 256 * 1024 * 1024) throw new Error(t("serial_file_too_large"));
-      const bytes = await readFile(path);
+      const bytes = await readAppBinaryFile(path);
       if (isUnmountedRef.current) return false;
       const name = path.split(/[\\/]/).pop() || "file.bin";
       setSerialFileProgress({ name, sent: 0, total: bytes.byteLength });

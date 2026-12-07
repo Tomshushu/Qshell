@@ -18,8 +18,8 @@
 
 [![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.24-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
 [![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.24-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
-[![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
+[![React](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](../LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
@@ -128,7 +128,7 @@ Qshell은 **가볍고 민첩하며 안전한 올인원** 차세대 서버 관리
 
 ### 6. 🖥️ 멀티 프로토콜 자산 관리 및 유연한 인증
 - **다양한 프로토콜 지원**:
-  - **Linux / Unix**: SSH 터미널, SFTP 양방향 관리, 맞춤 테마;
+  - **Linux / Unix**: SSH 터미널, 로컬 셸, SFTP / FTP(S) 양방향 관리, VNC 원격 데스크톱, 맞춤 테마;
   - **시리얼/COM 포트**: 산업용 시리얼 디버깅 터미널(보드레이트, 데이터 비트, 패리티, 플로우 제어, HEX/ASCII, CRC, DTR/RTS 신호 모니터링) 및 Telnet;
   - **Windows 대상**: 시스템 기본 RDP 클라이언트 원클릭 호출;
   - **BMC 원격 관리**: Redfish over HTTPS를 통한 하드웨어 상태 확인 및 원격 전원 제어.
@@ -222,7 +222,7 @@ graph TB
 ## 🛠️ 로컬 개발 및 빌드 (Local Development)
 
 ### 1. 사전 요구 사항
-- **Node.js**: `>= 18.0.0`
+- **Node.js**: `>= 20.19.0` (Node.js 22 LTS 권장)
 - **Rust 도구 체인**: `rustc >= 1.80` 및 `cargo` ([rustup.rs](https://rustup.rs/))
 - **C++ 빌드 도구**:
   - Windows: Visual Studio C++ Build Tools & WebView2
@@ -247,6 +247,9 @@ npm run dev:tauri
 # Rust 코어 컴파일 검증
 cargo check --manifest-path src-tauri/Cargo.toml
 
+# Tauri IPC 계약 검증
+npm run check:ipc
+
 # TypeScript 정적 타입 검사
 npx tsc -b --noEmit
 
@@ -266,8 +269,9 @@ npm run build
 
 커뮤니티의 모든 피드백과 기여를 진심으로 환영합니다!
 - **이슈 등록**: 버그 제보나 기능 제안은 [이슈 템플릿](https://github.com/Tomshushu/Qshell/issues/new/choose)을 이용해 주세요.
-- **PR 제출**: 기여 전에 [**CONTRIBUTING.md**](../CONTRIBUTING.md) 문서를 참고해 주세요.
-- **릴리스 규약**: 메인테이너 릴리스 작업은 [**AGENTS.md**](../AGENTS.md) 지침을 엄격히 준수합니다.
+- **PR 제출**: 기여 전에 [**CONTRIBUTING.md**](../CONTRIBUTING.md) 및 [**CODE_OF_CONDUCT.md**](../CODE_OF_CONDUCT.md) 문서를 참고해 주세요.
+- **보안 제보**: 보안 취약점은 공개 이슈가 아닌 [**SECURITY.md**](../SECURITY.md) 안내 채널로 비공개 제보해 주세요.
+- **릴리스 규약**: 메인테이너 릴리스 작업은 [**RELEASE_GUIDE.md**](../RELEASE_GUIDE.md) 및 [**AGENTS.md**](../AGENTS.md) 지침을 엄격히 준수합니다.
 
 ---
 

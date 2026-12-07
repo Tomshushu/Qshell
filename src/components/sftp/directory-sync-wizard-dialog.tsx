@@ -37,7 +37,7 @@ import type { SyncFileItem } from "@/services/api/types";
 import { sshService } from "@/services/ssh-service";
 import { useAppStore } from "@/store";
 import { formatFileSize } from "@/components/workspace/modules/local-file-picker-utils";
-import { mkdir as mkdirLocal, remove as removeLocal } from "@tauri-apps/plugin-fs";
+import { mkdirLocal, removeLocal } from "@/lib/local-fs";
 import { useToast } from "@/components/ui/toast";
 
 export type SyncDirection = "source_to_target" | "target_to_source" | "bidirectional";

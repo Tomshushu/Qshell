@@ -18,8 +18,8 @@
 
 [![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.24-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
 [![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.24-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
-[![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
+[![React](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](../LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
@@ -229,7 +229,7 @@ Qshell 为各大主流操作系统提供了开箱即用的安装包与绿色便�
 如果你希望在本地运行或参与功能开发，请遵循以下步骤：
 
 ### 1. 前置依赖准备
-- **Node.js**：`>= 18.0.0`
+- **Node.js**：`>= 20.19.0`（推荐 **Node.js 22 LTS**，与 CI 一致）
 - **Rust 工具链**：`rustc >= 1.80` 与 `cargo`（[rustup.rs](https://rustup.rs/)）
 - **C++ 编译环境**：
   - Windows: Visual Studio C++ Build Tools & WebView2
@@ -255,6 +255,9 @@ npm run dev:tauri
 # 执行 Rust 编译检查
 cargo check --manifest-path src-tauri/Cargo.toml
 
+# 执行前后端 IPC 契约检查
+npm run check:ipc
+
 # 执行 TypeScript 静态类型检查
 npx tsc -b --noEmit
 
@@ -275,8 +278,9 @@ npm run build
 我们非常欢迎社区开发者为 Qshell 贡献代码或提出想法！
 
 - **提交 Issue**：报告 Bug 或提出新需求，请直接使用我们的 [Issue 模板](https://github.com/Tomshushu/Qshell/issues/new/choose)。
-- **提交 PR**：在发起代码合并请求前，请详细阅读 [**开源贡献指南 (CONTRIBUTING.md)**](../CONTRIBUTING.md)。
-- **发版标准**：核心维护者发版请严格遵守 [**固化发版流程规范 (AGENTS.md / GEMINI.md)**](../AGENTS.md)。
+- **提交 PR**：在发起代码合并请求前，请详细阅读 [**开源贡献指南 (CONTRIBUTING.md)**](../CONTRIBUTING.md) 与 [**行为准则 (CODE_OF_CONDUCT.md)**](../CODE_OF_CONDUCT.md)。
+- **安全披露**：发现安全漏洞请遵循 [**安全策略 (SECURITY.md)**](../SECURITY.md) 私密上报。
+- **发版标准**：核心维护者发版请严格遵守 [**发版指南 (RELEASE_GUIDE.md)**](../RELEASE_GUIDE.md) 与 [**AGENTS.md**](../AGENTS.md)。
 
 ---
 

@@ -27,6 +27,7 @@ pub mod processes;
 pub mod ports;
 pub mod network;
 pub mod open;
+pub mod oauth;
 pub mod logs;
 pub mod files;
 pub mod docker;
@@ -49,6 +50,7 @@ pub mod recording;
 pub mod mcp_client;
 pub mod tray;
 pub mod desktop_integration;
+pub mod vault;
 
 // ============================================================================
 // 公共辅助类型与函数

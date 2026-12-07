@@ -18,8 +18,8 @@
 
 [![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.24-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
 [![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.24-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
-[![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
+[![React](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](./LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
@@ -234,7 +234,7 @@ Qshell provides official binaries and portable packages across major operating s
 ## 🛠️ Local Development
 
 ### 1. Prerequisites
-- **Node.js**: `>= 18.0.0`
+- **Node.js**: `>= 20.19.0` (Node.js 22 LTS recommended)
 - **Rust Toolchain**: `rustc >= 1.80` and `cargo` ([rustup.rs](https://rustup.rs/))
 - **Build Tools**:
   - Windows: Visual Studio C++ Build Tools & WebView2
@@ -260,6 +260,9 @@ npm run dev:tauri
 # Rust core check
 cargo check --manifest-path src-tauri/Cargo.toml
 
+# Tauri IPC contract check
+npm run check:ipc
+
 # TypeScript static type check
 npx tsc -b --noEmit
 
@@ -279,8 +282,9 @@ npm run build
 
 We welcome contributions and feedback from the community!
 - **Issues**: Report bugs or submit feature requests using our [Issue Templates](https://github.com/Tomshushu/Qshell/issues/new/choose).
-- **Pull Requests**: Please review [**CONTRIBUTING.md**](./CONTRIBUTING.md) before submitting.
-- **Release Protocol**: Strict compliance with [**AGENTS.md**](./AGENTS.md) is enforced for release engineering.
+- **Pull Requests**: Please review [**CONTRIBUTING.md**](./CONTRIBUTING.md) and [**CODE_OF_CONDUCT.md**](./CODE_OF_CONDUCT.md) before submitting.
+- **Security**: Please report vulnerabilities privately per [**SECURITY.md**](./SECURITY.md).
+- **Release Protocol**: Strict compliance with [**RELEASE_GUIDE.md**](./RELEASE_GUIDE.md) and [**AGENTS.md**](./AGENTS.md) is enforced for maintainers.
 
 ---
 

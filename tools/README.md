@@ -16,3 +16,6 @@
 | **`check-ipc-contract.mjs`** | 静态校验前端调用的 Tauri IPC 命令是否均已在 Rust 侧注册 | CI 门禁 / 调整前后端 IPC 命令后执行 |
 | **`build-win-zip.mjs`** | 将 Windows NSIS 打包产物制作成便于免安装便携使用的 ZIP 包 | Windows 打包时生成便携包 |
 | **`gen-dmg-bg.py` / `gen-nsis-bg.py`** | 生成 macOS DMG 安装背景图与 Windows NSIS 安装向导横幅背景 | UI 视觉与安装向导品牌定制 |
+| **`bmc-mock/`** | 本地 Redfish/BMC 模拟服务端与测试证书（仅用于本地调试，非生产凭据） | 开发调试 BMC 电源/传感器面板时启动 |
+| **`mock-servers/`** | 本地 SSH/SFTP 模拟服务端配置与非生产测试夹具（`certs/` 内均为虚拟密钥） | 本地协议与证书认证集成测试 |
+| **`stress/`** | SSH 连接池与压测辅助脚本 | 性能与稳定性压测验证 |

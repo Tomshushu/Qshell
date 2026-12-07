@@ -23,6 +23,18 @@ import { useShortcutStore } from '@/store/shortcut-store'
 import { useUpdaterStore, type PreferredMirror } from '@/store/updater-store'
 import { loadLegacyBookmarks } from '@/store/slices/sftp-slice'
 import { translate } from '@/i18n'
+import {
+  getSecret,
+  setSecret,
+  deleteSecret,
+  hydrateSecretVault,
+  VAULT_KEY_GITEE_TOKEN,
+  VAULT_KEY_GITHUB_TOKEN,
+  VAULT_KEY_MASTER_PASSWORD,
+  VAULT_KEY_AI_SETTINGS_API_KEY,
+  aiProviderVaultKey,
+} from '@/lib/secret-vault'
+import { registerAutoSyncHandler } from '@/lib/auto-sync-bus'
 import type { Server, ServerGroup, LogBookmark } from '@/types'
 import type {
   SshKey,
@@ -364,6 +376,18 @@ function computeConfigFingerprint(
   return JSON.stringify({ s: normServers, g: normGroups, k: normKeys, ap: normProfiles })
 }
 
+const AUTO_SYNC_DEBOUNCE_MS = 2500
+let autoSyncTimer: ReturnType<typeof setTimeout> | null = null
+let autoSyncSuppressed = false
+let unsubscribeMutationListener: (() => void) | null = null
+
+function clearPendingAutoSync() {
+  if (autoSyncTimer) {
+    clearTimeout(autoSyncTimer)
+    autoSyncTimer = null
+  }
+}
+
 export const useSyncStore = create<SyncState>((set, get) => ({
   provider: 'gitee',
   giteeToken: '',
@@ -390,6 +414,18 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   closeSyncDialog: () => set({ isSyncDialogOpen: false }),
 
   init: async () => {
+    await hydrateSecretVault()
+
+    if (!unsubscribeMutationListener) {
+      unsubscribeMutationListener =
+        sshService.onDataMutated?.((source) => {
+          get().triggerAutoSync(source)
+        }) ?? null
+    }
+    registerAutoSyncHandler((source) => {
+      get().triggerAutoSync(source)
+    })
+
     let savedProvider: SyncProvider = 'gitee'
     try {
       const p = localStorage.getItem(SYNC_PROVIDER_STORAGE_KEY)
@@ -400,11 +436,22 @@ export const useSyncStore = create<SyncState>((set, get) => ({
       /* ignore */
     }
 
-    const savedGiteeToken = getSavedItem(GITEE_TOKEN_STORAGE_KEY)
-    const savedGitHubToken = getSavedItem(GITHUB_TOKEN_STORAGE_KEY)
+    const readMigratedSecret = (vaultKey: string, legacyStorageKey: string): string => {
+      const fromVault = getSecret(vaultKey).trim()
+      if (fromVault) return fromVault
+      const legacy = getSavedItem(legacyStorageKey)
+      if (legacy) {
+        setSecret(vaultKey, legacy)
+        removeSavedItem(legacyStorageKey)
+      }
+      return legacy
+    }
+
+    const savedGiteeToken = readMigratedSecret(VAULT_KEY_GITEE_TOKEN, GITEE_TOKEN_STORAGE_KEY)
+    const savedGitHubToken = readMigratedSecret(VAULT_KEY_GITHUB_TOKEN, GITHUB_TOKEN_STORAGE_KEY)
     const savedGiteeSyncTime = getSavedItem(GITEE_LAST_SYNC_STORAGE_KEY) || null
     const savedGitHubSyncTime = getSavedItem(GITHUB_LAST_SYNC_STORAGE_KEY) || null
-    const savedMasterPassword = getSavedItem(MASTER_PASSWORD_STORAGE_KEY)
+    const savedMasterPassword = readMigratedSecret(VAULT_KEY_MASTER_PASSWORD, MASTER_PASSWORD_STORAGE_KEY)
     let savedAutoSync = true
     try {
       const a = localStorage.getItem(AUTO_SYNC_STORAGE_KEY)
@@ -493,7 +540,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
       const res = await giteeAdapter.verifyGiteeToken(trimmed)
       set({ isSyncing: false })
       if (res.success && res.user) {
-        setSavedItem(GITEE_TOKEN_STORAGE_KEY, trimmed)
+        setSecret(VAULT_KEY_GITEE_TOKEN, trimmed)
+        removeSavedItem(GITEE_TOKEN_STORAGE_KEY)
         set({
           giteeToken: trimmed,
           giteeUser: res.user,
@@ -514,7 +562,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
       const res = await githubAdapter.verifyGitHubToken(trimmed)
       set({ isSyncing: false })
       if (res.success && res.user) {
-        setSavedItem(GITHUB_TOKEN_STORAGE_KEY, trimmed)
+        setSecret(VAULT_KEY_GITHUB_TOKEN, trimmed)
+        removeSavedItem(GITHUB_TOKEN_STORAGE_KEY)
         set({
           githubToken: trimmed,
           githubUser: res.user,
@@ -536,7 +585,11 @@ export const useSyncStore = create<SyncState>((set, get) => ({
 
   clearToken: (targetProvider?: SyncProvider) => {
     const prov = targetProvider || get().provider
+    if (prov === get().provider) {
+      clearPendingAutoSync()
+    }
     if (prov === 'gitee') {
+      deleteSecret(VAULT_KEY_GITEE_TOKEN)
       removeSavedItem(GITEE_TOKEN_STORAGE_KEY)
       set({
         giteeToken: '',
@@ -551,6 +604,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
           : {}),
       })
     } else {
+      deleteSecret(VAULT_KEY_GITHUB_TOKEN)
       removeSavedItem(GITHUB_TOKEN_STORAGE_KEY)
       set({
         githubToken: '',
@@ -569,11 +623,14 @@ export const useSyncStore = create<SyncState>((set, get) => ({
 
   setMasterPassword: (pwd: string) => {
     const trimmed = pwd.trim()
-    setSavedItem(MASTER_PASSWORD_STORAGE_KEY, trimmed)
+    setSecret(VAULT_KEY_MASTER_PASSWORD, trimmed)
+    removeSavedItem(MASTER_PASSWORD_STORAGE_KEY)
     set({ masterPassword: trimmed })
   },
 
   clearMasterPassword: () => {
+    clearPendingAutoSync()
+    deleteSecret(VAULT_KEY_MASTER_PASSWORD)
     removeSavedItem(MASTER_PASSWORD_STORAGE_KEY)
     set({ masterPassword: '' })
   },
@@ -590,10 +647,38 @@ export const useSyncStore = create<SyncState>((set, get) => ({
 
   setAutoSync: (enabled: boolean) => {
     setSavedItem(AUTO_SYNC_STORAGE_KEY, String(enabled))
+    if (!enabled) {
+      clearPendingAutoSync()
+    }
     set({ autoSync: enabled })
   },
 
-  triggerAutoSync: () => {},
+  triggerAutoSync: (source?: string) => {
+    if (autoSyncSuppressed) return
+    const { autoSync, currentToken, currentUser, masterPassword } = get()
+    if (!autoSync || !currentToken || !currentUser || !masterPassword?.trim()) {
+      return
+    }
+    clearPendingAutoSync()
+    autoSyncTimer = setTimeout(() => {
+      autoSyncTimer = null
+      if (autoSyncSuppressed) return
+      const state = get()
+      if (
+        !state.autoSync ||
+        !state.currentToken ||
+        !state.currentUser ||
+        !state.masterPassword?.trim()
+      ) {
+        return
+      }
+      if (state.isSyncing) {
+        state.triggerAutoSync(source)
+        return
+      }
+      void state.backup()
+    }, AUTO_SYNC_DEBOUNCE_MS)
+  },
 
   checkStartupSync: async () => {
     const { provider, currentToken, currentUser, masterPassword, autoSync, isSyncing, lastSyncTime } = get()
@@ -686,6 +771,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
       return { success: false, error: translate('sync_err_set_pwd_first') }
     }
 
+    clearPendingAutoSync()
     set({ isSyncing: true, lastSyncResult: null })
 
     try {
@@ -939,12 +1025,39 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         ...(appState.pathBookmarks || {}),
       }
 
-      // 兼容读写：ai-store 实际使用 *_v1 键，同时保留无 _v1  legacy 键读取兼容
-      let aiSettings = readFirstJsonStorage<unknown>(['qshell_ai_settings_v1', 'qshell_ai_settings'])
-      let aiConfiguredProviders = readFirstJsonStorage<unknown[]>([
+      // 兼容读写：ai-store 实际使用 *_v1 键，apiKey 由密库或内存 Zustand Store 补全
+      let aiSettings = readFirstJsonStorage<Record<string, unknown>>([
+        'qshell_ai_settings_v1',
+        'qshell_ai_settings',
+      ])
+      const liveAiState = useAIStore.getState()
+      if (aiSettings && typeof aiSettings === 'object') {
+        const currentApiKey = typeof aiSettings.apiKey === 'string' ? aiSettings.apiKey.trim() : ''
+        if (!currentApiKey) {
+          const resolvedKey =
+            getSecret(VAULT_KEY_AI_SETTINGS_API_KEY) || liveAiState.settings.apiKey || ''
+          if (resolvedKey) {
+            aiSettings = { ...aiSettings, apiKey: resolvedKey }
+          }
+        }
+      }
+      let aiConfiguredProviders = readFirstJsonStorage<Array<Record<string, unknown>>>([
         'qshell_ai_configured_providers_v1',
         'qshell_ai_configured_providers',
       ])
+      if (Array.isArray(aiConfiguredProviders)) {
+        aiConfiguredProviders = aiConfiguredProviders.map((item) => {
+          if (!item || typeof item !== 'object') return item
+          const itemKey = typeof item.apiKey === 'string' ? item.apiKey.trim() : ''
+          if (itemKey) return item
+          const itemId = typeof item.id === 'string' ? item.id : ''
+          const fromVault = itemId ? getSecret(aiProviderVaultKey(itemId)) : ''
+          const fromLive =
+            liveAiState.configuredProviders.find((p) => p.id === itemId)?.apiKey || ''
+          const resolvedKey = fromVault || fromLive
+          return resolvedKey ? { ...item, apiKey: resolvedKey } : item
+        })
+      }
       let aiMasterEnabled: boolean | undefined = undefined
       try {
         const masterRaw =
@@ -956,10 +1069,12 @@ export const useSyncStore = create<SyncState>((set, get) => ({
       }
       if (!syncPasswords) {
         if (aiSettings && typeof aiSettings === 'object') {
-          aiSettings = redactObjectSecrets(aiSettings)
+          aiSettings = redactObjectSecrets(aiSettings) as Record<string, unknown>
         }
         if (Array.isArray(aiConfiguredProviders)) {
-          aiConfiguredProviders = aiConfiguredProviders.map((item) => redactObjectSecrets(item))
+          aiConfiguredProviders = aiConfiguredProviders.map(
+            (item) => redactObjectSecrets(item) as Record<string, unknown>,
+          )
         }
       }
 
@@ -1110,6 +1225,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
       return { success: false, error: translate('sync_err_enter_pwd') }
     }
 
+    clearPendingAutoSync()
+    autoSyncSuppressed = true
     set({ isSyncing: true, lastSyncResult: null })
 
     try {
@@ -1529,20 +1646,35 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         } catch { /* ignore */ }
       }
       if (payload.aiSettings && typeof payload.aiSettings === 'object') {
-        writeJsonStorage('qshell_ai_settings_v1', payload.aiSettings)
-        writeJsonStorage('qshell_ai_settings', payload.aiSettings)
+        const restoredSettings = payload.aiSettings as Record<string, unknown>
+        const restoredApiKey =
+          typeof restoredSettings.apiKey === 'string' ? restoredSettings.apiKey : ''
+        setSecret(VAULT_KEY_AI_SETTINGS_API_KEY, restoredApiKey)
+        const sanitizedSettings = { ...restoredSettings, apiKey: '' }
+        writeJsonStorage('qshell_ai_settings_v1', sanitizedSettings)
+        writeJsonStorage('qshell_ai_settings', sanitizedSettings)
         useAIStore.setState((prev) => ({
           settings: {
             ...prev.settings,
-            ...(payload.aiSettings as Partial<typeof prev.settings>),
+            ...(restoredSettings as Partial<typeof prev.settings>),
           },
         }))
       }
       if (Array.isArray(payload.aiConfiguredProviders)) {
-        writeJsonStorage('qshell_ai_configured_providers_v1', payload.aiConfiguredProviders)
-        writeJsonStorage('qshell_ai_configured_providers', payload.aiConfiguredProviders)
+        const restoredProviders = payload.aiConfiguredProviders as Array<Record<string, unknown>>
+        const sanitizedProviders = restoredProviders.map((item) => {
+          if (!item || typeof item !== 'object') return item
+          const id = typeof item.id === 'string' ? item.id : ''
+          const key = typeof item.apiKey === 'string' ? item.apiKey : ''
+          if (id) {
+            setSecret(aiProviderVaultKey(id), key)
+          }
+          return { ...item, apiKey: '' }
+        })
+        writeJsonStorage('qshell_ai_configured_providers_v1', sanitizedProviders)
+        writeJsonStorage('qshell_ai_configured_providers', sanitizedProviders)
         useAIStore.setState({
-          configuredProviders: payload.aiConfiguredProviders as ReturnType<
+          configuredProviders: restoredProviders as unknown as ReturnType<
             typeof useAIStore.getState
           >['configuredProviders'],
         })
@@ -1699,6 +1831,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         lastSyncResult: { success: false, msg: errorMsg },
       })
       return { success: false, error: errorMsg }
+    } finally {
+      autoSyncSuppressed = false
     }
   },
 

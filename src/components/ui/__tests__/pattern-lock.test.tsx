@@ -16,7 +16,7 @@ describe("Pattern Lock (九点手势图案锁)", () => {
     expect(key).toBe("pattern:0-1-2-4-6-7-8");
 
     const hash = await hashAppLockPassword(key);
-    expect(hash).toHaveLength(64);
+    expect(hash).toMatch(/^pbkdf2-v1\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
 
     const isMatch = await verifyAppLockPassword(key, hash);
     expect(isMatch).toBe(true);

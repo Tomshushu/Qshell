@@ -5,6 +5,7 @@ import { useAppStore } from "@/store";
 import {
   hashAppLockPassword,
   verifyAppLockPassword,
+  isLegacyAppLockHash,
   patternToKey,
 } from "@/lib/app-lock";
 import { AppLockOverlay } from "./app-lock-overlay";
@@ -25,17 +26,64 @@ describe("Application Lock (App-Level Idle Security Lock)", () => {
   afterEach(cleanup);
 
   describe("Password hashing & verification", () => {
-    it("hashes and verifies password correctly", async () => {
+    it("hashes and verifies password with salted PBKDF2-SHA256", async () => {
       const password = "mySecretPassword123";
       const hash = await hashAppLockPassword(password);
+      const hash2 = await hashAppLockPassword(password);
       expect(typeof hash).toBe("string");
-      expect(hash.length).toBe(64); // SHA-256 hex is 64 chars
+      expect(hash).toMatch(/^pbkdf2-v1\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+      expect(hash2).not.toBe(hash); // random per-hash salt
+      expect(isLegacyAppLockHash(hash)).toBe(false);
 
       const isCorrect = await verifyAppLockPassword(password, hash);
       expect(isCorrect).toBe(true);
 
       const isWrong = await verifyAppLockPassword("wrongPassword", hash);
       expect(isWrong).toBe(false);
+    });
+
+    it("verifies legacy single-pass SHA-256 hashes for backward compatibility", async () => {
+      const data = new TextEncoder().encode("sw-ce-app-lock-v1:legacySecret");
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      const legacyHash = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      expect(isLegacyAppLockHash(legacyHash)).toBe(true);
+      expect(await verifyAppLockPassword("legacySecret", legacyHash)).toBe(true);
+      expect(await verifyAppLockPassword("wrongSecret", legacyHash)).toBe(false);
+    });
+
+    it("silently upgrades legacy SHA-256 hash to PBKDF2 on unlock", async () => {
+      const data = new TextEncoder().encode("sw-ce-app-lock-v1:migrateMe99");
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      const legacyHash = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      useAppStore.setState({
+        appLockEnabled: true,
+        appLockType: "password",
+        appLockPasswordHash: legacyHash,
+        isAppLocked: true,
+      });
+
+      render(
+        <I18nProvider>
+          <AppLockOverlay />
+        </I18nProvider>
+      );
+
+      const input = screen.getByPlaceholderText(/输入解锁密码以继续|Enter passcode to unlock/i);
+      const unlockBtn = screen.getByRole("button", { name: /解锁应用|Unlock Application/i });
+      fireEvent.change(input, { target: { value: "migrateMe99" } });
+      fireEvent.click(unlockBtn);
+
+      await waitFor(() => {
+        expect(useAppStore.getState().isAppLocked).toBe(false);
+        const updatedHash = useAppStore.getState().appLockPasswordHash;
+        expect(updatedHash).toMatch(/^pbkdf2-v1\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+      });
     });
   });
 
