@@ -3,8 +3,8 @@
 ## 🚨 CRITICAL RULE: Release Pipeline Code Protection (固化发版流程保护协议)
 
 > **⚠️ 严禁修改发版流程代码**
-> 本项目已打通并全量验证「云端全平台编译 ➔ Minisign数字签名 ➔ GitHub Release规范发布 ➔ 云端极速双通道同步至 Gitee Release ➔ 国内免翻墙极速直链注入 ➔ Gitee main 分支 `latest.json` 自动更新」的全自动闭环流程。
-> **该发版流程逻辑已全面定死固化，后续开发与维护中严禁修改任何相关代码！**
+> 本项目已打通「云端全平台编译 ➔ Minisign数字签名 ➔ GitHub Release规范发布 ➔ Gitee Release 同步分发 ➔ 国内加速直链与 `latest.json` 更新」发版流程。
+> **受保护发版流水线脚本逻辑已固化，后续常规开发与维护中严禁修改以下受保护文件！**
 
 ### 1. 受保护的文件清单 (FROZEN / PROTECTED FILES)
 以下文件属于受保护的核心发版基础设施，**任何情况下均不得修改、重命名或重构**：
@@ -20,5 +20,5 @@
    后续版本发版时，**不需要人工全程监控，也不需要修改任何发版代码**，只需按标准发版三步走：
    - 步骤 1：在 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 中递增对应版本号（如 `1.1.0`）；
    - 步骤 2：提交版本号更新 `git commit -am "release(vX.Y.Z): bump version"`；
-   - 步骤 3：创建附注标签并推送到远端 `git tag vX.Y.Z && git push origin main && git push origin vX.Y.Z && git push gitee main && git push gitee vX.Y.Z`。
-   云端即可全自动完成全平台编译、OTA 签名、Gitee 极速直传及 `latest.json` 更新。
+   - 步骤 3：创建**附注标签**（严禁轻量标签）并推送到远端 `git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin main && git push origin vX.Y.Z && git push gitee main && git push gitee vX.Y.Z`。
+   GitHub Actions `release.yml` 将自动完成全平台编译、OTA 签名与发布（Gitee Release 同步由 `.github/workflows/sync-gitee.yml` 手动触发或由维护者同步脚本完成）。

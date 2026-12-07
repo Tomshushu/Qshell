@@ -1420,6 +1420,127 @@ pub async fn files_list_local_directory(path: String) -> Result<String, String> 
         .map_err(|e| format!("Failed to list local directory: {}", e))?
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalFileStat {
+    pub is_file: bool,
+    pub is_directory: bool,
+    pub size: u64,
+}
+
+const MAX_LOCAL_CHUNK_BYTES: usize = 16 * 1024 * 1024;
+
+/// 在受控白名单路径规则下创建本地目录（阻止路径穿越与核心应用存储目录）
+#[tauri::command]
+pub async fn files_local_mkdir(path: String, recursive: Option<bool>) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let validated = super::app_paths::validate_local_file_path(&path)?;
+        if recursive.unwrap_or(false) {
+            std::fs::create_dir_all(&validated)
+        } else {
+            std::fs::create_dir(&validated)
+        }
+        .map_err(|e| format!("Failed to create directory: {}", e))
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))?
+}
+
+/// 在受控白名单路径规则下重命名/移动本地文件或目录
+#[tauri::command]
+pub async fn files_local_rename(old_path: String, new_path: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let validated_old = super::app_paths::validate_local_file_path(&old_path)?;
+        let validated_new = super::app_paths::validate_local_file_path(&new_path)?;
+        std::fs::rename(&validated_old, &validated_new)
+            .map_err(|e| format!("Failed to rename file: {}", e))
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))?
+}
+
+/// 在受控白名单路径规则下删除本地文件或目录（拒绝根目录与核心敏感路径）
+#[tauri::command]
+pub async fn files_local_remove(path: String, recursive: Option<bool>) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let validated = super::app_paths::validate_local_file_path(&path)?;
+        if validated.parent().is_none() {
+            return Err("Refusing to remove filesystem root path".to_string());
+        }
+        let meta = std::fs::symlink_metadata(&validated)
+            .map_err(|e| format!("Failed to inspect target: {}", e))?;
+        if meta.file_type().is_dir() {
+            if recursive.unwrap_or(false) {
+                std::fs::remove_dir_all(&validated)
+            } else {
+                std::fs::remove_dir(&validated)
+            }
+        } else {
+            std::fs::remove_file(&validated)
+        }
+        .map_err(|e| format!("Failed to remove target: {}", e))
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))?
+}
+
+/// 按偏移与字节上限分块读取本地文件（Hex 预览与二进制 Diff 专用）
+#[tauri::command]
+pub async fn files_local_read_chunk(
+    path: String,
+    offset: u64,
+    len: u32,
+) -> Result<tauri::ipc::Response, String> {
+    let bytes = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, String> {
+        use std::io::{Read, Seek, SeekFrom};
+        let validated = super::app_paths::validate_local_file_path(&path)?;
+        let requested = (len as usize).min(MAX_LOCAL_CHUNK_BYTES);
+        if requested == 0 {
+            return Ok(Vec::new());
+        }
+        let mut file = std::fs::File::open(&validated)
+            .map_err(|e| format!("Failed to open file: {}", e))?;
+        if offset > 0 {
+            file.seek(SeekFrom::Start(offset))
+                .map_err(|e| format!("Failed to seek file: {}", e))?;
+        }
+        let mut buf = vec![0u8; requested];
+        let mut total = 0usize;
+        while total < requested {
+            let n = file
+                .read(&mut buf[total..])
+                .map_err(|e| format!("Failed to read file chunk: {}", e))?;
+            if n == 0 {
+                break;
+            }
+            total += n;
+        }
+        buf.truncate(total);
+        Ok(buf)
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))??;
+
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// 读取本地路径的轻量文件属性（isFile / isDirectory / size）
+#[tauri::command]
+pub async fn files_local_stat(path: String) -> Result<LocalFileStat, String> {
+    tokio::task::spawn_blocking(move || -> Result<LocalFileStat, String> {
+        let validated = super::app_paths::validate_local_file_path(&path)?;
+        let meta = std::fs::metadata(&validated)
+            .map_err(|e| format!("Failed to stat file: {}", e))?;
+        Ok(LocalFileStat {
+            is_file: meta.is_file(),
+            is_directory: meta.is_dir(),
+            size: meta.len(),
+        })
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))?
+}
+
 /// 目录树扫描条目（用于目录差异比对与一键同步向导）
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -8982,62 +9103,8 @@ pub async fn files_start_external_edit(
     let editor_choice_for_log = editor_choice.clone();
     let local_path_for_spawn = local_path_str.clone();
     let open_res = tokio::task::spawn_blocking(move || match editor_choice.as_str() {
-        "code" => {
-            #[cfg(target_os = "windows")]
-            {
-                std::process::Command::new("cmd")
-                    .args(["/c", "code", &local_path_for_spawn])
-                    .spawn()
-            }
-            #[cfg(not(target_os = "windows"))]
-            {
-                std::process::Command::new("code")
-                    .arg(&local_path_for_spawn)
-                    .spawn()
-            }
-        }
-        "default" | "" => {
-            #[cfg(target_os = "windows")]
-            {
-                std::process::Command::new("cmd")
-                    .args(["/c", "start", "", &local_path_for_spawn])
-                    .spawn()
-            }
-            #[cfg(target_os = "macos")]
-            {
-                std::process::Command::new("open")
-                    .arg(&local_path_for_spawn)
-                    .spawn()
-            }
-            #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-            {
-                std::process::Command::new("xdg-open")
-                    .arg(&local_path_for_spawn)
-                    .spawn()
-            }
-        }
-        _ => {
-            // 白名单之外的取值不可达（上方已规范化为 "code"/"default"）；
-            // 保留兜底为系统默认关联程序，绝不执行调用方传入的任意命令。
-            #[cfg(target_os = "windows")]
-            {
-                std::process::Command::new("cmd")
-                    .args(["/c", "start", "", &local_path_for_spawn])
-                    .spawn()
-            }
-            #[cfg(target_os = "macos")]
-            {
-                std::process::Command::new("open")
-                    .arg(&local_path_for_spawn)
-                    .spawn()
-            }
-            #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-            {
-                std::process::Command::new("xdg-open")
-                    .arg(&local_path_for_spawn)
-                    .spawn()
-            }
-        }
+        "code" => crate::commands::open::open_in_vscode(&local_path_for_spawn),
+        _ => crate::commands::open::open_with_default_app(&local_path_for_spawn),
     })
     .await
     .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))
@@ -9155,6 +9222,27 @@ mod stage3_fix_tests {
         assert!(parse_modified_time_ms("08-11-26  02:30PM").is_some());
         assert!(parse_modified_time_ms("08-11-26 02:30AM").is_some());
         assert!(parse_modified_time_ms("").is_none());
+    }
+
+    #[test]
+    fn validate_local_file_path_blocks_traversal_and_sensitive_paths() {
+        use super::super::app_paths::validate_local_file_path;
+        assert!(validate_local_file_path("").is_err());
+        assert!(validate_local_file_path("relative/path.txt").is_err());
+        let parent_traversal = std::env::temp_dir().join("a").join("..").join("b.txt");
+        assert!(validate_local_file_path(&parent_traversal.to_string_lossy()).is_err());
+
+        let db_path = std::env::temp_dir().join("qshell.db");
+        assert!(validate_local_file_path(&db_path.to_string_lossy()).is_err());
+
+        let ssh_dir = std::env::temp_dir().join(".ssh").join("id_ed25519");
+        assert!(validate_local_file_path(&ssh_dir.to_string_lossy()).is_err());
+
+        let webview_dir = std::env::temp_dir().join("EBWebView").join("Local Storage");
+        assert!(validate_local_file_path(&webview_dir.to_string_lossy()).is_err());
+
+        let safe_path = std::env::temp_dir().join("qshell-safe-test.txt");
+        assert!(validate_local_file_path(&safe_path.to_string_lossy()).is_ok());
     }
 }
 

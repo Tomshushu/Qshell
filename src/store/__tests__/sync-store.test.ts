@@ -6,6 +6,14 @@ import {
   SYNC_PROVIDER_STORAGE_KEY,
   SYNC_TERMINAL_BACKGROUNDS_STORAGE_KEY,
 } from '../sync-store'
+import {
+  clearSecretVaultMemory,
+  getSecret,
+  VAULT_KEY_GITEE_TOKEN,
+  VAULT_KEY_GITHUB_TOKEN,
+  VAULT_KEY_MASTER_PASSWORD,
+  VAULT_KEY_AI_SETTINGS_API_KEY,
+} from '@/lib/secret-vault'
 import { useAppStore } from '@/store'
 import * as giteeAdapter from '@/services/sync/gitee-sync-adapter'
 
@@ -93,6 +101,7 @@ vi.mock('@/services/ssh-service', () => ({
 
 describe('Sync Store (Dual Engine Gitee + GitHub & Full Profile E2EE)', () => {
   beforeEach(() => {
+    clearSecretVaultMemory()
     localStorage.clear()
     mockRemote.content = ''
     useSyncStore.setState({
@@ -119,7 +128,8 @@ describe('Sync Store (Dual Engine Gitee + GitHub & Full Profile E2EE)', () => {
     expect(res.success).toBe(true)
     expect(useSyncStore.getState().isConfigured).toBe(true)
     expect(useSyncStore.getState().currentUser?.login).toBe('gitee_user')
-    expect(localStorage.getItem(GITEE_TOKEN_STORAGE_KEY)).toBe('valid_gitee_token')
+    expect(getSecret(VAULT_KEY_GITEE_TOKEN)).toBe('valid_gitee_token')
+    expect(localStorage.getItem(GITEE_TOKEN_STORAGE_KEY)).toBeNull()
   })
 
   it('rejects invalid Gitee token', async () => {
@@ -146,7 +156,8 @@ describe('Sync Store (Dual Engine Gitee + GitHub & Full Profile E2EE)', () => {
     expect(resGh.success).toBe(true)
     expect(useSyncStore.getState().isConfigured).toBe(true)
     expect(useSyncStore.getState().currentUser?.login).toBe('github_user')
-    expect(localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY)).toBe('valid_github_token')
+    expect(getSecret(VAULT_KEY_GITHUB_TOKEN)).toBe('valid_github_token')
+    expect(localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY)).toBeNull()
 
     // 切回 Gitee 仍保持 Gitee 账号配置状态
     useSyncStore.getState().setProvider('gitee')
@@ -160,6 +171,7 @@ describe('Sync Store (Dual Engine Gitee + GitHub & Full Profile E2EE)', () => {
     useSyncStore.getState().clearGiteeToken()
     expect(useSyncStore.getState().isConfigured).toBe(false)
     expect(useSyncStore.getState().giteeToken).toBe('')
+    expect(getSecret(VAULT_KEY_GITEE_TOKEN)).toBe('')
     expect(localStorage.getItem(GITEE_TOKEN_STORAGE_KEY)).toBeNull()
   })
 
@@ -474,7 +486,8 @@ describe('Sync Store (Dual Engine Gitee + GitHub & Full Profile E2EE)', () => {
     expect(localStorage.getItem('qshell.workspace.files.sortField')).toBe('size')
     expect(localStorage.getItem('qshell.workspace.files.sortDirection')).toBe('desc')
     expect(localStorage.getItem('qshell.workspace.files.showHidden')).toBe('false')
-    expect(JSON.parse(localStorage.getItem('qshell_ai_settings') || '{}')).toEqual({ provider: 'deepseek', apiKey: 'sk-test-ai' })
+    expect(JSON.parse(localStorage.getItem('qshell_ai_settings') || '{}')).toEqual({ provider: 'deepseek', apiKey: '' })
+    expect(getSecret(VAULT_KEY_AI_SETTINGS_API_KEY)).toBe('sk-test-ai')
     expect(localStorage.getItem('qshell_ai_master_enabled')).toBe('true')
   })
 it('successfully backs up and restores serial macro sequences, serial send history, paste warning, and floating monitor visibility', async () => {
@@ -738,8 +751,10 @@ it('successfully backs up and restores serial macro sequences, serial send histo
     expect(restoreRes.stats?.customShortcuts).toBe(1)
     expect(restoreRes.stats?.serialMacros).toBe(2)
 
-    // Verify AI v1 + in-memory store
-    expect(JSON.parse(localStorage.getItem('qshell_ai_settings_v1') || '{}').apiKey).toBe('sk-v1-live')
+    // Verify AI v1 (secret in memory/vault, NOT plaintext localStorage)
+    expect(JSON.parse(localStorage.getItem('qshell_ai_settings_v1') || '{}').apiKey || '').toBe('')
+    expect(useAIStore.getState().settings.apiKey).toBe('sk-v1-live')
+    expect(useAIStore.getState().configuredProviders[0]?.apiKey).toBe('sk-v1-prov')
     expect(localStorage.getItem('qshell_ai_master_enabled_v1')).toBe('false')
     expect(useAIStore.getState().enableAiGlobal).toBe(false)
     expect(useAIStore.getState().showFloatingMascot).toBe(false)
@@ -815,5 +830,50 @@ it('successfully backs up and restores serial macro sequences, serial send histo
     expect(JSON.parse(syncedServer.credentialsConfig)).toEqual({ token: '' })
     expect(decrypted.aiSettings).toEqual({ provider: 'openai', apiKey: '', model: 'gpt-4o' })
     expect(decrypted.aiConfiguredProviders).toEqual([{ id: 'p1', provider: 'openai', apiKey: '', baseUrl: 'https://api.openai.com/v1' }])
+  })
+
+  it('migrates legacy plaintext localStorage tokens and master password into secret vault on init', async () => {
+    localStorage.setItem(GITEE_TOKEN_STORAGE_KEY, 'valid_gitee_token')
+    localStorage.setItem('qshell_sync_master_password', 'legacy-master-pwd')
+
+    await useSyncStore.getState().init()
+
+    expect(useSyncStore.getState().giteeToken).toBe('valid_gitee_token')
+    expect(useSyncStore.getState().masterPassword).toBe('legacy-master-pwd')
+    expect(getSecret(VAULT_KEY_GITEE_TOKEN)).toBe('valid_gitee_token')
+    expect(getSecret(VAULT_KEY_MASTER_PASSWORD)).toBe('legacy-master-pwd')
+    expect(localStorage.getItem(GITEE_TOKEN_STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem('qshell_sync_master_password')).toBeNull()
+  })
+
+  it('debounces cloud backup on triggerAutoSync when autoSync is enabled and skips when disabled', async () => {
+    vi.useFakeTimers()
+    const origBackup = useSyncStore.getState().backup
+    const backupSpy = vi.fn(async () => ({ success: true }))
+    useSyncStore.setState({ backup: backupSpy })
+    try {
+      useSyncStore.setState({
+        provider: 'gitee',
+        currentToken: 'valid_gitee_token',
+        currentUser: { id: 1, login: 'gitee_user', name: 'Gitee Tester', avatar_url: '', html_url: '' },
+        masterPassword: 'sync_test_pwd_123456',
+        autoSync: false,
+        isSyncing: false,
+      })
+
+      useSyncStore.getState().triggerAutoSync('addServer')
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(backupSpy).not.toHaveBeenCalled()
+
+      useSyncStore.getState().setAutoSync(true)
+      useSyncStore.getState().triggerAutoSync('updateServer')
+      useSyncStore.getState().triggerAutoSync('updateKey')
+      await vi.advanceTimersByTimeAsync(3000)
+
+      expect(backupSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      useSyncStore.setState({ backup: origBackup })
+      vi.useRealTimers()
+    }
   })
 })

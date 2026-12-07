@@ -114,16 +114,19 @@ npm run version:sync
 # 1. Rust 后端类型与依赖编译检查（确保 0 errors, 0 warnings）
 cargo check --manifest-path src-tauri/Cargo.toml
 
-# 2. TypeScript 严格类型检查（确保 0 类型报错）
+# 2. 前后端 IPC 契约检查
+npm run check:ipc
+
+# 3. TypeScript 严格类型检查（确保 0 类型报错）
 npx tsc -b --noEmit
 
-# 3. 运行时未定义标识符专项拦截（防范打包后浏览器报错）
+# 4. 运行时未定义标识符专项拦截（防范打包后浏览器报错）
 npm run check:undefined
 
-# 4. 全量前端与集成单元测试套件（确保 100% 测试通过）
+# 5. 全量前端与集成单元测试套件（确保 100% 测试通过）
 npx vitest run
 
-# 5. 生产环境打包预演（验证静态资源压缩与动态分包）
+# 6. 生产环境打包预演（验证静态资源压缩与动态分包）
 npm run build
 ```
 
@@ -244,12 +247,13 @@ git push origin v1.0.23
    - 务必等待**所有构建矩阵及末尾 `publish-and-sync` 步骤全部完成**（这一步会规范化资产命名，并将包含 `CHANGELOG.md` 说明的 `latest.json` 覆盖上传到 GitHub Release）。
 2. **检查 GitHub Release 产物发布清单**：
    - 确认 GitHub Release 中已包含 `Qshell_<version>_x64-setup.exe`（Windows）、`Qshell_<version>_aarch64.dmg` / `.app.tar.gz`（macOS）、`Qshell_<version>_amd64.AppImage` / `.deb`（Linux）、对应 `.sig` 签名文件以及 `latest.json`。
-3. **执行本地 Gitee 同步脚本（关键：Actions 跑完后再执行）**：
-   - 本地运行资产同步脚本，将安装包与 `.sig` 同步到 Gitee Releases，并自动将 `latest.json` 下载链接改写为 Gitee 国内直链、同时更新 **Gitee Release 附件** 与 **Gitee `main` 分支根目录 `latest.json`**：
+3. **同步 Gitee Release 与直链（Actions 跑完后再执行）**：
+   - **方式 A（推荐，公开仓库 CI 同步）**：在 GitHub Actions 中手动触发 `.github/workflows/sync-gitee.yml`（内部调用 `tools/sync-gitee-release.mjs`），将安装包、`.sig` 与 Gitee 直链版 `latest.json` 同步至 Gitee Releases。
+   - **方式 B（维护者本地脚本，若存在未入库的 `tools-ui` 本地辅助包）**：在本地运行维护者自用同步脚本（`tools-ui/` 默认不随公开仓库分发）：
      ```bash
      python tools-ui/sync_packet/sync_release_assets.py
      ```
-   - 如需先演练比对差异不实际上传，可先执行 `python tools-ui/sync_packet/sync_release_assets.py --dry-run`。
+     如需先演练比对差异不实际上传，可执行 `--dry-run`。
 4. **OTA 升级自测**：
    - 打开旧版本客户端，进入【设置】->【检查更新】，验证默认通道（Gitee）是否能够正常探知新版本、展示 `CHANGELOG.md` 更新日志，并走 Gitee 直链完成下载更新。
 

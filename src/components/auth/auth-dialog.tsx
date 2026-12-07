@@ -9,7 +9,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/store/auth-store'
-import { testSupabaseConnection } from '@/lib/supabase'
+import { testSupabaseConnection, getSupabaseAuthTokenSnapshot } from '@/lib/supabase'
 import { QshellLoader } from '@/components/ui/qshell-loader'
 import {
   Mail,
@@ -600,7 +600,7 @@ export function AuthDialog() {
               size="sm"
               className="w-full text-xs h-9.5 gap-1.5 border-dashed border-primary/40 text-primary hover:bg-primary/5 hover:border-primary font-medium"
               onClick={() => {
-                const token = localStorage.getItem('qshell_supabase_auth_token')
+                const token = getSupabaseAuthTokenSnapshot()
                 if (token) {
                   navigator.clipboard.writeText(token)
                   toast.success(t('auth_dlg_token_copied_toast'))

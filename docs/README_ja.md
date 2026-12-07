@@ -18,8 +18,8 @@
 
 [![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.24-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
 [![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.24-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
-[![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
+[![React](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](../LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
@@ -128,7 +128,7 @@ Qshell は、**軽量・俊敏・高セキュリティ・オールインワン**
 
 ### 6. 🖥️ マルチプロトコルアセット管理と認証
 - **幅広いプロトコル対応**：
-  - **Linux / Unix**：SSH 端末、SFTP、独自テーマ対応；
+  - **Linux / Unix**：SSH 端末、ローカルシェル、SFTP / FTP(S)、VNC リモートデスクトップ、独自テーマ対応；
   - **シリアル・COM ポート**：産業グレードのシリアルデバッグ端末（ボーレート、データビット、パリティ、フロー制御、HEX/ASCII、CRC、DTR/RTS 信号監視）および Telnet；
   - **Windows**：システムネイティブ RDP クライアントのワンタッチ起動；
   - **BMC リモート管理**：Redfish over HTTPS によるハードウェア状態監視と電源オン・オフ・リブート。
@@ -222,7 +222,7 @@ graph TB
 ## 🛠️ ローカル開発とビルド (Local Development)
 
 ### 1. 前提条件
-- **Node.js**：`>= 18.0.0`
+- **Node.js**：`>= 20.19.0`（Node.js 22 LTS 推奨）
 - **Rust ツールチェーン**：`rustc >= 1.80` および `cargo`（[rustup.rs](https://rustup.rs/)）
 - **C++ ビルドツール**：
   - Windows: Visual Studio C++ Build Tools & WebView2
@@ -247,6 +247,9 @@ npm run dev:tauri
 # Rust コアのコンパイル検証
 cargo check --manifest-path src-tauri/Cargo.toml
 
+# Tauri IPC コントラクト検証
+npm run check:ipc
+
 # TypeScript 静的型チェック
 npx tsc -b --noEmit
 
@@ -266,8 +269,9 @@ npm run build
 
 バグ報告や機能提案など、コミュニティからの貢献を歓迎します！
 - **Issue 作成**：[Issue テンプレート](https://github.com/Tomshushu/Qshell/issues/new/choose) をご利用ください。
-- **PR 送信**：事前に [**CONTRIBUTING.md**](../CONTRIBUTING.md) をご一読ください。
-- **リリース規約**：メンテナ向けリリース作業は [**AGENTS.md**](../AGENTS.md) に厳密に従います。
+- **PR 送信**：事前に [**CONTRIBUTING.md**](../CONTRIBUTING.md) および [**CODE_OF_CONDUCT.md**](../CODE_OF_CONDUCT.md) をご一読ください。
+- **セキュリティ**：脆弱性の報告は [**SECURITY.md**](../SECURITY.md) に従い非公開チャネルでお知らせください。
+- **リリース規約**：メンテナ向けリリース作業は [**RELEASE_GUIDE.md**](../RELEASE_GUIDE.md) および [**AGENTS.md**](../AGENTS.md) に厳密に従います。
 
 ---
 

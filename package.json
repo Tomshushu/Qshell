@@ -3,6 +3,18 @@
   "private": true,
   "version": "1.0.24",
   "description": "Qshell - 现代化极速终端与服务器管理工作台 (Tauri + Rust)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Tomshushu/Qshell.git"
+  },
+  "homepage": "https://github.com/Tomshushu/Qshell#readme",
+  "bugs": {
+    "url": "https://github.com/Tomshushu/Qshell/issues"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "type": "module",
   "scripts": {
     "tauri": "tauri",

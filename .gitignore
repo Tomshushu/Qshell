@@ -44,6 +44,9 @@ vitest-result.json
 .DS_Store
 Thumbs.db
 .tmp_sync_*
+release-notes.md
+latest-gitee.json
+latest-china.json
 
 
 # Python

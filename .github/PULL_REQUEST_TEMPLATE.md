@@ -31,9 +31,11 @@ Closes #<!-- 关联的 Issue 编号，例如：Closes #123 -->
 提交 PR 前，请确保已在本地工作区执行并通过以下所有检查项：
 
 - [ ] **Rust 编译门禁**：已运行 `cargo check --manifest-path src-tauri/Cargo.toml` 且 0 errors, 0 warnings
-- [ ] **TS 类型门禁**：已运行 `npx tsc --noEmit` 且 0 报错
+- [ ] **IPC 契约门禁**：已运行 `npm run check:ipc` 通过
+- [ ] **TS 类型门禁**：已运行 `npx tsc -b --noEmit` 且 0 报错
 - [ ] **运行时安全检查**：已运行 `npm run check:undefined` 通过
 - [ ] **自动化测试套件**：已运行 `npx vitest run` 且全部测试用例通过 (100% Pass)
+- [ ] **生产构建预演**：已运行 `npm run build` 且构建成功
 - [ ] **代码风格与规范**：符合项目编码规范与 Conventional Commits 提交约定
 - [ ] **无多余暂存文件**：未提交调试日志、个人敏感配置或临时构建缓存文件
 

@@ -18,8 +18,8 @@
 
 [![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.24-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
 [![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.24-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
-[![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
+[![React](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](../LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
@@ -129,7 +129,7 @@ Qshell 致力於打造一款**輕巧、敏捷、安全且全能**的新一代伺
 
 ### 6. 🖥️ 全協定資產管理與靈活認證
 - **全協定棧覆蓋**：
-  - **Linux / Unix / 國產信創系統**：SSH 終端機、SFTP 雙向管理，深度適配各類主流與客製化發行版；
+  - **Linux / Unix / 國產信創系統**：SSH 終端機、本機 Shell (Local Shell)、SFTP / FTP(S) 雙向管理、VNC 遠端桌面，深度適配各類主流與客製化發行版；
   - **網路硬體與序列埠 (Serial / COM)**：完備的工業級序列埠除錯終端機（傳輸速率、資料位元、停止位元、流量控制、HEX/ASCII 雙模、CRC 校驗、DTR/RTS 訊號監測、VID/PID 穩定重連）與 Telnet 工作階段；
   - **Windows 目標**：便捷調用系統原生 RDP 用戶端；
   - **伺服器頻外管理 (BMC)**：Redfish over HTTPS 協定，硬體狀態與電源遠端開關/重開機。
@@ -224,7 +224,7 @@ Qshell 為各大主流作業系統提供了開箱即用的安裝包與綠色便�
 ## 🛠️ 本地開發與構建 (Local Development)
 
 ### 1. 前置依賴準備
-- **Node.js**：`>= 18.0.0`
+- **Node.js**：`>= 20.19.0`（推薦 **Node.js 22 LTS**）
 - **Rust 工具鏈**：`rustc >= 1.80` 與 `cargo`（[rustup.rs](https://rustup.rs/)）
 - **C++ 編譯環境**：
   - Windows: Visual Studio C++ Build Tools & WebView2
@@ -250,6 +250,9 @@ npm run dev:tauri
 # 執行 Rust 編譯檢查
 cargo check --manifest-path src-tauri/Cargo.toml
 
+# 執行前後端 IPC 契約檢查
+npm run check:ipc
+
 # 執行 TypeScript 靜態型別檢查
 npx tsc -b --noEmit
 
@@ -269,8 +272,9 @@ npm run build
 
 我們非常歡迎社群開發者為 Qshell 貢獻程式碼或提出想法！
 - **提交 Issue**：回報 Bug 或提出新需求，請直接使用我們的 [Issue 範本](https://github.com/Tomshushu/Qshell/issues/new/choose)。
-- **提交 PR**：在發起程式碼合併請求前，請詳細閱讀 [**開源貢獻指南 (CONTRIBUTING.md)**](../CONTRIBUTING.md)。
-- **發版標準**：核心維護者發版請嚴格遵守 [**固化發版流程規範 (AGENTS.md / GEMINI.md)**](../AGENTS.md)。
+- **提交 PR**：在發起程式碼合併請求前，請詳細閱讀 [**開源貢獻指南 (CONTRIBUTING.md)**](../CONTRIBUTING.md) 與 [**行為準則 (CODE_OF_CONDUCT.md)**](../CODE_OF_CONDUCT.md)。
+- **安全披露**：發現安全漏洞請遵循 [**安全策略 (SECURITY.md)**](../SECURITY.md) 私密回報。
+- **發版標準**：核心維護者發版請嚴格遵守 [**發版指南 (RELEASE_GUIDE.md)**](../RELEASE_GUIDE.md) 與 [**AGENTS.md**](../AGENTS.md)。
 
 ---
 

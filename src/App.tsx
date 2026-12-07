@@ -19,11 +19,10 @@ import type { WorkspaceTab } from '@/types'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { invoke } from '@tauri-apps/api/core'
 import { emit, listen } from '@tauri-apps/api/event'
-import { getSupabaseClient } from '@/lib/supabase'
+import { getSupabaseClient, getSupabaseAuthTokenSnapshot } from '@/lib/supabase'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { AlertCircle, Copy, ShieldCheck } from 'lucide-react'
-import { useEffect, useCallback, useRef, useState } from 'react'
-import { StabilityTestPanel } from '@/components/dev/stability-test-panel'
+import { useEffect, useCallback, useRef, useState, lazy, Suspense } from 'react'
 import { CommandPalette } from '@/components/command-palette'
 import { QuickCommandPaletteModal } from '@/components/terminal/quick-command-palette-modal'
 import { ComposeBar } from '@/components/terminal'
@@ -38,6 +37,14 @@ import { OAuthCallbackLanding } from '@/components/auth/oauth-callback-landing'
 import { useUpdaterStore } from '@/store/updater-store'
 import { UpdateDialog } from '@/components/layout/update-dialog'
 import { useToast } from '@/components/ui/toast'
+
+const StabilityTestPanel = import.meta.env.DEV
+  ? lazy(() =>
+      import('@/components/dev/stability-test-panel').then((m) => ({
+        default: m.StabilityTestPanel,
+      })),
+    )
+  : null
 import { FloatingAIAssistant } from '@/components/ai/floating-ai-assistant'
 import { FloatingTextFormatter } from '@/components/terminal/floating-text-formatter'
 import { SettingsDialog } from '@/components/layout/settings-dialog'
@@ -679,7 +686,7 @@ function AppContent() {
               type="button"
               className="px-2 py-0.5 rounded bg-warning/20 hover:bg-warning/30 text-warning text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer shrink-0"
               onClick={() => {
-                const token = localStorage.getItem('qshell_supabase_auth_token')
+                const token = getSupabaseAuthTokenSnapshot()
                 if (token) {
                   navigator.clipboard.writeText(token)
                   toast.success(t('shell_ui_token_copied'))
@@ -734,8 +741,12 @@ function AppContent() {
         }}
       />
 
-      {/* SSH 连接稳定性测试面板（Ctrl+Shift+T 打开） */}
-      <StabilityTestPanel />
+      {/* SSH 连接稳定性测试面板（仅开发环境挂载，Ctrl+Shift+T 打开） */}
+      {import.meta.env.DEV && StabilityTestPanel && (
+        <Suspense fallback={null}>
+          <StabilityTestPanel />
+        </Suspense>
+      )}
 
       {/* 全局命令面板（⌘K / Ctrl+K 打开） */}
       <CommandPalette />

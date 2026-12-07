@@ -32,7 +32,7 @@ import { isTauri } from '@/services/api'
 // 均弹出系统原生文件对话框，用户明确知道保存/选择路径）。
 // 非 Tauri 环境（如纯浏览器调试）回退到浏览器方案。
 import { save as saveDialog, open as openDialog } from '@tauri-apps/plugin-dialog'
-import { writeTextFile, readTextFile } from '@tauri-apps/plugin-fs'
+import { writeAppTextFile, readAppTextFile } from '@/lib/app-paths'
 import {
   isVideoFile,
   saveVideoBackground,
@@ -254,7 +254,7 @@ export function TerminalThemeDialog({ open, onOpenChange, windowMode = false, di
           filters: [{ name: 'JSON', extensions: ['json'] }],
         })
         if (!filePath) return
-        await writeTextFile(filePath, json)
+        await writeAppTextFile(filePath, json)
         toast.success(t('thm_export_saved').replace('{path}', filePath))
       } else {
         // 浏览器回退：Blob + <a download>
@@ -286,7 +286,7 @@ export function TerminalThemeDialog({ open, onOpenChange, windowMode = false, di
           filters: [{ name: 'JSON', extensions: ['json'] }],
         })
         if (typeof selected !== 'string' || !selected) return
-        text = await readTextFile(selected)
+        text = await readAppTextFile(selected)
       } else {
         // 浏览器回退：<input type=file> + FileReader
         text = await new Promise<string>((resolve, reject) => {

@@ -44,12 +44,13 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
   save: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock("@tauri-apps/plugin-fs", () => ({
-  writeFile: vi.fn().mockResolvedValue(undefined),
-  writeTextFile: vi.fn().mockResolvedValue(undefined),
-  readFile: vi.fn().mockResolvedValue(new Uint8Array()),
-  stat: vi.fn().mockResolvedValue({ isFile: true, size: 0 }),
-}));
+vi.mock("@/lib/local-fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/local-fs")>();
+  return {
+    ...actual,
+    statLocalFile: vi.fn().mockResolvedValue({ isFile: true, isDirectory: false, size: 0 }),
+  };
+});
 
 // Mock ResizeObserver for jsdom
 globalThis.ResizeObserver = class ResizeObserver {

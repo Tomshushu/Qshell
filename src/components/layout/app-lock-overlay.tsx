@@ -13,7 +13,12 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useAppStore } from "@/store";
 import { useTranslation } from "@/i18n";
-import { verifyAppLockPassword, patternToKey } from "@/lib/app-lock";
+import {
+  verifyAppLockPassword,
+  hashAppLockPassword,
+  isLegacyAppLockHash,
+  patternToKey,
+} from "@/lib/app-lock";
 import { PatternLock } from "@/components/ui/pattern-lock";
 import { playSound, SoundType } from "@/lib/sound";
 import { useTerminalLockStore } from "@/store/terminal-lock-store";
@@ -97,6 +102,22 @@ export function AppLockOverlay() {
     return () => window.removeEventListener("keydown", handleWindowKeyDown, true);
   }, [isAppLocked, showResetConfirm, appLockType]);
 
+  // 旧版静态盐单轮 SHA-256 哈希在验证成功后静默原地升级为随机盐 PBKDF2-SHA256
+  const upgradeLegacyHashIfNeeded = useCallback(
+    (secret: string) => {
+      if (!isLegacyAppLockHash(appLockPasswordHash)) return;
+      const lockType = appLockType;
+      void hashAppLockPassword(secret)
+        .then((upgraded) => {
+          setAppLock(true, upgraded, lockType);
+        })
+        .catch(() => {
+          /* ignore silent hash upgrade errors */
+        });
+    },
+    [appLockPasswordHash, appLockType, setAppLock],
+  );
+
   // 像 Windows 锁屏一样：逐字从前到后匹配，输入完整且正确时立即自动解锁
   const checkAutoUnlock = useCallback(
     async (val: string) => {
@@ -108,6 +129,7 @@ export function AppLockOverlay() {
         const isValid = await verifyAppLockPassword(trimmed, appLockPasswordHash);
         if (seq !== verifySeqRef.current) return;
         if (isValid) {
+          upgradeLegacyHashIfNeeded(trimmed);
           setError(false);
           unlockApp();
           window.dispatchEvent(new CustomEvent("focus-active-terminal"));
@@ -116,7 +138,7 @@ export function AppLockOverlay() {
         // 忽略逐字输入过程中的后台匹配异常
       }
     },
-    [appLockPasswordHash, unlockApp],
+    [appLockPasswordHash, unlockApp, upgradeLegacyHashIfNeeded],
   );
 
   const handleUnlock = useCallback(
@@ -128,6 +150,7 @@ export function AppLockOverlay() {
       try {
         const isValid = await verifyAppLockPassword(inputVal, appLockPasswordHash);
         if (isValid) {
+          upgradeLegacyHashIfNeeded(inputVal);
           setError(false);
           unlockApp();
           window.dispatchEvent(new CustomEvent("focus-active-terminal"));
@@ -145,7 +168,7 @@ export function AppLockOverlay() {
         setIsVerifying(false);
       }
     },
-    [inputVal, isVerifying, appLockPasswordHash, unlockApp],
+    [inputVal, isVerifying, appLockPasswordHash, unlockApp, upgradeLegacyHashIfNeeded],
   );
 
   // 九点图案锁解锁验证
@@ -157,6 +180,7 @@ export function AppLockOverlay() {
         const key = patternToKey(pattern);
         const isValid = await verifyAppLockPassword(key, appLockPasswordHash);
         if (isValid) {
+          upgradeLegacyHashIfNeeded(key);
           setPatternStatus("success");
           playSound(SoundType.Complete);
           setError(false);
@@ -179,7 +203,7 @@ export function AppLockOverlay() {
         setIsVerifying(false);
       }
     },
-    [appLockPasswordHash, isVerifying, unlockApp],
+    [appLockPasswordHash, isVerifying, unlockApp, upgradeLegacyHashIfNeeded],
   );
 
   const handleResetAppLock = useCallback(() => {

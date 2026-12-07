@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 
 async function run() {
-  const supabaseUrl = (process.env.SUPABASE_URL || 'https://your-project.supabase.co').replace(/\/+$/, '')
+  const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '')
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
   const manifestPath = process.env.MANIFEST_PATH || 'latest.json'
   const mirrorPrefix = process.env.CHINA_MIRROR_PREFIX || 'https://ghproxy.net/'
@@ -81,8 +81,8 @@ async function run() {
   await writeFile(manifestPath, updatedJson, 'utf8')
   console.log(`[Sync] Successfully updated ${manifestPath}`)
 
-  // 2. 可选：若配置了 Supabase Service Key，同步推送到 Supabase Storage 作为备用
-  if (serviceKey) {
+  // 2. 可选：若配置了 Supabase URL 与 Service Key，同步推送到 Supabase Storage 作为备用
+  if (supabaseUrl && serviceKey) {
     console.log(`[Sync] Optional Supabase sync enabled: ${supabaseUrl}`)
     const uploadUrl = `${supabaseUrl}/storage/v1/object/ota-releases/latest.json`
 

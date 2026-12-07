@@ -1,5 +1,12 @@
 import { createClient, type SupabaseClient, type User, type Session } from '@supabase/supabase-js'
 import { translate } from '@/i18n'
+import {
+  getSecret,
+  setSecret,
+  deleteSecret,
+  VAULT_KEY_SUPABASE_ANON_KEY,
+  supabaseVaultStorage,
+} from '@/lib/secret-vault'
 
 export const CUSTOM_SUPABASE_URL_KEY = 'qshell_custom_supabase_url'
 export const CUSTOM_SUPABASE_ANON_KEY = 'qshell_custom_supabase_anon_key'
@@ -35,7 +42,15 @@ export function getSupabaseConfig(): SupabaseConfigInfo {
   let customKey = ''
   try {
     customUrl = localStorage.getItem(CUSTOM_SUPABASE_URL_KEY)?.trim() || ''
-    customKey = localStorage.getItem(CUSTOM_SUPABASE_ANON_KEY)?.trim() || ''
+    customKey = getSecret(VAULT_KEY_SUPABASE_ANON_KEY).trim()
+    if (!customKey) {
+      const legacyKey = localStorage.getItem(CUSTOM_SUPABASE_ANON_KEY)?.trim() || ''
+      if (legacyKey) {
+        customKey = legacyKey
+        setSecret(VAULT_KEY_SUPABASE_ANON_KEY, legacyKey)
+        localStorage.removeItem(CUSTOM_SUPABASE_ANON_KEY)
+      }
+    }
   } catch {
     /* ignore localStorage errors */
   }
@@ -82,6 +97,7 @@ export function getSupabaseClient(): SupabaseClient | null {
         autoRefreshToken: true,
         detectSessionInUrl: true,
         storageKey: 'qshell_supabase_auth_token',
+        storage: supabaseVaultStorage,
       },
     })
     currentClientKey = clientKey
@@ -100,11 +116,12 @@ export function getSupabaseClient(): SupabaseClient | null {
 export function setCustomSupabaseConfig(url: string, anonKey: string): void {
   try {
     localStorage.setItem(CUSTOM_SUPABASE_URL_KEY, normalizeSupabaseUrl(url))
-    localStorage.setItem(CUSTOM_SUPABASE_ANON_KEY, anonKey.trim())
+    setSecret(VAULT_KEY_SUPABASE_ANON_KEY, anonKey.trim())
+    localStorage.removeItem(CUSTOM_SUPABASE_ANON_KEY)
     // 切换后端实例时主动清空旧实例的 Session 缓存，避免跨后端 JWT 签名冲突
-    localStorage.removeItem('qshell_supabase_auth_token')
+    supabaseVaultStorage.removeItem('qshell_supabase_auth_token')
   } catch (err) {
-    console.error('[Supabase] Failed to write custom config to localStorage:', err)
+    console.error('[Supabase] Failed to save custom config:', err)
   }
   cachedClient = null
   currentClientKey = ''
@@ -117,13 +134,19 @@ export function resetCustomSupabaseConfig(): void {
   try {
     localStorage.removeItem(CUSTOM_SUPABASE_URL_KEY)
     localStorage.removeItem(CUSTOM_SUPABASE_ANON_KEY)
+    deleteSecret(VAULT_KEY_SUPABASE_ANON_KEY)
     // 恢复默认配置时清空旧自定义实例的 Session 缓存
-    localStorage.removeItem('qshell_supabase_auth_token')
+    supabaseVaultStorage.removeItem('qshell_supabase_auth_token')
   } catch {
     /* ignore */
   }
   cachedClient = null
   currentClientKey = ''
+}
+
+/** 获取当前 Supabase 会话缓存 JSON（优先从安全密库读取） */
+export function getSupabaseAuthTokenSnapshot(): string | null {
+  return supabaseVaultStorage.getItem('qshell_supabase_auth_token')
 }
 
 /**

@@ -714,6 +714,12 @@ fn create_tables(conn: &Connection) -> SqliteResult<()> {
         );
         CREATE INDEX IF NOT EXISTS idx_net_runs_server_time ON network_runs(server_id, started_at DESC);
         CREATE INDEX IF NOT EXISTS idx_net_runs_fp ON network_runs(server_id, spec_fingerprint);
+
+        CREATE TABLE IF NOT EXISTS secret_vault (
+            key TEXT PRIMARY KEY,
+            encrypted_value TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
         "
     )?;
     apply_schema_migrations(conn)?;
@@ -4801,6 +4807,116 @@ pub fn tunnels_get_by_ids(ids: &[String]) -> Result<Vec<Tunnel>, String> {
     tunnels.map_err(|e| format!("Failed to collect tunnels: {}", e))
 }
 
+// ============================================================================
+// Encrypted Secret Vault（AES-256-GCM + OS Keychain master_key 通用键值密库）
+// ============================================================================
+
+fn validate_vault_key(key: &str) -> Result<&str, String> {
+    let trimmed = key.trim();
+    if trimmed.is_empty() || trimmed.len() > 256 {
+        return Err("Vault key must be between 1 and 256 characters".to_string());
+    }
+    if trimmed.chars().any(|c| c.is_control()) {
+        return Err("Vault key contains invalid control characters".to_string());
+    }
+    Ok(trimmed)
+}
+
+/// 读取并解密密库中的全部键值对（启动水合用）
+pub fn vault_get_all() -> Result<std::collections::HashMap<String, String>, String> {
+    let conn = get_conn()?;
+    let mk = master_key();
+    let mut stmt = conn
+        .prepare("SELECT key, encrypted_value FROM secret_vault")
+        .map_err(|e| format!("Failed to prepare vault query: {}", e))?;
+    let rows = stmt
+        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
+        .map_err(|e| format!("Failed to query secret_vault: {}", e))?;
+
+    let mut out = std::collections::HashMap::new();
+    for row in rows {
+        let (key, enc) = row.map_err(|e| format!("Failed to read vault row: {}", e))?;
+        match crypto::decrypt_password(&enc, mk) {
+            Ok(val) if !val.is_empty() => {
+                out.insert(key, val);
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::warn!("Failed to decrypt vault entry '{}': {}", key, e);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// 写入或删除密库中的单个条目（空值等价于删除）
+pub fn vault_set(key: &str, value: &str) -> Result<(), String> {
+    let valid_key = validate_vault_key(key)?;
+    let conn = get_conn()?;
+    if value.is_empty() {
+        conn.execute("DELETE FROM secret_vault WHERE key = ?1", params![valid_key])
+            .map_err(|e| format!("Failed to delete vault key: {}", e))?;
+        return Ok(());
+    }
+    let encrypted = crypto::encrypt_password(value, master_key())
+        .map_err(|e| format!("Failed to encrypt vault entry: {}", e))?;
+    let now = Utc::now().timestamp_millis();
+    conn.execute(
+        "INSERT INTO secret_vault (key, encrypted_value, updated_at)
+         VALUES (?1, ?2, ?3)
+         ON CONFLICT(key) DO UPDATE SET
+             encrypted_value = excluded.encrypted_value,
+             updated_at = excluded.updated_at",
+        params![valid_key, encrypted, now],
+    )
+    .map_err(|e| format!("Failed to save vault entry: {}", e))?;
+    Ok(())
+}
+
+/// 原子批量写入密库条目（用于首次升级从 legacy localStorage 一次性安全迁移）
+pub fn vault_set_many(entries: std::collections::HashMap<String, String>) -> Result<(), String> {
+    if entries.is_empty() {
+        return Ok(());
+    }
+    let conn = get_conn()?;
+    let mk = master_key();
+    let now = Utc::now().timestamp_millis();
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("Failed to begin vault transaction: {}", e))?;
+    for (key, value) in entries {
+        let valid_key = validate_vault_key(&key)?;
+        if value.is_empty() {
+            tx.execute("DELETE FROM secret_vault WHERE key = ?1", params![valid_key])
+                .map_err(|e| format!("Failed to delete vault key in batch: {}", e))?;
+        } else {
+            let encrypted = crypto::encrypt_password(&value, mk)
+                .map_err(|e| format!("Failed to encrypt vault entry in batch: {}", e))?;
+            tx.execute(
+                "INSERT INTO secret_vault (key, encrypted_value, updated_at)
+                 VALUES (?1, ?2, ?3)
+                 ON CONFLICT(key) DO UPDATE SET
+                     encrypted_value = excluded.encrypted_value,
+                     updated_at = excluded.updated_at",
+                params![valid_key, encrypted, now],
+            )
+            .map_err(|e| format!("Failed to save vault entry in batch: {}", e))?;
+        }
+    }
+    tx.commit()
+        .map_err(|e| format!("Failed to commit vault transaction: {}", e))?;
+    Ok(())
+}
+
+/// 从密库删除指定键
+pub fn vault_delete(key: &str) -> Result<(), String> {
+    let valid_key = validate_vault_key(key)?;
+    let conn = get_conn()?;
+    conn.execute("DELETE FROM secret_vault WHERE key = ?1", params![valid_key])
+        .map_err(|e| format!("Failed to delete vault key: {}", e))?;
+    Ok(())
+}
+
 /// known_hosts 校验（TOFU / MITM 判定）的回归测试。
 ///
 /// 这里固化的是真实出现过的一次安全回归：旧实现里「(host, port) 有记录但
@@ -5295,6 +5411,34 @@ mod schema_migration_tests {
         assert_eq!(server.session_logging_config.as_deref(), Some(sample_log));
         assert_eq!(server.rdp_config.as_deref(), Some(sample_rdp));
         assert!(server.x11_forwarding);
+    }
+
+    #[test]
+    fn secret_vault_encrypts_at_rest_and_roundtrips() {
+        let conn = Connection::open_in_memory().expect("open in-memory db");
+        create_tables(&conn).expect("create tables");
+        let mk = [9u8; 32];
+
+        let encrypted = crypto::encrypt_password("super-secret-pat-123", &mk).expect("encrypt");
+        assert!(encrypted.starts_with("v1:"));
+        assert!(!encrypted.contains("super-secret-pat-123"));
+
+        conn.execute(
+            "INSERT INTO secret_vault (key, encrypted_value, updated_at) VALUES (?1, ?2, ?3)",
+            params!["sync_github_token", encrypted, 1000i64],
+        )
+        .expect("insert encrypted vault row");
+
+        let stored_raw: String = conn
+            .query_row(
+                "SELECT encrypted_value FROM secret_vault WHERE key = 'sync_github_token'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("query raw ciphertext");
+        assert!(stored_raw.starts_with("v1:"));
+        let decrypted = crypto::decrypt_password(&stored_raw, &mk).expect("decrypt");
+        assert_eq!(decrypted, "super-secret-pat-123");
     }
 }
 

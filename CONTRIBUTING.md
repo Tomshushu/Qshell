@@ -17,9 +17,12 @@
 
 ---
 
-## 一、 行为准则
+## 一、 行为准则与开源协议
 
-我们致力于营造一个开放、友善且多元的开发者社区。请所有贡献者在交流、Issue 讨论和代码评审时保持互相尊重与建设性沟通。
+我们致力于营造一个开放、友善且多元的开发者社区。请所有贡献者在交流、Issue 讨论和代码评审时遵循 [**行为准则 (CODE_OF_CONDUCT.md)**](./CODE_OF_CONDUCT.md)，保持互相尊重与建设性沟通。
+
+- **安全漏洞披露**：如发现安全隐患，请勿在公开 Issue 披露，请按 [**SECURITY.md**](./SECURITY.md) 指引通过私密渠道提交。
+- **许可协议约定**：本项目基于 [**Apache License 2.0**](./LICENSE) 开源；你向本项目提交的所有贡献都将默认依据 Apache-2.0 协议第 5 条进行授权。
 
 ---
 
@@ -27,7 +30,7 @@
 
 Qshell 是基于 **Tauri 2 (Rust) + React 19 (TypeScript)** 构建的现代化跨平台桌面应用，请确保本地安装了以下工具链：
 
-1. **Node.js**：`>= 18.0.0` (推荐 LTS 版本)
+1. **Node.js**：`>= 20.19.0`（推荐 **Node.js 22 LTS**，与 CI 保持一致；`vite@8` 与 `eslint@10` 不再支持 Node 18）
 2. **包管理器**：`npm` / `pnpm`
 3. **Rust 工具链**：`rustc >= 1.80` 与 `cargo`
    - 安装方式参考：[rustup.rs](https://rustup.rs/)
@@ -173,22 +176,25 @@ fix(sync): 修复跨平台恢复多媒体背景时的绝对路径解析错误
 
 ## 六、 强制本地质量门禁
 
-为避免向远端提交破坏性代码导致 GitHub Actions 持续集成爆红，在发起 PR 之前，**必须在本地依次运行并通过以下 5 项测试**：
+为避免向远端提交破坏性代码导致 GitHub Actions 持续集成爆红，在发起 PR 之前，**必须在本地依次运行并通过以下质量门禁**：
 
 ```bash
 # 1. Rust 后端编译与类型校验（必须 0 错误 0 警告）
 cargo check --manifest-path src-tauri/Cargo.toml
 
-# 2. TypeScript 静态类型安全检查
+# 2. 前后端 Tauri IPC 契约一致性检查
+npm run check:ipc
+
+# 3. TypeScript 静态类型安全检查
 npx tsc -b --noEmit
 
-# 3. 运行时未声明引用防范扫描
+# 4. 运行时未声明引用防范扫描
 npm run check:undefined
 
-# 4. 全量前端与集成自动化测试套件
+# 5. 全量前端与集成自动化测试套件
 npx vitest run
 
-# 5. 生产环境打包预演
+# 6. 生产环境打包预演（含 check:undefined + tsc -b + vite build）
 npm run build
 ```
 

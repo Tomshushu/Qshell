@@ -1,0 +1,27 @@
+Qshell
+Copyright 2026 Qshell Community
+
+This product includes software developed by the Qshell Community
+(https://github.com/Tomshushu/Qshell) and is licensed under the
+Apache License, Version 2.0 (see LICENSE).
+
+===========================================================================
+Third-Party & Bundled Component Notices
+===========================================================================
+
+This repository includes a locally patched version of `russh-sftp` under
+`src-tauri/patches/russh-sftp/`, which is licensed under the Apache License,
+Version 2.0 (see `src-tauri/patches/russh-sftp/LICENSE`).
+
+This project depends on third-party open-source libraries under permissive
+licenses (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, etc.) as
+well as file-level copyleft components licensed under the Mozilla Public
+License 2.0 (MPL-2.0), including:
+- `serialport` (Rust crate, MPL-2.0)
+- `selectors`, `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext`
+  (Rust transitive crates, MPL-2.0)
+- `mtx-decompressor` / `lightningcss` (npm dependencies, MPL-2.0)
+
+In accordance with Section 3.1–3.3 of the MPL-2.0, source code for those
+MPL-2.0 covered components remains available in their respective upstream
+repositories and in any modified source form distributed alongside this Work.

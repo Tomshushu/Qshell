@@ -33,6 +33,14 @@ import {
   isLikelyShellCommand,
 } from '@/services/ai/ai-client'
 import { useAppStore } from '@/store'
+import {
+  getSecret,
+  setSecret,
+  deleteSecret,
+  VAULT_KEY_AI_SETTINGS_API_KEY,
+  aiProviderVaultKey,
+} from '@/lib/secret-vault'
+import { emitAutoSync } from '@/lib/auto-sync-bus'
 import { translate } from '@/i18n'
 import { backend } from '@/services/api'
 import {
@@ -403,17 +411,37 @@ function loadSavedSettings(): AISettings {
       if (!['ask', 'auto_readonly', 'disabled'].includes(merged.executionMode || '')) {
         merged.executionMode = DEFAULT_SETTINGS.executionMode
       }
+      // 旧版明文 apiKey 立即迁移至安全密库并从 localStorage 脱敏移除
+      if (typeof parsed.apiKey === 'string' && parsed.apiKey.trim()) {
+        setSecret(VAULT_KEY_AI_SETTINGS_API_KEY, parsed.apiKey.trim())
+        localStorage.setItem(AI_SETTINGS_STORAGE_KEY, JSON.stringify({ ...merged, apiKey: '' }))
+      }
+      merged.apiKey = getSecret(VAULT_KEY_AI_SETTINGS_API_KEY) || ''
       return merged
     }
   } catch {
     /* ignore */
   }
-  return DEFAULT_SETTINGS
+  const vaultKey = getSecret(VAULT_KEY_AI_SETTINGS_API_KEY)
+  return vaultKey ? { ...DEFAULT_SETTINGS, apiKey: vaultKey } : DEFAULT_SETTINGS
 }
 
 function saveSettings(settings: AISettings): void {
   try {
-    localStorage.setItem(AI_SETTINGS_STORAGE_KEY, JSON.stringify(settings))
+    setSecret(VAULT_KEY_AI_SETTINGS_API_KEY, settings.apiKey || '')
+    localStorage.setItem(
+      AI_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ ...settings, apiKey: '' }),
+    )
+  } catch {
+    /* ignore */
+  }
+}
+
+function writeConfiguredProvidersSanitizedJson(providers: ConfiguredProvider[]): void {
+  try {
+    const sanitized = providers.map((p) => ({ ...p, apiKey: '' }))
+    localStorage.setItem(AI_CONFIGURED_PROVIDERS_KEY, JSON.stringify(sanitized))
   } catch {
     /* ignore */
   }
@@ -429,9 +457,15 @@ function loadSavedConfiguredProviders(fallbackSettings: AISettings): ConfiguredP
         const byProvider = new Map<string, ConfiguredProvider>()
         for (const p of parsed as ConfiguredProvider[]) {
           if (!p?.provider) continue
+          const migratedKey = typeof p.apiKey === 'string' ? p.apiKey.trim() : ''
+          if (migratedKey && p.id) {
+            setSecret(aiProviderVaultKey(p.id), migratedKey)
+          }
+          const resolvedKey = (p.id ? getSecret(aiProviderVaultKey(p.id)) : '') || migratedKey
+          const hydratedItem: ConfiguredProvider = { ...p, apiKey: resolvedKey }
           const existing = byProvider.get(p.provider)
-          if (!existing || (p.isEnabled && !existing.isEnabled)) {
-            byProvider.set(p.provider, p)
+          if (!existing || (hydratedItem.isEnabled && !existing.isEnabled)) {
+            byProvider.set(p.provider, hydratedItem)
           }
         }
         // Enforce single active provider constraint
@@ -443,7 +477,8 @@ function loadSavedConfiguredProviders(fallbackSettings: AISettings): ConfiguredP
           }
           return { ...p, isEnabled: false }
         })
-        saveConfiguredProviders(normalized)
+        // 加载阶段仅回写脱敏后的 JSON，绝不向密库写空删键，避免冷启动时误擦除 Rust 密库中的 API Key
+        writeConfiguredProvidersSanitizedJson(normalized)
         return normalized
       }
     }
@@ -476,7 +511,12 @@ function loadSavedConfiguredProviders(fallbackSettings: AISettings): ConfiguredP
 
 function saveConfiguredProviders(providers: ConfiguredProvider[]): void {
   try {
-    localStorage.setItem(AI_CONFIGURED_PROVIDERS_KEY, JSON.stringify(providers))
+    for (const p of providers) {
+      if (p?.id) {
+        setSecret(aiProviderVaultKey(p.id), p.apiKey || '')
+      }
+    }
+    writeConfiguredProvidersSanitizedJson(providers)
   } catch {
     /* ignore */
   }
@@ -534,6 +574,7 @@ export interface AIStoreState {
   commandGenerationError: string | null
 
   // Actions
+  hydrateFromVault: () => void
   updateSettings: (partial: Partial<AISettings>) => void
   selectProvider: (provider: AIProvider) => void
   testConnection: () => Promise<void>
@@ -819,6 +860,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
   setEnableAiGlobal: (enabled: boolean) => {
     set({ enableAiGlobal: enabled })
     saveEnableAiGlobal(enabled)
+    emitAutoSync('ai:enableGlobal')
   },
 
   showFloatingMascot: loadSavedShowFloatingMascot(),
@@ -836,6 +878,27 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
   assistantInput: '',
   assistantMascotMood: 'idle',
   dangerModeActive: false,
+
+  hydrateFromVault: () => {
+    const reloadedSettings = loadSavedSettings()
+    const reloadedProviders = loadSavedConfiguredProviders(reloadedSettings)
+    const active = reloadedProviders.find((p) => p.isEnabled)
+    if (active) {
+      reloadedSettings.provider = active.provider
+      reloadedSettings.protocol = active.protocol
+      reloadedSettings.baseUrl = active.baseUrl
+      reloadedSettings.apiKey = active.apiKey
+      reloadedSettings.model = active.model
+      if (active.temperature !== undefined) reloadedSettings.temperature = active.temperature
+      if (active.maxTokens !== undefined) reloadedSettings.maxTokens = active.maxTokens
+    } else if (reloadedProviders.length > 0) {
+      reloadedSettings.apiKey = ''
+    }
+    set({
+      settings: reloadedSettings,
+      configuredProviders: reloadedProviders,
+    })
+  },
 
   updateSettings: (partial) => {
     const current = get().settings
@@ -858,6 +921,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     }
     set({ settings: updated, assistantSessions: nextSessions, testResult: null })
     saveSettings(updated)
+    emitAutoSync('ai:updateSettings')
   },
 
   selectProvider: (provider) => {
@@ -984,6 +1048,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     set({ configuredProviders: updated, settings: nextSettings, testResult: null })
     saveConfiguredProviders(updated)
     saveSettings(nextSettings)
+    emitAutoSync('ai:saveConfiguredProvider')
     return targetId
   },
 
@@ -1002,13 +1067,22 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       set({ settings: nextSettings })
       saveSettings(nextSettings)
     }
+    emitAutoSync('ai:updateProviderModel')
   },
 
   removeConfiguredProvider: (id: string) => {
     const providers = get().configuredProviders
     const target = providers.find((p) => p.id === id)
-    // 同一个厂商只应有一条配置：删除时一并清掉历史重复记录
+    // 同一个厂商只应有一条配置：删除时一并清掉历史重复记录及其密库 API Key
     const vendor = target?.provider
+    const removed = vendor
+      ? providers.filter((p) => p.provider === vendor)
+      : providers.filter((p) => p.id === id)
+    for (const item of removed) {
+      if (item?.id) {
+        deleteSecret(aiProviderVaultKey(item.id))
+      }
+    }
     const updated = vendor
       ? providers.filter((p) => p.provider !== vendor)
       : providers.filter((p) => p.id !== id)
@@ -1040,6 +1114,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     set({ configuredProviders: updated, settings: nextSettings })
     saveConfiguredProviders(updated)
     saveSettings(nextSettings)
+    emitAutoSync('ai:removeConfiguredProvider')
   },
 
   toggleActiveProvider: (id: string) => {
@@ -1078,6 +1153,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     set({ configuredProviders: updated, settings: nextSettings })
     saveConfiguredProviders(updated)
     saveSettings(nextSettings)
+    emitAutoSync('ai:toggleActiveProvider')
   },
 
   testConfiguredProvider: async (id: string) => {
