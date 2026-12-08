@@ -187,7 +187,7 @@ graph TB
 
 Qshell 為各大主流作業系統提供了開箱即用的安裝包與綠色便攜版：
 
-| 作業系統 | 架構 | 安裝包格式 | 國內高速載點 (Gitee) | 全球發布源 (GitHub) |
+| 作業系統 | 架構 | 安裝包格式 | Gitee 鏡像載點 (中國大陸) | 全球發布源 (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
 | **Windows** | x86_64 / x64 | `.exe` (NSIS 安裝包) | [⚡ 下載 exe 安裝包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
 | **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ 下載 aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
