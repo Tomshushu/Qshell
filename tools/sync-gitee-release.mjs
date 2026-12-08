@@ -215,7 +215,6 @@ async function run() {
             if (p.url) {
               const fname = p.url.substring(p.url.lastIndexOf('/') + 1)
               assetNames.add(fname)
-              assetNames.add(`${fname}.sig`)
             }
           }
           const cleanVer = TAG_NAME.replace(/^v/, '')
@@ -227,6 +226,7 @@ async function run() {
           assetNames.add(`Qshell_${cleanVer}_amd64.deb`)
           assetNames.add(`Qshell-${cleanVer}-1.x86_64.rpm`)
           assetNames.add(`Qshell_${cleanVer}_amd64.AppImage`)
+          assetNames.add('SHA256SUMS.txt')
           
           const fallbackAssets = Array.from(assetNames).map(name => ({
             name,
@@ -262,10 +262,11 @@ async function run() {
     if (name.endsWith('.app.tar.gz.sig')) return 7
     if (name.endsWith('.deb')) return 8
     if (name.endsWith('.rpm')) return 9
-    if (name.endsWith('.deb.sig') || name.endsWith('.rpm.sig')) return 10
-    if (name.endsWith('.AppImage')) return 11
-    if (name.endsWith('.AppImage.sig')) return 12
-    return 13
+    if (name === 'SHA256SUMS.txt') return 10
+    if (name.endsWith('.deb.sig') || name.endsWith('.rpm.sig')) return 11
+    if (name.endsWith('.AppImage')) return 12
+    if (name.endsWith('.AppImage.sig')) return 13
+    return 14
   }
 
   const sortedAssets = [...(ghRelease.assets || [])].sort(

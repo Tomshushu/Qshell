@@ -7,6 +7,7 @@
  *    无竞态合并为标准 latest.json。
  */
 import process from 'node:process'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -80,6 +81,7 @@ async function uploadReleaseAsset(ownerRepo, releaseId, existingAssets, filePath
     throw new Error(`[Upload] Missing local file: ${filePath}`)
   }
   const buffer = readFileSync(filePath)
+  const sha256 = createHash('sha256').update(buffer).digest('hex')
   const sizeMb = (buffer.byteLength / 1024 / 1024).toFixed(2)
 
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -99,7 +101,7 @@ async function uploadReleaseAsset(ownerRepo, releaseId, existingAssets, filePath
     if (res.ok) {
       const data = await res.json()
       console.log(`[Upload] Uploaded '${targetName}' -> ${data.browser_download_url}`)
-      return data
+      return { name: targetName, sha256, asset: data }
     }
 
     const errText = await res.text().catch(() => '')
@@ -123,18 +125,19 @@ function buildDownloadUrl(ownerRepo, tagName, assetName) {
 
 async function handleWindows(ctx) {
   const { ownerRepo, releaseId, tagName, cleanVer } = ctx
-  let existingAssets = await listReleaseAssets(ownerRepo, releaseId)
+  const existingAssets = await listReleaseAssets(ownerRepo, releaseId)
   const platforms = {}
+  const checksums = []
 
   const nsisDir = join(root, 'src-tauri', 'target', 'release', 'bundle', 'nsis')
   const exePath = findSingleFile(nsisDir, (n) => n.endsWith('-setup.exe'), 'Windows NSIS exe')
   const exeName = `Qshell_${cleanVer}_x64-setup.exe`
-  await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, exePath, exeName)
+  const exeUp = await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, exePath, exeName)
+  checksums.push({ name: exeUp.name, sha256: exeUp.sha256 })
 
+  // Minisign 签名仅写入 latest.json 供客户端 OTA 校验，不再作为零散 .sig 附件上传
   const exeSigPath = `${exePath}.sig`
   if (existsSync(exeSigPath)) {
-    const sigName = `${exeName}.sig`
-    await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, exeSigPath, sigName)
     const entry = {
       signature: readSignature(exeSigPath),
       url: buildDownloadUrl(ownerRepo, tagName, exeName),
@@ -148,26 +151,28 @@ async function handleWindows(ctx) {
   const zipDir = join(root, 'src-tauri', 'target', 'bundle')
   const zipPath = findSingleFile(zipDir, (n) => n.endsWith('-portable.zip'), 'Windows portable zip')
   const zipName = `Qshell_${cleanVer}_x64-portable.zip`
-  await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, zipPath, zipName)
+  const zipUp = await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, zipPath, zipName)
+  checksums.push({ name: zipUp.name, sha256: zipUp.sha256 })
 
-  return platforms
+  return { platforms, checksums }
 }
 
 async function handleLinux(ctx) {
   const { ownerRepo, releaseId, tagName, cleanVer } = ctx
   const existingAssets = await listReleaseAssets(ownerRepo, releaseId)
   const platforms = {}
+  const checksums = []
   const baseBundle = join(root, 'src-tauri', 'target', 'release', 'bundle')
 
   // AppImage
   const appImageDir = join(baseBundle, 'appimage')
   const appImagePath = findSingleFile(appImageDir, (n) => n.endsWith('.AppImage'), 'Linux AppImage')
   const appImageName = `Qshell_${cleanVer}_amd64.AppImage`
-  await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, appImagePath, appImageName)
+  const appUp = await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, appImagePath, appImageName)
+  checksums.push({ name: appUp.name, sha256: appUp.sha256 })
 
   const appImageSigPath = `${appImagePath}.sig`
   if (existsSync(appImageSigPath)) {
-    await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, appImageSigPath, `${appImageName}.sig`)
     const entry = {
       signature: readSignature(appImageSigPath),
       url: buildDownloadUrl(ownerRepo, tagName, appImageName),
@@ -180,11 +185,11 @@ async function handleLinux(ctx) {
   const debDir = join(baseBundle, 'deb')
   const debPath = findSingleFile(debDir, (n) => n.endsWith('.deb'), 'Linux deb')
   const debName = `Qshell_${cleanVer}_amd64.deb`
-  await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, debPath, debName)
+  const debUp = await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, debPath, debName)
+  checksums.push({ name: debUp.name, sha256: debUp.sha256 })
 
   const debSigPath = `${debPath}.sig`
   if (existsSync(debSigPath)) {
-    await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, debSigPath, `${debName}.sig`)
     platforms['linux-x86_64-deb'] = {
       signature: readSignature(debSigPath),
       url: buildDownloadUrl(ownerRepo, tagName, debName),
@@ -195,24 +200,25 @@ async function handleLinux(ctx) {
   const rpmDir = join(baseBundle, 'rpm')
   const rpmPath = findSingleFile(rpmDir, (n) => n.endsWith('.rpm'), 'Linux rpm')
   const rpmName = `Qshell-${cleanVer}-1.x86_64.rpm`
-  await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, rpmPath, rpmName)
+  const rpmUp = await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, rpmPath, rpmName)
+  checksums.push({ name: rpmUp.name, sha256: rpmUp.sha256 })
 
   const rpmSigPath = `${rpmPath}.sig`
   if (existsSync(rpmSigPath)) {
-    await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, rpmSigPath, `${rpmName}.sig`)
     platforms['linux-x86_64-rpm'] = {
       signature: readSignature(rpmSigPath),
       url: buildDownloadUrl(ownerRepo, tagName, rpmName),
     }
   }
 
-  return platforms
+  return { platforms, checksums }
 }
 
 async function handleMacos(ctx) {
   const { ownerRepo, releaseId, tagName, cleanVer } = ctx
   const existingAssets = await listReleaseAssets(ownerRepo, releaseId)
   const platforms = {}
+  const checksums = []
 
   const targets = [
     {
@@ -236,7 +242,8 @@ async function handleMacos(ctx) {
     const targetBundle = join(root, 'src-tauri', 'target', t.triple, 'release', 'bundle')
     const dmgPath = findSingleFile(join(targetBundle, 'dmg'), (n) => n.endsWith('.dmg'), `${t.triple} dmg`)
     const dmgName = `Qshell_${cleanVer}_${t.archTag}.dmg`
-    await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, dmgPath, dmgName)
+    const dmgUp = await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, dmgPath, dmgName)
+    checksums.push({ name: dmgUp.name, sha256: dmgUp.sha256 })
 
     const tarPath = findSingleFile(
       join(targetBundle, 'macos'),
@@ -244,11 +251,11 @@ async function handleMacos(ctx) {
       `${t.triple} app.tar.gz`,
     )
     const tarName = `Qshell_${cleanVer}_${t.archTag}.app.tar.gz`
-    await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, tarPath, tarName)
+    const tarUp = await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, tarPath, tarName)
+    checksums.push({ name: tarUp.name, sha256: tarUp.sha256 })
 
     const sigPath = `${tarPath}.sig`
     if (existsSync(sigPath)) {
-      await uploadReleaseAsset(ownerRepo, releaseId, existingAssets, sigPath, `${tarName}.sig`)
       const entry = {
         signature: readSignature(sigPath),
         url: buildDownloadUrl(ownerRepo, tagName, tarName),
@@ -261,10 +268,10 @@ async function handleMacos(ctx) {
     }
   }
 
-  return platforms
+  return { platforms, checksums }
 }
 
-function handleMerge(manifestDir, outputPath, cleanVer) {
+function handleMerge(manifestDir, outputPath, checksumsPath, cleanVer) {
   const merged = {}
   const preferredOrder = [
     'darwin-universal',
@@ -286,10 +293,14 @@ function handleMerge(manifestDir, outputPath, cleanVer) {
     : []
 
   const rawPlatforms = {}
+  const allChecksums = []
   for (const file of files) {
     const raw = readFileSync(join(manifestDir, file), 'utf8').replace(/^\uFEFF/, '')
     const content = JSON.parse(raw)
     Object.assign(rawPlatforms, content.platforms || {})
+    if (Array.isArray(content.checksums)) {
+      allChecksums.push(...content.checksums)
+    }
   }
 
   for (const key of preferredOrder) {
@@ -311,6 +322,20 @@ function handleMerge(manifestDir, outputPath, cleanVer) {
 
   writeFileSync(outputPath, JSON.stringify(finalManifest, null, 2), 'utf8')
   console.log(`[Merge] Merged ${files.length} platform manifests (${Object.keys(merged).length} entries) -> ${outputPath}`)
+
+  if (checksumsPath && allChecksums.length > 0) {
+    const uniqueByName = new Map()
+    for (const item of allChecksums) {
+      if (item && item.name && item.sha256) {
+        uniqueByName.set(item.name, item.sha256)
+      }
+    }
+    const lines = Array.from(uniqueByName.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, sha256]) => `${sha256}  ${name}`)
+    writeFileSync(checksumsPath, lines.join('\n') + '\n', 'utf8')
+    console.log(`[Merge] Generated ${checksumsPath} (${lines.length} SHA-256 entries)`)
+  }
 }
 
 async function main() {
@@ -320,7 +345,8 @@ async function main() {
   if (mode === 'merge') {
     const inputDir = process.argv[3] || '.'
     const outputFile = process.argv[4] || 'latest.json'
-    handleMerge(resolve(inputDir), resolve(outputFile), cleanVer)
+    const checksumsFile = process.argv[5] ? resolve(process.argv[5]) : null
+    handleMerge(resolve(inputDir), resolve(outputFile), checksumsFile, cleanVer)
     return
   }
 
@@ -333,14 +359,14 @@ async function main() {
   }
 
   const ctx = { ownerRepo, releaseId, tagName, cleanVer }
-  let platforms = {}
+  let result
 
   if (mode === 'windows') {
-    platforms = await handleWindows(ctx)
+    result = await handleWindows(ctx)
   } else if (mode === 'linux') {
-    platforms = await handleLinux(ctx)
+    result = await handleLinux(ctx)
   } else if (mode === 'macos') {
-    platforms = await handleMacos(ctx)
+    result = await handleMacos(ctx)
   } else {
     throw new Error(`[Upload] Unknown mode '${mode}'. Expected: windows | linux | macos | merge`)
   }
@@ -348,10 +374,20 @@ async function main() {
   const manifestFile = resolve(root, `platform-manifest-${mode}.json`)
   writeFileSync(
     manifestFile,
-    JSON.stringify({ version: cleanVer, platforms }, null, 2),
+    JSON.stringify(
+      {
+        version: cleanVer,
+        platforms: result.platforms,
+        checksums: result.checksums,
+      },
+      null,
+      2,
+    ),
     'utf8',
   )
-  console.log(`[Upload] Generated ${manifestFile} (${Object.keys(platforms).length} platform entries)`)
+  console.log(
+    `[Upload] Generated ${manifestFile} (${Object.keys(result.platforms).length} platform entries, ${result.checksums.length} checksums)`,
+  )
 }
 
 main().catch((err) => {

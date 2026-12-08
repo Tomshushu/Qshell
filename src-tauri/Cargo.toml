@@ -1,6 +1,6 @@
 [package]
 name = "qshell"
-version = "1.0.25"
+version = "1.0.26"
 description = "Qshell - Tauri Edition"
 authors = ["Qshell Community"]
 license = "Apache-2.0"
