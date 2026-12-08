@@ -57,7 +57,10 @@ async function run() {
   if (manifest.platforms && version) {
     for (const [platformKey, platformData] of Object.entries(manifest.platforms)) {
       if (platformData && platformData.url) {
-        platformData.url = platformData.url.replace(/Qshell_aarch64\.app\.tar\.gz$/, `Qshell_${version}_aarch64.app.tar.gz`)
+        platformData.url = platformData.url
+          .replace(/Qshell_aarch64\.app\.tar\.gz$/, `Qshell_${version}_aarch64.app.tar.gz`)
+          .replace(/Qshell_(x64|x86_64)\.app\.tar\.gz$/, `Qshell_${version}_x64.app.tar.gz`)
+          .replace(/Qshell_universal\.app\.tar\.gz$/, `Qshell_${version}_universal.app.tar.gz`)
       }
     }
   }

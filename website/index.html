@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Qshell — 极致轻量的 Rust 桌面终端与全栈运维工作台</title>
+  <title>Qshell — Lightweight Rust Desktop Terminal & Full-Stack Ops Workbench</title>
   <meta
     name="description"
-    content="基于 Tauri 2 + Rust + React 19 构建：日常 ~60MB 内存、0ms 本地马尔可夫命令预测、WebGL 多标签熔断调度、SFTP 文档原生预览、零知识端到端加密云漫游。Apache-2.0 开源。"
+    content="Built with Tauri 2 + Rust + React 19: ~60MB idle RAM, 0ms offline Markov command prediction, WebGL context circuit-breaker, native SFTP doc previews, and zero-knowledge E2EE cloud sync. Apache-2.0 Open Source."
   />
   <meta name="theme-color" content="#06080c" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
@@ -29,15 +29,15 @@
         <span class="brand__name">Qshell</span>
         <span class="brand__pill" id="nav-version-pill">
           <span class="pulse-dot" aria-hidden="true"></span>
-          <span data-version-text>v1.0.24</span>
+          <span data-version-text>v1.0.25</span>
         </span>
       </a>
 
       <nav class="nav-links" aria-label="Primary Navigation">
-        <a href="#workbench" data-i18n="nav_demo">交互演示</a>
-        <a href="#architecture" data-i18n="nav_features">核心工程</a>
-        <a href="#protocols" data-i18n="nav_protocols">协议矩阵</a>
-        <a href="#download" data-i18n="nav_download">下载安装</a>
+        <a href="#workbench" data-i18n="nav_demo">Demo</a>
+        <a href="#architecture" data-i18n="nav_features">Engineering</a>
+        <a href="#protocols" data-i18n="nav_protocols">Protocols</a>
+        <a href="#download" data-i18n="nav_download">Download</a>
       </nav>
 
       <div class="nav-actions">
@@ -47,14 +47,14 @@
           id="open-palette-btn"
           aria-label="Open Command Palette"
         >
-          <span class="cmd-trigger__label" data-i18n="nav_cmd">命令面板</span>
+          <span class="cmd-trigger__label" data-i18n="nav_cmd">Command</span>
           <span class="kbd-group" aria-hidden="true">
             <kbd id="mod-key">Ctrl</kbd><kbd>K</kbd>
           </span>
         </button>
 
         <button type="button" class="lang-toggle" id="lang-toggle-btn" aria-label="Switch Language">
-          EN
+          中文
         </button>
 
         <a
@@ -78,19 +78,19 @@
     <section class="hero container">
       <div class="hero__badge reveal">
         <span class="pulse-dot pulse-dot--emerald" aria-hidden="true"></span>
-        <span data-i18n="hero_badge_prefix">Tauri 2 + Rust 原生内核 · Apache-2.0 开源</span>
+        <span data-i18n="hero_badge_prefix">Tauri 2 + Rust Core · Apache-2.0 Open Source</span>
         <span class="hero__badge-sep">·</span>
-        <span class="tabular-nums" id="hero-mem-chip" data-i18n="hero_badge_mem">闲置 ~60MB 内存</span>
+        <span class="tabular-nums" id="hero-mem-chip" data-i18n="hero_badge_mem">~60MB Idle RAM</span>
       </div>
 
       <h1 class="hero__title reveal">
-        <span data-i18n="hero_title_1">轻到像命令行，</span>
+        <span data-i18n="hero_title_1">Light like a CLI.</span>
         <br />
-        <span class="hero__title-accent" data-i18n="hero_title_2">强到全栈运维工作台。</span>
+        <span class="hero__title-accent" data-i18n="hero_title_2">Built like an ops command center.</span>
       </h1>
 
       <p class="hero__subtitle reveal" data-i18n="hero_subtitle">
-        拒绝 Electron 式臃肿与云端捆绑。将多协议终端、0ms 本地马尔可夫命令预测、SFTP 原生文档预览与零知识端到端加密同步，浓缩进一个毫秒级启动的桌面引擎。
+        Zero Electron bloat, zero cloud lock-in. Multi-protocol terminals, 0ms offline Markov command prediction, native SFTP document preview, and zero-knowledge E2EE sync inside a sub-second Rust desktop engine.
       </p>
 
       <div class="hero__cta reveal">
@@ -101,7 +101,7 @@
             <polyline points="7 10 12 15 17 10" />
             <line x1="12" y1="15" x2="12" y2="3" />
           </svg>
-          <span id="hero-os-label" data-i18n="hero_cta_default">下载桌面端</span>
+          <span id="hero-os-label" data-i18n="hero_cta_default">Download Desktop</span>
         </a>
 
         <a
@@ -111,7 +111,7 @@
           rel="noopener noreferrer"
         >
           <span class="bolt-icon" aria-hidden="true">⚡</span>
-          <span data-i18n="hero_cta_gitee">Gitee 镜像下载</span>
+          <span data-i18n="hero_cta_gitee">Gitee Mirror</span>
         </a>
 
         <a
@@ -120,7 +120,7 @@
           target="_blank"
           rel="noopener noreferrer"
         >
-          <span data-i18n="hero_cta_github">GitHub 源码</span>
+          <span data-i18n="hero_cta_github">GitHub Source</span>
           <span aria-hidden="true">→</span>
         </a>
       </div>
@@ -129,22 +129,22 @@
       <div class="stats-strip reveal">
         <div class="stat-item">
           <div class="stat-item__value tabular-nums">~60 MB</div>
-          <div class="stat-item__label" data-i18n="stat_ram">闲置内存占用</div>
+          <div class="stat-item__label" data-i18n="stat_ram">Idle Memory</div>
         </div>
         <div class="stat-divider" aria-hidden="true"></div>
         <div class="stat-item">
           <div class="stat-item__value tabular-nums">0 ms</div>
-          <div class="stat-item__label" data-i18n="stat_markov">本地马尔可夫推断</div>
+          <div class="stat-item__label" data-i18n="stat_markov">Local Markov Predict</div>
         </div>
         <div class="stat-divider" aria-hidden="true"></div>
         <div class="stat-item">
           <div class="stat-item__value tabular-nums">8+</div>
-          <div class="stat-item__label" data-i18n="stat_protocols">原生支持运维协议</div>
+          <div class="stat-item__label" data-i18n="stat_protocols">Native Protocols</div>
         </div>
         <div class="stat-divider" aria-hidden="true"></div>
         <div class="stat-item">
           <div class="stat-item__value tabular-nums">AES-256</div>
-          <div class="stat-item__label" data-i18n="stat_crypto">Vault 与云漫游加密</div>
+          <div class="stat-item__label" data-i18n="stat_crypto">Encrypted Vault &amp; Sync</div>
         </div>
       </div>
     </section>
@@ -153,9 +153,9 @@
     <section class="workbench-section container" id="workbench">
       <div class="section-header reveal">
         <span class="section-eyebrow" data-i18n="wb_eyebrow">INTERACTIVE WORKBENCH</span>
-        <h2 class="section-title" data-i18n="wb_title">把真实工作流搬进浏览器里试玩</h2>
+        <h2 class="section-title" data-i18n="wb_title">Try the workflow right in your browser</h2>
         <p class="section-desc" data-i18n="wb_desc">
-          点击下方四个场景切换，或直接在模拟终端里点按推荐命令 / <kbd>Tab</kbd> 键体验本地预测与动态调度。
+          Switch between the four live scenes below, or click presets / press Tab inside the simulated terminal to test 0ms slot-aware completion.
         </p>
       </div>
 
@@ -163,22 +163,22 @@
       <div class="scene-tabs reveal" role="tablist" aria-label="Qshell Interactive Demos">
         <button type="button" class="scene-tab is-active" data-scene="markov" role="tab" aria-selected="true">
           <span class="scene-tab__dot"></span>
-          <span data-i18n="tab_markov">0ms 马尔可夫预测</span>
+          <span data-i18n="tab_markov">0ms Markov Prediction</span>
           <span class="scene-tab__progress"></span>
         </button>
         <button type="button" class="scene-tab" data-scene="split" role="tab" aria-selected="false">
           <span class="scene-tab__dot"></span>
-          <span data-i18n="tab_split">多路分屏 & WebGL 调度</span>
+          <span data-i18n="tab_split">Split Panes &amp; WebGL Guard</span>
           <span class="scene-tab__progress"></span>
         </button>
         <button type="button" class="scene-tab" data-scene="sftp" role="tab" aria-selected="false">
           <span class="scene-tab__dot"></span>
-          <span data-i18n="tab_sftp">SFTP & 原生文档预览</span>
+          <span data-i18n="tab_sftp">SFTP &amp; Doc Preview</span>
           <span class="scene-tab__progress"></span>
         </button>
         <button type="button" class="scene-tab" data-scene="e2ee" role="tab" aria-selected="false">
           <span class="scene-tab__dot"></span>
-          <span data-i18n="tab_e2ee">零知识 E2EE & 密库</span>
+          <span data-i18n="tab_e2ee">Zero-Knowledge E2EE</span>
           <span class="scene-tab__progress"></span>
         </button>
       </div>
@@ -247,7 +247,7 @@
                 </div>
 
                 <div class="term-presets">
-                  <span class="term-presets__hint" data-i18n="markov_try">试试点一下或按 Tab 补全：</span>
+                  <span class="term-presets__hint" data-i18n="markov_try">Click a preset or press Tab:</span>
                   <button type="button" class="preset-chip is-selected" data-preset="0">
                     <code>mkdir v1.0.25 && ...</code>
                   </button>
@@ -320,7 +320,7 @@
                       <div class="webgl-slot is-dom"><span>Bg Tab</span><code>DOM LRU</code></div>
                     </div>
                     <p class="webgl-caption" data-i18n="webgl_caption">
-                      超出并发配额自动 LRU 剥离后台上下文并无缝降级 DOM，杜绝浏览器互相驱逐死循环。
+                      Automatically evicts hidden background WebGL contexts via LRU and drops cleanly to DOM rendering, preventing GPU thrashing loops.
                     </p>
                   </div>
                 </div>
@@ -358,7 +358,7 @@
 
                 <div class="sftp-preview">
                   <div class="sftp-preview__bar">
-                    <span class="badge badge--cyan" data-i18n="sftp_preview_badge">免外部软件原生预览</span>
+                    <span class="badge badge--cyan" data-i18n="sftp_preview_badge">Zero-Dependency Native Preview</span>
                     <code>nginx-prod.conf · UTF-8</code>
                   </div>
                   <pre class="code-preview"><code><span class="c-kw">upstream</span> <span class="c-fn">qshell_edge</span> {
@@ -387,7 +387,7 @@
                 <div class="e2ee-node">
                   <div class="e2ee-node__icon">🗄️</div>
                   <div class="e2ee-node__title" data-i18n="e2ee_n1_t">OS Keychain + Rust Vault</div>
-                  <div class="e2ee-node__desc" data-i18n="e2ee_n1_d">密钥与 Token 全程留存在受保护 SQLite 密库，绝不以明文落入 localStorage。</div>
+                  <div class="e2ee-node__desc" data-i18n="e2ee_n1_d">Tokens and master secrets stay inside an encrypted SQLite vault—never plaintext localStorage.</div>
                   <code class="e2ee-sample">pat: ghp_••••••••••••</code>
                 </div>
 
@@ -398,8 +398,8 @@
 
                 <div class="e2ee-node e2ee-node--cipher">
                   <div class="e2ee-node__icon">🔐</div>
-                  <div class="e2ee-node__title" data-i18n="e2ee_n2_t">端侧零知识封装</div>
-                  <div class="e2ee-node__desc" data-i18n="e2ee_n2_d">加密完全在本地设备完成，同步主密码永远不离开你的电脑。</div>
+                  <div class="e2ee-node__title" data-i18n="e2ee_n2_t">Client-Side E2EE Packing</div>
+                  <div class="e2ee-node__desc" data-i18n="e2ee_n2_d">Key derivation &amp; AES-GCM encryption happen strictly on your device. Master passwords never leave.</div>
                   <code class="e2ee-sample tabular-nums" id="cipher-stream">v1:9f3a8c:e41b09...</code>
                 </div>
 
@@ -410,8 +410,8 @@
 
                 <div class="e2ee-node">
                   <div class="e2ee-node__icon">☁️</div>
-                  <div class="e2ee-node__title" data-i18n="e2ee_n3_t">GitHub / Gitee 私有漫游</div>
-                  <div class="e2ee-node__desc" data-i18n="e2ee_n3_d">借助你自己的私有仓库跨设备恢复，无第三方中心云端存储。</div>
+                  <div class="e2ee-node__title" data-i18n="e2ee_n3_t">Private GitHub / Gitee Sync</div>
+                  <div class="e2ee-node__desc" data-i18n="e2ee_n3_d">Roam hosts, keys, and settings through your own private repo with zero central servers.</div>
                   <code class="e2ee-sample">backup-snapshot.enc</code>
                 </div>
               </div>
@@ -425,44 +425,44 @@
     <section class="section container" id="architecture">
       <div class="section-header reveal">
         <span class="section-eyebrow" data-i18n="feat_eyebrow">CRAFTED FOR REAL OPS</span>
-        <h2 class="section-title" data-i18n="feat_title">不止界面克制，工程细节也经得起推敲</h2>
+        <h2 class="section-title" data-i18n="feat_title">Restrained on the surface. Hardened underneath.</h2>
       </div>
 
       <div class="bento-grid" id="bento-grid">
         <article class="bento-card reveal">
           <div class="bento-card__icon">⚡</div>
-          <h3 data-i18n="f1_title">Tauri 2 + Rust 原生引擎</h3>
-          <p data-i18n="f1_desc">闲置仅 ~60MB 内存，毫秒级冷启动；高频终端会话录制下沉至 Rust 后台 64KB BufWriter 线程，万行刷屏界面不掉帧。</p>
+          <h3 data-i18n="f1_title">Tauri 2 + Rust Native Core</h3>
+          <p data-i18n="f1_desc">Runs at ~60MB idle RAM with sub-second startup; high-volume session recording writes on a dedicated 64KB Rust BufWriter thread.</p>
         </article>
 
         <article class="bento-card reveal">
           <div class="bento-card__icon">🧠</div>
-          <h3 data-i18n="f2_title">0ms 本地马尔可夫命令预测</h3>
-          <p data-i18n="f2_desc">结合 OSC-7 工作目录感知与一阶状态转移模型，完全离线推断（0 Token 费用），涉密内网与断网机房照常可用。</p>
+          <h3 data-i18n="f2_title">0ms Offline Markov Prediction</h3>
+          <p data-i18n="f2_desc">Combines OSC-7 working directory tracking with a first-order transition model—zero network RTT, zero LLM token cost, air-gap friendly.</p>
         </article>
 
         <article class="bento-card reveal">
           <div class="bento-card__icon">🛡️</div>
-          <h3 data-i18n="f3_title">WebGL 熔断调度与资源防泄漏</h3>
-          <p data-i18n="f3_desc">严格限制并发 WebGL 上下文配额并按 LRU 回收后台标签；应用退出与崩溃兜底回收临时证书、子进程树与 Blob URL。</p>
+          <h3 data-i18n="f3_title">WebGL Circuit Breaker &amp; Leak Guard</h3>
+          <p data-i18n="f3_desc">Enforces active WebGL context quotas with LRU fallback to DOM; cleans up child process trees, Blob URLs, and temp certs on exit/crash.</p>
         </article>
 
         <article class="bento-card reveal">
           <div class="bento-card__icon">📁</div>
-          <h3 data-i18n="f4_title">现代 SFTP 与原生文档直览</h3>
-          <p data-i18n="f4_desc">双栏胶囊面包屑导航、高并发目录树传输与断点续传，无需本地安装 Office 或阅读器即可直接预览 docx/xlsx/pptx/pdf。</p>
+          <h3 data-i18n="f4_title">Modern SFTP &amp; Native Doc Viewer</h3>
+          <p data-i18n="f4_desc">Capsule breadcrumbs, high-concurrency directory transfers, and instant built-in previews for docx, xlsx, pptx, pdf, and source files.</p>
         </article>
 
         <article class="bento-card reveal">
           <div class="bento-card__icon">📊</div>
-          <h3 data-i18n="f5_title">免 Agent 深度系统监控</h3>
-          <p data-i18n="f5_desc">复用已有 SSH 通道零侵入采集 CPU、内存、磁盘 IO 与网络吞吐；内置 Systemd 服务管理、进程树与 Docker 容器编排。</p>
+          <h3 data-i18n="f5_title">Agentless Telemetry &amp; Control</h3>
+          <p data-i18n="f5_desc">Streams CPU, memory, disk I/O, and network over standard SSH alongside integrated Systemd, process tree, and Docker controls.</p>
         </article>
 
         <article class="bento-card reveal">
           <div class="bento-card__icon">🤖</div>
-          <h3 data-i18n="f6_title">可扩展 MCP 运维插件中枢</h3>
-          <p data-i18n="f6_desc">开箱内置 Docker / JVM / K8s / Nginx / Linux 排障能力，并支持接入任意标准 Stdio / HTTP MCP Server，配合 DLP 出向脱敏。</p>
+          <h3 data-i18n="f6_title">Extensible MCP Plugin Hub</h3>
+          <p data-i18n="f6_desc">Ships with Docker, JVM, K8s, Nginx, and Linux diagnostics plus standard Stdio/HTTP MCP servers gated by DLP sanitization.</p>
         </article>
       </div>
     </section>
@@ -472,18 +472,18 @@
       <div class="protocol-box reveal">
         <div class="protocol-box__head">
           <span class="section-eyebrow" data-i18n="proto_eyebrow">FULL-STACK PROTOCOL HUB</span>
-          <h2 class="section-title" data-i18n="proto_title">从云主机到机房带外口，一个工作台收齐</h2>
+          <h2 class="section-title" data-i18n="proto_title">From cloud VMs to out-of-band racks in one window</h2>
         </div>
 
         <div class="protocol-pills">
-          <span class="proto-pill"><span class="pulse-dot pulse-dot--emerald"></span>SSH / ProxyJump / 隧道</span>
-          <span class="proto-pill"><span class="pulse-dot pulse-dot--cyan"></span>SFTP / FTP / FTPS</span>
-          <span class="proto-pill"><span class="pulse-dot pulse-dot--emerald"></span>Local Shell (ConPTY / PTY)</span>
-          <span class="proto-pill"><span class="pulse-dot pulse-dot--amber"></span>Serial / COM 工业串口</span>
-          <span class="proto-pill"><span class="pulse-dot pulse-dot--cyan"></span>Windows RDP / VNC</span>
-          <span class="proto-pill"><span class="pulse-dot pulse-dot--amber"></span>BMC Redfish 带外管理</span>
-          <span class="proto-pill"><span class="pulse-dot pulse-dot--emerald"></span>Telnet</span>
-          <span class="proto-pill"><span class="pulse-dot pulse-dot--cyan"></span>PKCS#11 智能卡 · Kerberos SSO · CA 证书</span>
+          <span class="proto-pill"><span class="pulse-dot pulse-dot--emerald"></span><span data-i18n="proto_ssh">SSH / ProxyJump / Tunnels</span></span>
+          <span class="proto-pill"><span class="pulse-dot pulse-dot--cyan"></span><span>SFTP / FTP / FTPS</span></span>
+          <span class="proto-pill"><span class="pulse-dot pulse-dot--emerald"></span><span>Local Shell (ConPTY / PTY)</span></span>
+          <span class="proto-pill"><span class="pulse-dot pulse-dot--amber"></span><span data-i18n="proto_serial">Serial / COM Industrial Port</span></span>
+          <span class="proto-pill"><span class="pulse-dot pulse-dot--cyan"></span><span>Windows RDP / VNC</span></span>
+          <span class="proto-pill"><span class="pulse-dot pulse-dot--amber"></span><span data-i18n="proto_bmc">BMC Redfish Out-of-Band</span></span>
+          <span class="proto-pill"><span class="pulse-dot pulse-dot--emerald"></span><span>Telnet</span></span>
+          <span class="proto-pill"><span class="pulse-dot pulse-dot--cyan"></span><span data-i18n="proto_auth">PKCS#11 Smart Card · Kerberos SSO · CA Certs</span></span>
         </div>
       </div>
     </section>
@@ -492,9 +492,9 @@
     <section class="section container" id="download">
       <div class="section-header reveal">
         <span class="section-eyebrow" data-i18n="dl_eyebrow">DOWNLOAD &amp; INSTALL</span>
-        <h2 class="section-title" data-i18n="dl_title">选择你的操作系统，立即起飞</h2>
+        <h2 class="section-title" data-i18n="dl_title">Pick your platform and ship faster</h2>
         <p class="section-desc" data-i18n="dl_desc">
-          已为你自动高亮当前系统安装包，支持 GitHub 与 Gitee 镜像双通道分发，以及客户端内 Minisign 验签无感 OTA 升级。
+          Your current OS is highlighted automatically. Dual distribution via GitHub &amp; Gitee mirrors with Minisign-verified in-app OTA updates.
         </p>
       </div>
 
@@ -504,21 +504,11 @@
           <div class="download-card__head">
             <div>
               <h3>Windows</h3>
-              <span class="download-card__arch">x86_64 · NSIS 安装包</span>
+              <span class="download-card__arch" data-i18n="dl_win_arch">x64 (ARM64 compatible) · Installer / Portable</span>
             </div>
-            <span class="recommended-tag" data-i18n="dl_recommended">推荐当前系统</span>
+            <span class="recommended-tag" data-i18n="dl_recommended">Recommended</span>
           </div>
           <div class="download-card__links">
-            <a
-              class="dl-btn dl-btn--gitee"
-              data-asset-template="Qshell_{ver}_x64-setup.exe"
-              data-host="gitee"
-              href="https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_x64-setup.exe"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>⚡ Gitee 镜像下载 (.exe)</span>
-            </a>
             <a
               class="dl-btn dl-btn--github"
               data-asset-template="Qshell_{ver}_x64-setup.exe"
@@ -527,7 +517,39 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span>GitHub Releases</span>
+              <span data-i18n="dl_gh_exe">GitHub Releases (.exe)</span>
+            </a>
+            <div class="dl-btn-row">
+              <a
+                class="dl-btn dl-btn--github"
+                data-asset-template="Qshell_{ver}_x64-portable.zip"
+                data-host="github"
+                href="https://github.com/Tomshushu/Qshell/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span data-i18n="dl_win_zip">Portable (.zip)</span>
+              </a>
+              <a
+                class="dl-btn dl-btn--gitee"
+                data-asset-template="Qshell_{ver}_x64-portable.zip"
+                data-host="gitee"
+                href="https://gitee.com/Tom-shushu/qshell/releases"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span data-i18n="dl_gitee_zip">⚡ Gitee (.zip)</span>
+              </a>
+            </div>
+            <a
+              class="dl-btn dl-btn--gitee"
+              data-asset-template="Qshell_{ver}_x64-setup.exe"
+              data-host="gitee"
+              href="https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.25/Qshell_1.0.25_x64-setup.exe"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span data-i18n="dl_gitee_exe">⚡ Gitee Mirror (.exe)</span>
             </a>
           </div>
         </div>
@@ -537,30 +559,52 @@
           <div class="download-card__head">
             <div>
               <h3>macOS</h3>
-              <span class="download-card__arch">Apple Silicon (aarch64) · .dmg</span>
+              <span class="download-card__arch" data-i18n="dl_mac_arch">Universal (Intel + Apple Silicon) · .dmg</span>
             </div>
-            <span class="recommended-tag" data-i18n="dl_recommended">推荐当前系统</span>
+            <span class="recommended-tag" data-i18n="dl_recommended">Recommended</span>
           </div>
           <div class="download-card__links">
             <a
-              class="dl-btn dl-btn--gitee"
-              data-asset-template="Qshell_{ver}_aarch64.dmg"
-              data-host="gitee"
-              href="https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_aarch64.dmg"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>⚡ Gitee 镜像下载 (.dmg)</span>
-            </a>
-            <a
               class="dl-btn dl-btn--github"
-              data-asset-template="Qshell_{ver}_aarch64.dmg"
+              data-asset-template="Qshell_{ver}_universal.dmg"
               data-host="github"
               href="https://github.com/Tomshushu/Qshell/releases/latest"
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span>GitHub Releases</span>
+              <span data-i18n="dl_mac_universal">Universal .dmg (Recommended)</span>
+            </a>
+            <div class="dl-btn-row">
+              <a
+                class="dl-btn dl-btn--github"
+                data-asset-template="Qshell_{ver}_aarch64.dmg"
+                data-host="github"
+                href="https://github.com/Tomshushu/Qshell/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span data-i18n="dl_mac_arm">Apple Silicon</span>
+              </a>
+              <a
+                class="dl-btn dl-btn--github"
+                data-asset-template="Qshell_{ver}_x64.dmg"
+                data-host="github"
+                href="https://github.com/Tomshushu/Qshell/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span data-i18n="dl_mac_intel">Intel (x86_64)</span>
+              </a>
+            </div>
+            <a
+              class="dl-btn dl-btn--gitee"
+              data-asset-template="Qshell_{ver}_universal.dmg"
+              data-host="gitee"
+              href="https://gitee.com/Tom-shushu/qshell/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span data-i18n="dl_gitee_dmg">⚡ Gitee Mirror · Universal (.dmg)</span>
             </a>
           </div>
         </div>
@@ -570,43 +614,53 @@
           <div class="download-card__head">
             <div>
               <h3>Linux</h3>
-              <span class="download-card__arch">amd64 · .AppImage / .deb</span>
+              <span class="download-card__arch" data-i18n="dl_linux_arch">x86_64 · .AppImage / .deb / .rpm</span>
             </div>
-            <span class="recommended-tag" data-i18n="dl_recommended">推荐当前系统</span>
+            <span class="recommended-tag" data-i18n="dl_recommended">Recommended</span>
           </div>
           <div class="download-card__links">
             <a
-              class="dl-btn dl-btn--gitee"
+              class="dl-btn dl-btn--github"
               data-asset-template="Qshell_{ver}_amd64.AppImage"
-              data-host="gitee"
-              href="https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_amd64.AppImage"
+              data-host="github"
+              href="https://github.com/Tomshushu/Qshell/releases/latest"
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span>⚡ Gitee 镜像下载 (.AppImage)</span>
+              <span data-i18n="dl_gh_appimage">GitHub Releases (.AppImage)</span>
             </a>
             <div class="dl-btn-row">
               <a
                 class="dl-btn dl-btn--github"
                 data-asset-template="Qshell_{ver}_amd64.deb"
-                data-host="gitee"
-                href="https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_amd64.deb"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span>.deb 包</span>
-              </a>
-              <a
-                class="dl-btn dl-btn--github"
-                data-asset-template="Qshell_{ver}_amd64.AppImage"
                 data-host="github"
                 href="https://github.com/Tomshushu/Qshell/releases/latest"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <span>GitHub</span>
+                <span data-i18n="dl_deb_pkg">.deb Package</span>
+              </a>
+              <a
+                class="dl-btn dl-btn--github"
+                data-asset-template="Qshell-{ver}-1.x86_64.rpm"
+                data-host="github"
+                href="https://github.com/Tomshushu/Qshell/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span data-i18n="dl_rpm_pkg">.rpm Package</span>
               </a>
             </div>
+            <a
+              class="dl-btn dl-btn--gitee"
+              data-asset-template="Qshell_{ver}_amd64.AppImage"
+              data-host="gitee"
+              href="https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.25/Qshell_1.0.25_amd64.AppImage"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span data-i18n="dl_gitee_appimage">⚡ Gitee Mirror (.AppImage)</span>
+            </a>
           </div>
         </div>
       </div>
@@ -614,7 +668,7 @@
       <!-- Quick Clone Box -->
       <div class="clone-bar reveal">
         <code id="clone-command-text">git clone https://github.com/Tomshushu/Qshell.git</code>
-        <button type="button" class="copy-btn" id="copy-clone-btn" data-i18n="copy_btn">复制</button>
+        <button type="button" class="copy-btn" id="copy-clone-btn" data-i18n="copy_btn">Copy</button>
       </div>
     </section>
   </main>
@@ -628,8 +682,8 @@
     <div class="footer__links">
       <a href="https://github.com/Tomshushu/Qshell" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://gitee.com/Tom-shushu/qshell" target="_blank" rel="noopener noreferrer">Gitee</a>
-      <a href="https://github.com/Tomshushu/Qshell/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_security">安全策略</a>
-      <a href="https://github.com/Tomshushu/Qshell/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_contrib">参与贡献</a>
+      <a href="https://github.com/Tomshushu/Qshell/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_security">Security</a>
+      <a href="https://github.com/Tomshushu/Qshell/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_contrib">Contributing</a>
     </div>
   </footer>
 
@@ -642,7 +696,7 @@
           type="text"
           id="palette-input"
           autocomplete="off"
-          placeholder="搜索操作、切换演示或直达下载..."
+          placeholder="Search actions, jump to demo, or download..."
           data-i18n-placeholder="palette_placeholder"
         />
         <kbd>Esc</kbd>

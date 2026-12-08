@@ -62,13 +62,16 @@ async function getOrCreateGiteeRelease(tag) {
 
 ### 📦 国内免翻墙极速下载通道 (推荐)
 
-| 操作系统与架构 | 安装包类型 | 国内极速直链 (10~25MB/s) |
+| 操作系统与架构 | 安装包类型 | 高速下载直链 |
 | :--- | :--- | :--- |
-| **Windows 64位** | 安装包 (.exe) | [⚡ 点击极速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_x64-setup.exe) |
-| **macOS Apple Silicon** | 镜像包 (.dmg) | [⚡ 点击极速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_aarch64.dmg) |
-| **macOS 压缩包** | 应用包 (.app.tar.gz) | [⚡ 点击极速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_aarch64.app.tar.gz) |
-| **Linux (全平台通用)** | 便携版 (.AppImage) | [⚡ 点击极速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_amd64.AppImage) |
-| **Linux (Debian/Ubuntu)** | 安装包 (.deb) | [⚡ 点击极速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_amd64.deb) |
+| **Windows 64位（兼容 ARM64）** | 安装包 (.exe) | [⚡ 点击高速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_x64-setup.exe) |
+| **Windows 64位（免安装）** | 便携压缩包 (.zip) | [⚡ 点击高速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_x64-portable.zip) |
+| **macOS 通用版 (推荐)** | Universal 二合一 (.dmg) | [⚡ 点击高速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_universal.dmg) |
+| **macOS Apple Silicon (M 系列)** | 镜像包 (.dmg) | [⚡ 点击高速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_aarch64.dmg) |
+| **macOS Intel (x86_64)** | 镜像包 (.dmg) | [⚡ 点击高速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_x64.dmg) |
+| **Linux (通用便携)** | 便携版 (.AppImage) | [⚡ 点击高速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_amd64.AppImage) |
+| **Linux (Debian / Ubuntu)** | 安装包 (.deb) | [⚡ 点击高速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell_${cleanVer}_amd64.deb) |
+| **Linux (Fedora / RHEL / openEuler)** | 安装包 (.rpm) | [⚡ 点击高速下载](https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/${tag}/Qshell-${cleanVer}-1.x86_64.rpm) |
 
 ---
 *注：Qshell 客户端内置智能动态双通道测速，更新时将自动优选国内最畅通的直连节点。*`
@@ -216,7 +219,14 @@ async function run() {
             }
           }
           const cleanVer = TAG_NAME.replace(/^v/, '')
+          assetNames.add(`Qshell_${cleanVer}_x64-setup.exe`)
+          assetNames.add(`Qshell_${cleanVer}_x64-portable.zip`)
+          assetNames.add(`Qshell_${cleanVer}_universal.dmg`)
           assetNames.add(`Qshell_${cleanVer}_aarch64.dmg`)
+          assetNames.add(`Qshell_${cleanVer}_x64.dmg`)
+          assetNames.add(`Qshell_${cleanVer}_amd64.deb`)
+          assetNames.add(`Qshell-${cleanVer}-1.x86_64.rpm`)
+          assetNames.add(`Qshell_${cleanVer}_amd64.AppImage`)
           
           const fallbackAssets = Array.from(assetNames).map(name => ({
             name,
@@ -241,18 +251,21 @@ async function run() {
 
   const syncErrors = []
 
-  // 按国内核心优先级重排资产：优先 Windows (.exe) 和 macOS (.dmg)，最后传 90MB+ 的 Linux AppImage
+  // 按核心桌面端优先级重排资产：优先 Windows (.exe / .zip) 与 macOS (.dmg)，最后传 90MB+ 的 Linux AppImage
   const assetPriority = (name) => {
-    if (name.includes('setup.exe')) return 1
-    if (name.includes('.exe.sig')) return 2
-    if (name.includes('.dmg')) return 3
-    if (name.includes('app.tar.gz')) return 4
-    if (name.includes('app.tar.gz.sig')) return 5
-    if (name.includes('.deb')) return 6
-    if (name.includes('.deb.sig')) return 7
-    if (name.includes('.AppImage')) return 8
-    if (name.includes('.AppImage.sig')) return 9
-    return 10
+    if (name.includes('setup.exe') && !name.endsWith('.sig')) return 1
+    if (name.endsWith('.exe.sig')) return 2
+    if (name.endsWith('-portable.zip')) return 3
+    if (name.includes('_universal.dmg')) return 4
+    if (name.endsWith('.dmg')) return 5
+    if (name.endsWith('.app.tar.gz')) return 6
+    if (name.endsWith('.app.tar.gz.sig')) return 7
+    if (name.endsWith('.deb')) return 8
+    if (name.endsWith('.rpm')) return 9
+    if (name.endsWith('.deb.sig') || name.endsWith('.rpm.sig')) return 10
+    if (name.endsWith('.AppImage')) return 11
+    if (name.endsWith('.AppImage.sig')) return 12
+    return 13
   }
 
   const sortedAssets = [...(ghRelease.assets || [])].sort(
@@ -383,9 +396,8 @@ async function run() {
     if (giteeManifest.platforms) {
       for (const [platformKey, platformData] of Object.entries(giteeManifest.platforms)) {
         if (platformData && platformData.url) {
-          // 提取原始文件名
           const rawUrl = platformData.url
-          const cleanUrl = rawUrl.replace(/^https:\/\/gh-proxy\.com\//, '')
+          const cleanUrl = rawUrl.replace(/^https:\/\/(gh-proxy\.com|ghproxy\.net)\//, '')
           const filename = cleanUrl.substring(cleanUrl.lastIndexOf('/') + 1)
           
           if (existingAssets[filename]) {

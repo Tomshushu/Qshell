@@ -1,6 +1,7 @@
-const DEFAULT_VERSION = '1.0.24'
+const DEFAULT_VERSION = '1.0.25'
 let currentVersion = DEFAULT_VERSION
-let currentLang = 'zh'
+let latestReleaseAssetNames = null
+let currentLang = 'en'
 let activeScene = 'markov'
 let autoCyclePaused = false
 let autoCycleTimer = null
@@ -62,10 +63,29 @@ const I18N = {
     f6_desc: '开箱内置 Docker / JVM / K8s / Nginx / Linux 排障能力，并支持接入任意标准 Stdio / HTTP MCP Server，配合 DLP 出向脱敏。',
     proto_eyebrow: 'FULL-STACK PROTOCOL HUB',
     proto_title: '从云主机到机房带外口，一个工作台收齐',
+    proto_ssh: 'SSH / ProxyJump / 隧道',
+    proto_serial: 'Serial / COM 工业串口',
+    proto_bmc: 'BMC Redfish 带外管理',
+    proto_auth: 'PKCS#11 智能卡 · Kerberos SSO · CA 证书',
     dl_eyebrow: 'DOWNLOAD & INSTALL',
     dl_title: '选择你的操作系统，立即起飞',
     dl_desc: '已为你自动高亮当前系统安装包，支持 GitHub 与 Gitee 镜像双通道分发，以及客户端内 Minisign 验签无感 OTA 升级。',
     dl_recommended: '推荐当前系统',
+    dl_win_arch: 'x64（兼容 ARM64）· 安装包 / 便携版',
+    dl_gh_exe: 'GitHub Releases (.exe)',
+    dl_win_zip: '便携免安装 (.zip)',
+    dl_gitee_zip: '⚡ Gitee (.zip)',
+    dl_gitee_exe: '⚡ Gitee 镜像下载 (.exe)',
+    dl_mac_arch: 'Universal 通用版 (Intel + M系列) · .dmg',
+    dl_mac_universal: '通用版 Universal .dmg（推荐）',
+    dl_mac_arm: 'Apple Silicon',
+    dl_mac_intel: 'Intel (x86_64)',
+    dl_gitee_dmg: '⚡ Gitee 镜像 · 通用版 (.dmg)',
+    dl_linux_arch: 'x86_64 · .AppImage / .deb / .rpm',
+    dl_gh_appimage: 'GitHub Releases (.AppImage)',
+    dl_deb_pkg: '.deb 包',
+    dl_rpm_pkg: '.rpm 包',
+    dl_gitee_appimage: '⚡ Gitee 镜像 (.AppImage)',
     copy_btn: '复制',
     copied_btn: '已复制',
     footer_security: '安全策略',
@@ -129,10 +149,29 @@ const I18N = {
     f6_desc: 'Ships with Docker, JVM, K8s, Nginx, and Linux diagnostics plus standard Stdio/HTTP MCP servers gated by DLP sanitization.',
     proto_eyebrow: 'FULL-STACK PROTOCOL HUB',
     proto_title: 'From cloud VMs to out-of-band racks in one window',
+    proto_ssh: 'SSH / ProxyJump / Tunnels',
+    proto_serial: 'Serial / COM Industrial Port',
+    proto_bmc: 'BMC Redfish Out-of-Band',
+    proto_auth: 'PKCS#11 Smart Card · Kerberos SSO · CA Certs',
     dl_eyebrow: 'DOWNLOAD & INSTALL',
     dl_title: 'Pick your platform and ship faster',
-    dl_desc: 'Your current OS is highlighted automatically. Built-in Minisign-verified OTA updates keep every desktop install up to date.',
+    dl_desc: 'Your current OS is highlighted automatically. Dual distribution via GitHub & Gitee mirrors with Minisign-verified in-app OTA updates.',
     dl_recommended: 'Recommended',
+    dl_win_arch: 'x64 (ARM64 compatible) · Installer / Portable',
+    dl_gh_exe: 'GitHub Releases (.exe)',
+    dl_win_zip: 'Portable (.zip)',
+    dl_gitee_zip: '⚡ Gitee (.zip)',
+    dl_gitee_exe: '⚡ Gitee Mirror (.exe)',
+    dl_mac_arch: 'Universal (Intel + Apple Silicon) · .dmg',
+    dl_mac_universal: 'Universal .dmg (Recommended)',
+    dl_mac_arm: 'Apple Silicon',
+    dl_mac_intel: 'Intel (x86_64)',
+    dl_gitee_dmg: '⚡ Gitee Mirror · Universal (.dmg)',
+    dl_linux_arch: 'x86_64 · .AppImage / .deb / .rpm',
+    dl_gh_appimage: 'GitHub Releases (.AppImage)',
+    dl_deb_pkg: '.deb Package',
+    dl_rpm_pkg: '.rpm Package',
+    dl_gitee_appimage: '⚡ Gitee Mirror (.AppImage)',
     copy_btn: 'Copy',
     copied_btn: 'Copied',
     footer_security: 'Security',
@@ -226,18 +265,29 @@ function updateOSRecommendation() {
   const labelEl = document.getElementById('hero-os-label')
   const heroBtn = document.getElementById('hero-primary-download')
 
+  const universalMacFile = `Qshell_${currentVersion}_universal.dmg`
+  const armMacFile = `Qshell_${currentVersion}_aarch64.dmg`
+  const macFile =
+    (latestReleaseAssetNames &&
+      !latestReleaseAssetNames.has(universalMacFile) &&
+      latestReleaseAssetNames.has(armMacFile)) ||
+    (!latestReleaseAssetNames && currentVersion === '1.0.24')
+      ? armMacFile
+      : universalMacFile
+
   const osMap = {
     windows: { label: dict.hero_cta_win, file: `Qshell_${currentVersion}_x64-setup.exe` },
-    macos: { label: dict.hero_cta_mac, file: `Qshell_${currentVersion}_aarch64.dmg` },
+    macos: { label: dict.hero_cta_mac, file: macFile },
     linux: { label: dict.hero_cta_linux, file: `Qshell_${currentVersion}_amd64.AppImage` },
   }
 
   if (labelEl) labelEl.textContent = osMap[os].label
   if (heroBtn) {
-    heroBtn.setAttribute(
-      'href',
-      `https://github.com/Tomshushu/Qshell/releases/download/v${currentVersion}/${osMap[os].file}`,
-    )
+    const heroHref =
+      latestReleaseAssetNames && !latestReleaseAssetNames.has(osMap[os].file)
+        ? 'https://github.com/Tomshushu/Qshell/releases/latest'
+        : `https://github.com/Tomshushu/Qshell/releases/download/v${currentVersion}/${osMap[os].file}`
+    heroBtn.setAttribute('href', heroHref)
     heroBtn.setAttribute('target', '_blank')
     heroBtn.setAttribute('rel', 'noopener noreferrer')
   }
@@ -247,8 +297,12 @@ function updateOSRecommendation() {
   })
 }
 
-function updateReleaseLinks(version) {
+function updateReleaseLinks(version, assetNames = null) {
   currentVersion = version.replace(/^v/i, '')
+  if (Array.isArray(assetNames)) {
+    latestReleaseAssetNames = new Set(assetNames)
+  }
+
   document.querySelectorAll('[data-version-text]').forEach((el) => {
     el.textContent = `v${currentVersion}`
   })
@@ -258,15 +312,22 @@ function updateReleaseLinks(version) {
     const host = link.getAttribute('data-host')
     if (!tmpl) return
     const assetName = tmpl.replace('{ver}', currentVersion)
+    const missingFromRelease =
+      latestReleaseAssetNames && !latestReleaseAssetNames.has(assetName)
+
     if (host === 'gitee') {
       link.setAttribute(
         'href',
-        `https://gitee.com/Tom-shushu/qshell/releases/download/v${currentVersion}/${assetName}`,
+        missingFromRelease
+          ? `https://gitee.com/Tom-shushu/qshell/releases/tag/v${currentVersion}`
+          : `https://gitee.com/Tom-shushu/qshell/releases/download/v${currentVersion}/${assetName}`,
       )
     } else {
       link.setAttribute(
         'href',
-        `https://github.com/Tomshushu/Qshell/releases/download/v${currentVersion}/${assetName}`,
+        missingFromRelease
+          ? 'https://github.com/Tomshushu/Qshell/releases/latest'
+          : `https://github.com/Tomshushu/Qshell/releases/download/v${currentVersion}/${assetName}`,
       )
     }
   })
@@ -285,7 +346,10 @@ async function fetchLatestReleaseVersion() {
     if (!res.ok) return
     const data = await res.json()
     if (data && typeof data.tag_name === 'string' && data.tag_name.trim()) {
-      updateReleaseLinks(data.tag_name.trim())
+      const assets = Array.isArray(data.assets)
+        ? data.assets.map((a) => a?.name).filter(Boolean)
+        : null
+      updateReleaseLinks(data.tag_name.trim(), assets)
     }
   } catch {
     /* keep fallback version silently */

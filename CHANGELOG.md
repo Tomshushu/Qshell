@@ -11,6 +11,18 @@
 
 ---
 
+## [v1.0.25] - 2026-12-08
+
+### 新增与体验优化
+- **全平台安装包矩阵补全**：
+  - **macOS**：新增 **Universal 通用版 (`.dmg`)** 与 **Intel (`x86_64`)** 原生包，与 Apple Silicon (`aarch64`) 同步接入无竞态 OTA 清单；
+  - **Linux**：新增 **`.rpm` 安装包**（支持 Fedora / RHEL / Rocky / openEuler 等发行版）；
+  - **Windows**：发布流程同步产出 **免安装便携版 (`-portable.zip`)**，并标注 Win 11 ARM64 仿真兼容。
+- **全新交互式产品官网与双语默认策略**：上线静态官网并部署至 GitHub Pages，默认面向全球用户展示英文界面（支持一键切换中文），支持自动检测操作系统推荐对应安装包及平滑防 404 回退。
+- **开源治理与安全加固**：补充 `Apache-2.0` 开源许可及治理文档（`LICENSE`、`NOTICE`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`CONTRIBUTING.md`），完成 Rust Vault 密库、AppLock 与最小化 Tauri Capabilities 权限加固，统一全端与文档中性化区域表述。
+
+---
+
 ## [v1.0.24] - 2026-12-04
 
 ### 新增与体验优化

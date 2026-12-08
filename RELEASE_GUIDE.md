@@ -53,9 +53,9 @@ flowchart TD
     subgraph 远端自动化流水线 [GitHub Actions]
         I --> J[推送到 GitHub / Gitee: git push origin main && git push origin vX.Y.Z]
         J --> L[触发 release.yml 流水线]
-        L --> M1[Windows 矩阵构建: NSIS 安装包]
-        L --> M2[macOS 矩阵构建: DMG / App]
-        L --> M3[Linux 矩阵构建: AppImage / Deb]
+        L --> M1[Windows 矩阵构建: NSIS 安装包 + 便携 ZIP]
+        L --> M2[macOS 矩阵构建: Universal / Apple Silicon / Intel]
+        L --> M3[Linux 矩阵构建: AppImage / Deb / RPM]
         M1 & M2 & M3 --> N[发布 GitHub Release 与标准化 latest.json]
     end
     
