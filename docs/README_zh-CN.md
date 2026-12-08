@@ -26,7 +26,7 @@
 
 **轻量极速 · 本地马尔可夫预测 · 现代极客美学 · 零知识云漫游 · 全协议支持 · 免 Agent 监控**
 
-[⚡ Gitee 国内极速下载](https://gitee.com/Tom-shushu/qshell/releases) · [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases) · [✨ 核心亮点](#-为什么选择-qshell-highlights) · [📖 功能特性](#-核心特性与亮点-key-features) · [📦 安装指南](#-安装与下载-download--installation) · [🤝 参与贡献](../CONTRIBUTING.md)
+[⚡ Gitee 镜像下载](https://gitee.com/Tom-shushu/qshell/releases) · [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases) · [✨ 核心亮点](#-为什么选择-qshell-highlights) · [📖 功能特性](#-核心特性與亮点-key-features) · [📦 安装指南](#-安装与下载-download--installation) · [🤝 参与贡献](../CONTRIBUTING.md)
 
 </div>
 
@@ -188,7 +188,7 @@ graph TB
 
 Qshell 为各大主流操作系统提供了开箱即用的安装包与绿色便携版：
 
-| 操作系统 | 架构 | 安装包格式 | 国内极速直链 (Gitee) | 全球发布源 (GitHub) |
+| 操作系统 | 架构 | 安装包格式 | Gitee 镜像直链 (中国大陆) | 全球发布源 (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
 | **Windows** | x86_64 / x64 | `.exe` (NSIS 安装包) | [⚡ 下载 exe 安装包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
 | **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ 下载 aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
@@ -196,7 +196,7 @@ Qshell 为各大主流操作系统提供了开箱即用的安装包与绿色便�
 | **Linux** | x86_64 / amd64 | `.AppImage` (免安装便携版) | [⚡ 下载 AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
 | **Linux** | x86_64 / Debian/Ubuntu | `.deb` (系统安装包) | [⚡ 下载 deb 包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.24/Qshell_1.0.24_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.24) |
 
-> 💡 **国内用户建议优先前往 [Gitee Releases 发行页](https://gitee.com/Tom-shushu/qshell/releases)** 享受无障碍高速下载。
+> 💡 **中国大陆用户可优先前往 [Gitee Releases 发行页](https://gitee.com/Tom-shushu/qshell/releases)** 获取更稳定的镜像下载体验。
 > 
 > 🔄 **全自动无感 OTA 在线升级**：已安装 Qshell 的用户无须手动重新下载，客户端内置 GitHub 与 Gitee 双通道智能测速与 Minisign 验签更新引擎。在【设置】->【检查更新】中即可一键完成安全差量升级。
 
@@ -238,7 +238,7 @@ Qshell 为各大主流操作系统提供了开箱即用的安装包与绿色便�
 
 ### 2. 获取代码与启动
 ```bash
-# 1. 克隆代码仓库 (国内可使用 Gitee 镜像加速)
+# 1. 克隆代码仓库 (也可使用 Gitee 镜像)
 git clone https://gitee.com/Tom-shushu/qshell.git
 # 或全球源: git clone https://github.com/Tomshushu/Qshell.git
 cd qshell
