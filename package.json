@@ -1,7 +1,7 @@
 {
   "name": "qshell",
   "private": true,
-  "version": "1.0.25",
+  "version": "1.0.26",
   "description": "Qshell - 现代化极速终端与服务器管理工作台 (Tauri + Rust)",
   "license": "Apache-2.0",
   "repository": {

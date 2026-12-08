@@ -186,10 +186,10 @@ jobs:
           path: .manifests
           merge-multiple: true
 
-      - name: Merge platform manifests into latest.json
+      - name: Merge platform manifests & generate SHA256SUMS.txt
         env:
           TAG_NAME: ${{ github.ref_name }}
-        run: node tools/upload-platform-release.mjs merge .manifests latest.json
+        run: node tools/upload-platform-release.mjs merge .manifests latest.json SHA256SUMS.txt
 
       - name: Extract Release Notes (CHANGELOG 优先)
         env:
@@ -237,7 +237,7 @@ jobs:
                   '',
                   '---',
                   '- 支持 Windows (NSIS 安装包 / Portable 便携版)、macOS (Universal 通用版 / Apple Silicon / Intel)、Linux (AppImage / DEB / RPM)。',
-                  '- 客户端内置 OTA 自动增量更新与 Minisign 数字签名校验。'
+                  '- 校验与更新：全量二进制 SHA-256 见 `SHA256SUMS.txt`，端内 OTA 更新内置 Minisign 数字签名校验（签名内联于 `latest.json`）。'
                 ]
               : [
                   `## 🚀 Qshell ${tag} 正式版本发布`,
@@ -247,7 +247,7 @@ jobs:
                   '### 详细说明',
                   '- 支持 Windows (NSIS 安装包 / Portable 便携版)、macOS (Universal 通用版 / Apple Silicon / Intel)、Linux (AppImage / DEB / RPM)。',
                   '- 详细更新内容请参阅 Commit 提交历史与版本变更记录。',
-                  '- 客户端内置 OTA 自动增量更新与 Minisign 数字签名校验。'
+                  '- 校验与更新：全量二进制 SHA-256 见 `SHA256SUMS.txt`，端内 OTA 更新内置 Minisign 数字签名校验（签名内联于 `latest.json`）。'
                 ];
             const body = lines.join('\n');
 
@@ -267,7 +267,7 @@ jobs:
         run: |
           node tools/sync-release-manifest.mjs
 
-      - name: Upload standardized latest.json to Release
+      - name: Upload standardized latest.json & SHA256SUMS.txt to Release
         uses: actions/github-script@v7
         with:
           script: |
@@ -280,7 +280,7 @@ jobs:
               release_id: release_id
             });
 
-            for (const staleName of ['latest.json', 'latest-china.json']) {
+            for (const staleName of ['latest.json', 'latest-china.json', 'SHA256SUMS.txt']) {
               const existing = assets.data.find(a => a.name === staleName);
               if (existing) {
                 await github.rest.repos.deleteReleaseAsset({
@@ -292,14 +292,16 @@ jobs:
               }
             }
 
-            if (fs.existsSync('latest.json')) {
-              const fileData = fs.readFileSync('latest.json');
-              await github.rest.repos.uploadReleaseAsset({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                release_id: release_id,
-                name: 'latest.json',
-                data: fileData
-              });
-              console.log('Uploaded standardized latest.json successfully!');
+            for (const uploadName of ['latest.json', 'SHA256SUMS.txt']) {
+              if (fs.existsSync(uploadName)) {
+                const fileData = fs.readFileSync(uploadName);
+                await github.rest.repos.uploadReleaseAsset({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  release_id: release_id,
+                  name: uploadName,
+                  data: fileData
+                });
+                console.log(`Uploaded standardized ${uploadName} successfully!`);
+              }
             }

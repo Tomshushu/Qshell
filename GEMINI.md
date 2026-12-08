@@ -21,6 +21,7 @@
    - Windows：`Qshell_x.y.z_x64-setup.exe`、`Qshell_x.y.z_x64-portable.zip`
    - macOS：`Qshell_x.y.z_universal.{dmg,app.tar.gz}`、`Qshell_x.y.z_aarch64.{dmg,app.tar.gz}`、`Qshell_x.y.z_x64.{dmg,app.tar.gz}`
    - Linux：`Qshell_x.y.z_amd64.AppImage`、`Qshell_x.y.z_amd64.deb`、`Qshell-x.y.z-1.x86_64.rpm`
+   - 校验与清单：`SHA256SUMS.txt`、`latest.json`（Minisign 签名内联于 `latest.json`，不单独上传零散 `.sig` 附件）
 3. **后续常规发版极简规范**：
    后续版本发版时，**不需要人工全程监控，也不需要修改任何发版代码**，只需按标准发版三步走：
    - 步骤 1：在 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 中递增对应版本号（如 `1.1.0`）；

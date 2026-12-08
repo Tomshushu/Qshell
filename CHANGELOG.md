@@ -11,6 +11,14 @@
 
 ---
 
+## [v1.0.26] - 2026-12-08
+
+### 发布与工程优化
+- **Release 资产精简与统一校验**：移除零散的独立 `.sig` 上传附件（继续完整保留端内 OTA 的 `latest.json` Minisign 签名验证），统一汇总生成单份 `SHA256SUMS.txt` 校验清单，覆盖 Windows、macOS（Universal / Apple Silicon / Intel）与 Linux（AppImage / DEB / RPM）全平台二进制产物。
+- **Gitee 同步脚本兼容性完善**：同步适配 `SHA256SUMS.txt` 资产优先级并清理兜底列表中的冗余 `.sig` 拼接。
+
+---
+
 ## [v1.0.25] - 2026-12-08
 
 ### 新增与体验优化
