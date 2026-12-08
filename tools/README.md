@@ -9,6 +9,7 @@
 | 脚本文件 | 作用说明 | 常见使用时机 |
 | :--- | :--- | :--- |
 | **`extract-release-notes.mjs`** | 按「`CHANGELOG.md` → Git 附注标签」优先级提取当前版本的发布说明 | GitHub Actions 自动化发版流水线自动执行 |
+| **`upload-platform-release.mjs`** | 将 Windows / macOS（Universal·ARM64·Intel）/ Linux（AppImage·DEB·RPM）产物规范上传并无竞态合并 `latest.json` | GitHub Actions 自动化发版流水线自动执行 |
 | **`sync-release-manifest.mjs`** | 为 GitHub Releases 规范化命名、注入加速镜像并将版本说明写入 `latest.json` (`notes`) | GitHub Actions 构建打包末尾自动执行 |
 | **`sync-gitee-release.mjs`** | 将 GitHub Releases 安装包与 `latest.json` 同步到 Gitee Releases（受保护冻结脚本） | `.github/workflows/sync-gitee.yml` 手动触发执行 |
 | **`bump-version.mjs`** | 一键同步 `package.json`、`tauri.conf.json`、`Cargo.toml`、`README.md` 与 `docs/README_*.md` 版本并刷新 `Cargo.lock` | 发布新版本前执行版本号递增 |
