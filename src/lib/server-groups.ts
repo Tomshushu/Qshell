@@ -157,17 +157,3 @@ export function resolveServerGroupDisplay(
     fullPath: groupPathMap.get(groupId) || group.name,
   }
 }
-
-/**
- * 仅在混排视图（全部主机、收藏、最近、或存在子分组的父节点）中在卡片第二行弱化展示末级分组名；
- * 已经点进末级叶子分组时全屏属于同一分支，隐藏以保持卡片简洁。
- */
-export function shouldShowCardGroupBadge(
-  groups: readonly ServerGroup[],
-  selectedGroupId: string | null,
-): boolean {
-  if (!selectedGroupId || selectedGroupId === 'favorites' || selectedGroupId === 'recent') {
-    return true
-  }
-  return groups.some((g) => g.parentId === selectedGroupId)
-}

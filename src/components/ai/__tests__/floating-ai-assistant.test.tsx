@@ -22,6 +22,11 @@ function renderWithProviders(ui: React.ReactElement) {
   )
 }
 
+// 让用例里手工置为打开的窗口与当前活跃标签页作用域对齐，避免挂载同步把它重置
+function alignAssistantScope(tabId: string | null, serverId: string | null) {
+  useAIStore.setState({ assistantScopeTabId: tabId, assistantScopeServerId: serverId })
+}
+
 describe('AIMascotAvatar', () => {
   afterEach(() => {
     cleanup()
@@ -67,7 +72,12 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
       assistantMode: 'agent',
       assistantMascotMood: 'idle',
       isAssistantResponding: false,
+      assistantScopeServerId: null,
+      assistantScopeTabId: null,
+      assistantScopeOpenStates: {},
     })
+    // 每个用例从首页开始，避免上一个用例的活跃标签泄漏到挂载同步逻辑
+    useAppStore.setState({ tabs: [], activeTabId: null, servers: [] })
   })
 
   afterEach(() => {
@@ -447,9 +457,9 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
     const dialog = screen.getByTestId('ai-assistant-dialog')
     expect(dialog).toBeTruthy()
 
-    // 默认尺寸：420px x 600px
-    expect(dialog.style.width).toBe('420px')
-    expect(dialog.style.height).toBe('600px')
+    // 默认尺寸：随窗口比例缩放 (1800×1000 → 828px × 748px)
+    expect(dialog.style.width).toBe('828px')
+    expect(dialog.style.height).toBe('748px')
 
     // 验证不存在最大化按钮
     expect(screen.queryByTestId('ai-maximize-toggle-btn')).toBeNull()
@@ -460,13 +470,13 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
 
     act(() => {
       fireEvent.pointerDown(seGrip, { clientX: 500, clientY: 500, button: 0 })
-      // dx = +330 (420 + 330 = 750px), dy = +500 (超出了视口可用高度)
+      // dx = +330 (828 + 330 = 1158px), dy = +500 (超出了视口可用高度)
       fireEvent.pointerMove(window, { clientX: 830, clientY: 1000 })
       fireEvent.pointerUp(window)
     })
 
-    // 宽展开至 750px（彻底脱离原 1/3 屏幕与 420:600 固定长宽比限制）
-    expect(dialog.style.width).toBe('750px')
+    // 宽展开至 1158px（彻底脱离原 1/3 屏幕与固定长宽比限制）
+    expect(dialog.style.width).toBe('1158px')
     // 高度严格限制在主内容区 (88px) 与页脚 (32px) 之间：1000 - 88 - 32 = 880px，绝不穿透页脚
     expect(parseInt(dialog.style.height, 10)).toBeLessThanOrEqual(880)
   })
@@ -487,7 +497,7 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
       fireEvent.pointerMove(window, { clientX: 480, clientY: 200 })
       fireEvent.pointerUp(window)
     })
-    expect(dialog.style.width).toBe('500px') // 420 + 80 = 500px
+    expect(dialog.style.width).toBe('632px') // 552 + 80 = 632px
 
     // 2. 北侧上拉伸把手向上拉伸高度，验证 top 坐标与高度受 CONTENT_TOP_OFFSET (88px) 限制
     const nHandle = screen.getByTestId('ai-resize-n')
@@ -546,6 +556,8 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
   })
 
   it('resets dialog position to initial position when exiting via close button (×) or clicking assistant mascot icon', () => {
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1800 })
+    Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 1000 })
     useAIStore.setState({ isFloatingAssistantOpen: true })
     const { rerender } = renderWithProviders(<FloatingAIAssistant />)
 
@@ -589,8 +601,8 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
     // 验证卡片已重置回初始默认尺寸与位置
     const reopenedDialog1 = screen.getByTestId('ai-assistant-dialog')
     expect(reopenedDialog1).toBeTruthy()
-    expect(reopenedDialog1.style.width).toBe('420px')
-    expect(reopenedDialog1.style.height).toBe('600px')
+    expect(reopenedDialog1.style.width).toBe('828px')
+    expect(reopenedDialog1.style.height).toBe('748px')
 
     // 4. 再次拖拽卡片
     const header2 = reopenedDialog1.firstElementChild as HTMLElement
@@ -626,8 +638,8 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
 
     const reopenedDialog2 = screen.getByTestId('ai-assistant-dialog')
     expect(reopenedDialog2).toBeTruthy()
-    expect(reopenedDialog2.style.width).toBe('420px')
-    expect(reopenedDialog2.style.height).toBe('600px')
+    expect(reopenedDialog2.style.width).toBe('828px')
+    expect(reopenedDialog2.style.height).toBe('748px')
   })
 
   it('toggles session history panel and displays stored sessions', () => {
@@ -1645,6 +1657,7 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
       activeTabId: 'tab-overview',
       tabs: [{ id: 'tab-overview', title: 'Overview', module: 'overview', serverId: 'srv-1' } as any],
     })
+    alignAssistantScope('tab-overview', 'srv-1')
     useAIStore.setState({ isFloatingAssistantOpen: true })
 
     renderWithProviders(<FloatingAIAssistant />)
@@ -1659,6 +1672,7 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
       tabs: [{ id: 'tab-term-1', title: 'Terminal', module: 'terminal', serverId: 'srv-1' } as any],
       terminalThemeId: 'default-dark',
     })
+    alignAssistantScope('tab-term-1', 'srv-1')
     useAIStore.setState({ isFloatingAssistantOpen: true })
 
     renderWithProviders(<FloatingAIAssistant />)
@@ -1847,6 +1861,7 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
       ],
       activeTabId: 'tab-1',
     })
+    alignAssistantScope('tab-1', 'srv-1')
 
     useAIStore.setState({
       enableAiGlobal: true,
@@ -1908,6 +1923,7 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
       ],
       activeTabId: 'tab-1',
     })
+    alignAssistantScope('tab-1', 'srv-1')
 
     useAIStore.setState({
       enableAiGlobal: true,
@@ -1960,6 +1976,7 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
       terminalSelectionToolbar: true,
       terminalCopyPaste: true,
     })
+    alignAssistantScope('tab-1', 'srv-1')
 
     const writeTextSpy = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, {

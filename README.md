@@ -24,7 +24,7 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](./LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
 
-**Lightweight & Blazing Fast · Local Markov Command Prediction · Modern Hacker Aesthetics · Zero-Knowledge E2EE Cloud Sync · Full-Stack Protocol Hub · Agentless Monitoring**
+**Lightweight & Blazing Fast · Local Markov Command Prediction · Modern Hacker Aesthetics · Zero-Knowledge E2EE Cloud Sync · Full-Stack Protocol Hub · SSH-Based Monitoring**
 
 [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases) · [⚡ Gitee Fast Mirror (China)](https://gitee.com/Tom-shushu/qshell/releases) · [✨ Highlights](#-why-qshell-highlights) · [📖 Features](#-key-features) · [📦 Download](#-download--installation) · [🤝 Contributing](./CONTRIBUTING.md)
 
@@ -51,8 +51,8 @@ Qshell is engineered to deliver a **lightweight, agile, secure, and all-in-one**
 - 🖥️ **All-in-One Multi-Protocol Asset Hub**  
   Native support for **SSH, Local Shell, Telnet, Industrial Serial (COM), VNC, FTP / FTPS, Windows Native RDP, and Out-of-Band BMC Redfish** over HTTPS. Includes multi-hop ProxyJump, SSH tunneling, custom hierarchical grouping, and localized OS support.
 
-- 📊 **Agentless Deep System Perception & Monitoring**  
-  No intrusive daemons or agents required on remote hosts. Live CPU, memory breakdown, disk I/O, and network throughput telemetry over standard SSH; integrated **Systemd service manager** (with `journalctl` stream), process tree, and **Docker container lifecycle**.
+- 📊 **SSH-Based Deep System Perception & Monitoring**
+  Live CPU, memory breakdown, disk I/O, and network throughput telemetry over standard SSH; integrated **Systemd service manager** (with `journalctl` stream), process tree, and **Docker container lifecycle**.
 
 - 🔐 **Zero-Knowledge E2EE End-to-End Cloud Roaming**  
   Cross-device seamless sync via private GitHub / Gitee repositories. Armed with `PBKDF2-HMAC-SHA256 + AES-256-GCM` military-grade encryption: master passwords and credentials **never leave your device in plaintext**.
@@ -69,7 +69,7 @@ Qshell is engineered to deliver a **lightweight, agile, secure, and all-in-one**
 
 **Qshell** is a modern, high-performance desktop server operations workbench crafted for developers, system administrators, and DevOps engineers.
 
-Built on **Tauri 2 + Rust + React 19**, Qshell integrates multi-protocol terminals and desktops (SSH / Local Shell / Telnet / Serial / VNC / RDP / FTP & FTPS / BMC Redfish), enterprise authentication (PKCS#11 Smart Card / YubiKey PIV, Kerberos / GSSAPI SSO, 2FA / OTP, OpenSSH CA Certificates), concurrent SFTP with instant document preview, session recording & playback, agentless telemetry, Systemd management, Docker orchestration, SSH tunneling, and zero-knowledge end-to-end encrypted sync into a single cohesive experience.
+Built on **Tauri 2 + Rust + React 19**, Qshell integrates multi-protocol terminals and desktops (SSH / Local Shell / Telnet / Serial / VNC / RDP / FTP & FTPS / BMC Redfish), enterprise authentication (PKCS#11 Smart Card / YubiKey PIV, Kerberos / GSSAPI SSO, 2FA / OTP, OpenSSH CA Certificates), concurrent SFTP with instant document preview, session recording & playback, SSH-based telemetry, Systemd management, Docker orchestration, SSH tunneling, and zero-knowledge end-to-end encrypted sync into a single cohesive experience.
 
 ---
 
@@ -138,8 +138,8 @@ Built on **Tauri 2 + Rust + React 19**, Qshell integrates multi-protocol termina
 - **Session Recording & Desktop Integration**: Terminal session recording and variable-speed playback (`.jsonl` / asciinema `.cast`), system tray quick connect, and desktop shortcuts.
 - **Server Recycle Bin**: Soft deletion with one-click recovery.
 
-### 7. 📊 Agentless System Monitoring & Ops Toolbox
-- **Zero-Footprint Telemetry**: Real-time CPU, detailed memory allocation, disk I/O, network bandwidth, and TCP retransmission rates collected over standard SSH channels.
+### 7. 📊 SSH-Based System Monitoring & Ops Toolbox
+- **SSH-Channel Telemetry**: Real-time CPU, detailed memory allocation, disk I/O, network bandwidth, and TCP retransmission rates collected over standard SSH channels.
 - **Systemd Management**: GUI start/stop/restart/reload for Linux services, boot enablement management, and live streaming `journalctl` logs.
 - **Process & Port Inspection**: Real-time process tree resource sorting, PID safety verification, and network listening port visual mapping.
 - **Docker Management**: Inspect container states, stream live container logs, and execute start/stop/restart commands.

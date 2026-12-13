@@ -4358,6 +4358,45 @@
   background-color: #2A2D31;
 }
 
+/* 统一文件列表选中态：淡色主色底 + 左侧细高亮条，避免实心主题色整行反色过重。
+   放在各主题覆盖之后，并用同等或更高特异性压住 Win98/Ubuntu 等主题的 !important 覆盖。 */
+.workspace-table-row.is-selected,
+[data-ui-style] .workspace-table-row.is-selected,
+[data-theme] .workspace-table-row.is-selected,
+.light[data-ui-style] .workspace-table-row.is-selected,
+.dark[data-ui-style] .workspace-table-row.is-selected,
+[data-ui-style]:not(.dark) .workspace-table-row.is-selected {
+  background-color: color-mix(in oklch, var(--color-primary) 20%, transparent) !important;
+  color: var(--color-foreground) !important;
+  box-shadow: inset 3px 0 0 0 var(--color-primary) !important;
+}
+.workspace-table-row.is-selected:hover,
+[data-ui-style] .workspace-table-row.is-selected:hover,
+[data-theme] .workspace-table-row.is-selected:hover,
+.light[data-ui-style] .workspace-table-row.is-selected:hover,
+.dark[data-ui-style] .workspace-table-row.is-selected:hover,
+[data-ui-style]:not(.dark) .workspace-table-row.is-selected:hover {
+  background-color: color-mix(in oklch, var(--color-primary) 28%, transparent) !important;
+  box-shadow: inset 3px 0 0 0 var(--color-primary) !important;
+}
+.workspace-table-row.is-selected > *,
+[data-ui-style] .workspace-table-row.is-selected > *,
+[data-theme] .workspace-table-row.is-selected > *,
+.light[data-ui-style] .workspace-table-row.is-selected > *,
+.dark[data-ui-style] .workspace-table-row.is-selected > *,
+[data-ui-style]:not(.dark) .workspace-table-row.is-selected > * {
+  color: var(--color-foreground) !important;
+}
+.workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40),
+[data-ui-style] .workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40),
+[data-theme] .workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40),
+.light[data-ui-style] .workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40),
+.dark[data-ui-style] .workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40),
+[data-ui-style]:not(.dark) .workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40) {
+  color: color-mix(in oklch, var(--color-foreground) 72%, var(--color-primary)) !important;
+  opacity: 1 !important;
+}
+
 /* 10. SFTP / 文件模块桌面图标视图（大图标、中图标、小图标，仿 Ubuntu 桌面版 / Windows Explorer） */
 .sftp-icon-grid {
   display: grid;
@@ -6040,4 +6079,14 @@ button.ofv-toolbar-icon-button[title*="下载"] {
     transform: scale(2.2);
     opacity: 0;
   }
+}
+
+/* 终端搜索框文字选区：显式高对比度高亮，避免依赖 Tailwind selection 工具类 */
+.terminal-search-bar input::selection {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+}
+.terminal-search-bar input::-moz-selection {
+  background: #0284c7 !important;
+  color: #ffffff !important;
 }

@@ -52,9 +52,12 @@ import {
   Settings2,
   RotateCcw,
   PowerOff,
+  Server,
+  Globe,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { SelectPopover } from '@/components/ui/select-popover'
 import { QshellLoader } from '@/components/ui/qshell-loader'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useToast } from '@/components/ui/toast'
@@ -1191,13 +1194,19 @@ export function FloatingAIAssistant() {
     sendAssistantMessage,
     assistantSessions,
     currentAssistantSessionId,
+    assistantScopeServerId,
+    assistantScopeTabId,
+    syncAssistantScope,
     createNewAssistantSession,
     loadAssistantSession,
     deleteAssistantSession,
-    clearAllAssistantSessions,
+    clearScopeSessions,
     executeMessageCommand,
     rejectMessageCommand,
     configuredProviders,
+    customModelsMap,
+    updateConfiguredProviderModel,
+    fetchModels,
     settings,
     dangerModeActive,
     deactivateDangerMode,
@@ -1213,11 +1222,62 @@ export function FloatingAIAssistant() {
     [configuredProviders, settings],
   )
 
+  // 当前启用的厂商配置（聊天框内模型切换的目标）
+  const activeProvider = useMemo(
+    () => configuredProviders.find((p) => p.isEnabled) || null,
+    [configuredProviders],
+  )
+
+  // 聊天框内可切换的模型列表：当前模型 + 该厂商已拉取缓存的模型
+  const activeProviderModels = useMemo(() => {
+    if (!activeProvider) return [] as string[]
+    return Array.from(
+      new Set(
+        [activeProvider.model, ...(customModelsMap[activeProvider.provider] || [])].filter(
+          Boolean,
+        ) as string[],
+      ),
+    )
+  }, [activeProvider, customModelsMap])
+
+  // 打开聊天窗口时若该厂商尚无模型缓存，后台静默拉取一次，保证切换器有可选列表（同一厂商失败或空列表不重复请求）
+  const silentModelFetchAttemptedRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    if (!isAiWindowOpen || !activeProvider || !isAiConfigured) return
+    if ((customModelsMap[activeProvider.provider] || []).length > 0) return
+    if (silentModelFetchAttemptedRef.current.has(activeProvider.provider)) return
+    silentModelFetchAttemptedRef.current.add(activeProvider.provider)
+    void fetchModels().catch(() => {})
+  }, [isAiWindowOpen, activeProvider, isAiConfigured, customModelsMap, fetchModels])
+
   // 终端场景配色联动：处于终端模块时，小助手窗口配色无缝跟随终端右键菜单；处于其他界面时保持原有设计
   const activeTabId = useAppStore((s) => s.activeTabId)
   const tabs = useAppStore((s) => s.tabs)
+  const servers = useAppStore((s) => s.servers)
   const activeTab = useMemo(() => tabs?.find((t) => t.id === activeTabId), [tabs, activeTabId])
   const isInTerminal = Boolean(activeTab && activeTab.module === 'terminal')
+
+  // 切换标签页时，同步 AI 助手窗口与会话到对应作用域（首页、每个标签页互不影响）
+  // 依赖 activeTabId 而非 serverId：同一台服务器的多个标签页之间同样要独立
+  useEffect(() => {
+    syncAssistantScope()
+  }, [activeTabId, syncAssistantScope])
+
+  // 当前对话作用域对应的服务器名（null 表示首页/全局作用域）
+  const scopeServerName = useMemo(() => {
+    if (!assistantScopeServerId) return null
+    const serverName = servers?.find((s) => s.id === assistantScopeServerId)?.name
+    if (serverName) return serverName
+    // 本地 Shell / 串口等临时工作台不写入 servers，回退到标签页展示名
+    const scopeTab = tabs?.find((t) => t.id === assistantScopeTabId)
+    return scopeTab?.serverName || null
+  }, [assistantScopeServerId, assistantScopeTabId, servers, tabs])
+
+  // 历史面板只展示当前作用域的会话，避免跨服务器会话混入
+  const scopeSessions = useMemo(
+    () => assistantSessions.filter((s) => (s.serverId ?? null) === assistantScopeServerId),
+    [assistantSessions, assistantScopeServerId],
+  )
   const terminalThemeId = useAppStore((s) => s.terminalThemeId)
   const customTerminalThemes = useAppStore((s) => s.customTerminalThemes)
   const terminalThemeOverrides = useAppStore((s) => s.terminalThemeOverrides)
@@ -1768,9 +1828,9 @@ export function FloatingAIAssistant() {
       return { width: clampedWidth, height: clampedHeight }
     }
 
-    // 默认初始尺寸 (最高 600px，但不超过可用高度；默认宽 420px)
-    const defaultH = Math.min(600, availableHeight)
-    const defaultW = Math.min(420, maxAllowedWidth)
+    // 默认初始尺寸：随应用窗口成比例缩放（比原固定 420×600 更大，大屏下更宽更高）
+    const defaultW = Math.min(Math.max(440, Math.round(window.innerWidth * 0.46)), maxAllowedWidth)
+    const defaultH = Math.min(Math.max(520, Math.round(availableHeight * 0.85)), availableHeight)
 
     return {
       width: defaultW,
@@ -2603,18 +2663,18 @@ export function FloatingAIAssistant() {
                     className="text-[10px] px-1.5 py-0.2 rounded-full bg-muted text-muted-foreground font-mono"
                     title={t('ai_ui_history_limit_tip', { max: settings.maxAssistantSessions || 30 })}
                   >
-                    {assistantSessions.length} / {settings.maxAssistantSessions || 30}
+                    {scopeSessions.length} / {settings.maxAssistantSessions || 30}
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
-                  {assistantSessions.length > 0 && (
+                  {scopeSessions.length > 0 && (
                     <Button
                       size="sm"
                       variant="ghost"
                       data-testid="ai-clear-all-sessions-btn"
                       onClick={() => {
                         if (window.confirm(t('ai_clear_history_confirm'))) {
-                          clearAllAssistantSessions()
+                          clearScopeSessions()
                           setShowHistoryPanel(false)
                           playSound(SoundType.Click)
                         }
@@ -2638,7 +2698,7 @@ export function FloatingAIAssistant() {
 
               {/* 会话列表 */}
               <div className="flex-1 overflow-y-auto p-3 space-y-2 select-text">
-                {assistantSessions.length === 0 ? (
+                {scopeSessions.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center p-6 text-center text-muted-foreground select-none">
                     <div className="h-10 w-10 rounded-full bg-muted/50 flex items-center justify-center mb-2.5 text-muted-foreground/60">
                       <Clock className="h-5 w-5" />
@@ -2651,7 +2711,7 @@ export function FloatingAIAssistant() {
                     </p>
                   </div>
                 ) : (
-                  assistantSessions.map((session) => {
+                  scopeSessions.map((session) => {
                     const isActive = session.id === currentAssistantSessionId
                     return (
                       <div
@@ -2712,7 +2772,7 @@ export function FloatingAIAssistant() {
                           onClick={(e) => {
                             e.stopPropagation()
                             deleteAssistantSession(session.id)
-                            if (assistantSessions.length <= 1) {
+                            if (scopeSessions.length <= 1) {
                               setShowHistoryPanel(false)
                             }
                             playSound(SoundType.Click)
@@ -3150,6 +3210,28 @@ export function FloatingAIAssistant() {
                   </span>
                 </div>
               )}
+
+              {/* 当前对话作用域指示：服务器名 / 全局 */}
+              <div className="flex items-center px-1 select-none">
+                {scopeServerName ? (
+                  <span
+                    data-testid="ai-scope-server-chip"
+                    className="inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded-md bg-primary/10 border border-primary/15 text-primary text-[10px] font-medium"
+                  >
+                    <Server className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{scopeServerName}</span>
+                  </span>
+                ) : (
+                  <span
+                    data-testid="ai-scope-global-chip"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-muted/40 border border-border/40 text-muted-foreground text-[10px] font-medium"
+                  >
+                    <Globe className="h-3 w-3 shrink-0" />
+                    <span>{t('shortcut_scope_global')}</span>
+                  </span>
+                )}
+              </div>
+
               {/* Textarea 多行自适应输入 */}
               <textarea
                 ref={textareaRef}
@@ -3199,7 +3281,28 @@ export function FloatingAIAssistant() {
                   </button>
                 </div>
 
-                {/* 发送 / 停止生成按钮 */}
+                {/* 模型切换 + 发送 / 停止生成按钮 */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                {activeProvider && (
+                  <SelectPopover
+                    value={activeProvider.model || ''}
+                    onChange={(val) => {
+                      if (val && val !== activeProvider.model) {
+                        updateConfiguredProviderModel(activeProvider.id, val)
+                        playSound(SoundType.Click)
+                      }
+                    }}
+                    options={activeProviderModels.map((m) => ({ value: m, label: m }))}
+                    searchable
+                    searchPlaceholder={t('ai_select_model_placeholder')}
+                    placeholder={t('ai_switch_model')}
+                    ariaLabel={t('ai_switch_model')}
+                    className="h-7 min-w-[96px] max-w-[168px] text-[10.5px] font-mono pl-2 pr-6"
+                    panelClassName="w-[300px] max-h-72"
+                    align="end"
+                    forceDark={isInTerminal && !isLightTerminal}
+                  />
+                )}
                 {isAssistantResponding ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -3237,6 +3340,7 @@ export function FloatingAIAssistant() {
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
                 )}
+                </div>
               </div>
             </div>
 

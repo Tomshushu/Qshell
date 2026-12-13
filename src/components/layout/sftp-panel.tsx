@@ -7990,7 +7990,7 @@ export function SftpPanel() {
                   )}
 
                   {/* 本地滚动项 */}
-                  <ContextMenu>
+                  <ContextMenu modal={false}>
                     <ContextMenuTrigger asChild>
                       <div
                         ref={localListRef}
@@ -8012,6 +8012,11 @@ export function SftpPanel() {
                           const target = e.target as HTMLElement
                           if (target.closest('[data-drag-handle="true"]')) return
                           const row = target.closest('[data-file-row="local"]') as HTMLElement | null
+                          if (e.button === 2) {
+                            // Windows 习惯：右键按下先处理选中；菜单由 contextmenu（抬手）弹出
+                            if (!row) setSelectedLocalPaths(new Set())
+                            return
+                          }
                           const path = row?.dataset.filePath
                           // 点击在已选中的行/卡片上时交给多选拖拽，不启动框选！
                           if (path && selectedLocalPaths.has(path)) return
@@ -8492,6 +8497,15 @@ export function SftpPanel() {
                                   <span>{t('tm_copy')}</span>
                                   <ContextMenuShortcut>Ctrl+C</ContextMenuShortcut>
                                 </ContextMenuItem>
+                                <ContextMenuItem
+                                  disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'remote' || !selectedServerId}
+                                  onClick={() => pasteFilesFromClipboard('local')}
+                                >
+                                  <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
+                                  <span>{t('sftp_paste_here')}</span>
+                                  <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+                                </ContextMenuItem>
+                                <ContextMenuSeparator />
                                 {/* 左侧为远程服务器：归档下载（仅目录、单选、非 FTP/FTPS） */}
                                 {!isMulti && isLeftRemote && !isLeftServerFtp && leftRemoteFile && leftRemoteFile.isDirectory && (
                                   <ContextMenuSub>
@@ -8568,26 +8582,6 @@ export function SftpPanel() {
                                     </span>
                                   </ContextMenuItem>
                                 )}
-                                <ContextMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => {
-                                  // 左侧为远程：走远程删除（针对 leftServerId）
-                                  setDeleteSide(isLeftRemote ? 'remote' : 'local')
-                                  if (isLeftRemote) setDeleteServerId(leftServerId)
-                                  // 多选场景：收集所有选中路径（排除 '..'）
-                                  if (isMulti) {
-                                    const paths = Array.from(selectedLocalPaths).filter(p => !p.endsWith('/..') && p !== '..')
-                                    setDeleteMultiPaths(paths)
-                                    setDeleteTarget(localContextMenuFile)
-                                  } else {
-                                    setDeleteMultiPaths(null)
-                                    setDeleteTarget(localContextMenuFile)
-                                  }
-                                }}>
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  <span>{isMulti
-                                    ? t('sftp_delete_selected').replace('{n}', String(selectedLocalPaths.size))
-                                    : t('sftp_delete')}</span>
-                                  <ContextMenuShortcut>Del</ContextMenuShortcut>
-                                </ContextMenuItem>
                                 {/* 左侧为远程服务器：权限设置（仅单选，仅 Linux——Windows 无 POSIX 权限） */}
                                 {!isMulti && isLeftRemote && leftRemoteFile && servers.find(s => s.id === toBaseServerId(leftServerId))?.targetType !== 'windows' && (
                                   <ContextMenuItem onClick={() => handleOpenPermissions(leftRemoteFile, leftServerId)}>
@@ -8661,14 +8655,65 @@ export function SftpPanel() {
                           </ContextMenuItem>
                         </ContextMenuSubContent>
                       </ContextMenuSub>
-                      <ContextMenuItem
-                        disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'remote' || !selectedServerId}
-                        onClick={() => pasteFilesFromClipboard('local')}
-                      >
-                        <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
-                        <span>{t('sftp_paste_here')}</span>
-                        <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
-                      </ContextMenuItem>
+
+                      {!localContextMenuFile && (
+                        <>
+                          <ContextMenuItem
+                            disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'remote' || !selectedServerId}
+                            onClick={() => pasteFilesFromClipboard('local')}
+                          >
+                            <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>{t('sftp_paste_here')}</span>
+                            <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+                          </ContextMenuItem>
+                          <ContextMenuItem onClick={() => {
+                            if (leftBookmarks.includes(localPath)) {
+                              handleRemoveLeftBookmark(localPath)
+                            } else {
+                              handleAddLeftBookmark(localPath)
+                            }
+                          }}>
+                            <Bookmark className={cn(
+                              "mr-2 h-4 w-4",
+                              leftBookmarks.includes(localPath)
+                                ? "fill-amber-500 text-amber-500"
+                                : "text-muted-foreground"
+                            )} />
+                            <span>
+                              {leftBookmarks.includes(localPath)
+                                ? t('sftp_remove_current_bookmark')
+                                : t('sftp_add_bookmark')}
+                            </span>
+                          </ContextMenuItem>
+                        </>
+                      )}
+
+                      {localContextMenuFile && (() => {
+                        const isMulti = selectedLocalPaths.size > 1 && selectedLocalPaths.has(localContextMenuFile.path)
+                        return (
+                          <>
+                            <ContextMenuSeparator />
+                            <ContextMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => {
+                              setDeleteSide(isLeftRemote ? 'remote' : 'local')
+                              if (isLeftRemote) setDeleteServerId(leftServerId)
+                              if (isMulti) {
+                                const paths = Array.from(selectedLocalPaths).filter(p => !p.endsWith('/..') && p !== '..')
+                                setDeleteMultiPaths(paths)
+                                setDeleteTarget(localContextMenuFile)
+                              } else {
+                                setDeleteMultiPaths(null)
+                                setDeleteTarget(localContextMenuFile)
+                              }
+                            }}>
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              <span>{isMulti
+                                ? t('sftp_delete_selected').replace('{n}', String(selectedLocalPaths.size))
+                                : t('sftp_delete')}</span>
+                              <ContextMenuShortcut>Del</ContextMenuShortcut>
+                            </ContextMenuItem>
+                          </>
+                        )
+                      })()}
                     </ContextMenuContent>
                   </ContextMenu>
                 </div>
@@ -9483,7 +9528,7 @@ export function SftpPanel() {
                     )}
 
                     {/* 滚动区 */}
-                    <ContextMenu>
+                    <ContextMenu modal={false}>
                     <ContextMenuTrigger asChild>
                       <div
                         ref={remoteListRef}
@@ -9505,6 +9550,11 @@ export function SftpPanel() {
                           const target = e.target as HTMLElement
                           if (target.closest('[data-drag-handle="true"]')) return
                           const row = target.closest('[data-file-row="remote"]') as HTMLElement | null
+                          if (e.button === 2) {
+                            // Windows 习惯：右键按下先处理选中；菜单由 contextmenu（抬手）弹出
+                            if (!row) setSelectedRemotePaths(new Set())
+                            return
+                          }
                           const path = row?.dataset.filePath
                           // 点击在已选中的行/卡片上时交给多选拖拽，不启动框选！
                           if (path && selectedRemotePaths.has(path)) return
@@ -9877,6 +9927,15 @@ export function SftpPanel() {
                                   <span>{t('tm_copy')}</span>
                                   <ContextMenuShortcut>Ctrl+C</ContextMenuShortcut>
                                 </ContextMenuItem>
+                                <ContextMenuItem
+                                  disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'local'}
+                                  onClick={() => pasteFilesFromClipboard('remote')}
+                                >
+                                  <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
+                                  <span>{t('sftp_paste_here')}</span>
+                                  <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+                                </ContextMenuItem>
+                                <ContextMenuSeparator />
                                 {!isMulti && !isSelectedServerFtp && remoteContextMenuFile.isDirectory && (
                                   <ContextMenuSub>
                                     <ContextMenuSubTrigger>
@@ -9951,25 +10010,6 @@ export function SftpPanel() {
                                     </span>
                                   </ContextMenuItem>
                                 )}
-                                <ContextMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => {
-                                  setDeleteSide('remote')
-                                  setDeleteServerId(selectedServerId)
-                                  // 多选场景：收集所有选中路径（排除 '..'）
-                                  if (isMulti) {
-                                    const paths = Array.from(selectedRemotePaths).filter(p => !p.endsWith('/..') && p !== '..')
-                                    setDeleteMultiPaths(paths)
-                                    setDeleteTarget(remoteContextMenuFile)
-                                  } else {
-                                    setDeleteMultiPaths(null)
-                                    setDeleteTarget(remoteContextMenuFile)
-                                  }
-                                }}>
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  <span>{isMulti
-                                    ? t('sftp_delete_selected').replace('{n}', String(selectedRemotePaths.size))
-                                    : t('sftp_delete')}</span>
-                                  <ContextMenuShortcut>Del</ContextMenuShortcut>
-                                </ContextMenuItem>
                                 {!isMulti && connectedServer?.targetType !== 'windows' && (
                                   <ContextMenuItem onClick={() => handleOpenPermissions(remoteContextMenuFile)}>
                                     <Shield className="mr-2 h-4 w-4 text-muted-foreground" />
@@ -10041,14 +10081,65 @@ export function SftpPanel() {
                           </ContextMenuItem>
                         </ContextMenuSubContent>
                       </ContextMenuSub>
-                      <ContextMenuItem
-                        disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'local'}
-                        onClick={() => pasteFilesFromClipboard('remote')}
-                      >
-                        <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
-                        <span>{t('sftp_paste_here')}</span>
-                        <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
-                      </ContextMenuItem>
+
+                      {!remoteContextMenuFile && (
+                        <>
+                          <ContextMenuItem
+                            disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'local'}
+                            onClick={() => pasteFilesFromClipboard('remote')}
+                          >
+                            <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>{t('sftp_paste_here')}</span>
+                            <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+                          </ContextMenuItem>
+                          <ContextMenuItem onClick={() => {
+                            if (remoteBookmarks.includes(remotePath)) {
+                              handleRemoveRemoteBookmark(remotePath)
+                            } else {
+                              handleAddRemoteBookmark(remotePath)
+                            }
+                          }}>
+                            <Bookmark className={cn(
+                              "mr-2 h-4 w-4",
+                              remoteBookmarks.includes(remotePath)
+                                ? "fill-amber-500 text-amber-500"
+                                : "text-muted-foreground"
+                            )} />
+                            <span>
+                              {remoteBookmarks.includes(remotePath)
+                                ? t('sftp_remove_current_bookmark')
+                                : t('sftp_add_bookmark')}
+                            </span>
+                          </ContextMenuItem>
+                        </>
+                      )}
+
+                      {remoteContextMenuFile && (() => {
+                        const isMulti = selectedRemotePaths.size > 1 && selectedRemotePaths.has(remoteContextMenuFile.path)
+                        return (
+                          <>
+                            <ContextMenuSeparator />
+                            <ContextMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => {
+                              setDeleteSide('remote')
+                              setDeleteServerId(selectedServerId)
+                              if (isMulti) {
+                                const paths = Array.from(selectedRemotePaths).filter(p => !p.endsWith('/..') && p !== '..')
+                                setDeleteMultiPaths(paths)
+                                setDeleteTarget(remoteContextMenuFile)
+                              } else {
+                                setDeleteMultiPaths(null)
+                                setDeleteTarget(remoteContextMenuFile)
+                              }
+                            }}>
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              <span>{isMulti
+                                ? t('sftp_delete_selected').replace('{n}', String(selectedRemotePaths.size))
+                                : t('sftp_delete')}</span>
+                              <ContextMenuShortcut>Del</ContextMenuShortcut>
+                            </ContextMenuItem>
+                          </>
+                        )
+                      })()}
                     </ContextMenuContent>
                   </ContextMenu>
                   </div>

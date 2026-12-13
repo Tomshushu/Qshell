@@ -1,0 +1,3 @@
+# encrypt_preset.py / mock_hub.py 自动加密所需的依赖
+argon2-cffi>=23.1.0
+cryptography>=42.0.0

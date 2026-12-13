@@ -524,7 +524,14 @@ export function FilesModule({
   useEffect(() => {
     if (!ctxMenu) return
     const close = (e: Event) => {
-      const target = e.target as Node | null
+      // 右键按下另一个文件时先不关菜单：让 mousedown 的选中逻辑完整执行，
+      // 菜单在 contextmenu（抬手）阶段再关闭并由新目标重新打开，符合 Windows 习惯。
+      const target = e.target as HTMLElement | null
+      const isRightDownOnFile =
+        e.type === "pointerdown" &&
+        (e as PointerEvent).button === 2 &&
+        !!target?.closest?.("[data-file-path]")
+      if (isRightDownOnFile) return
       if (ctxMenuRef.current && target && !ctxMenuRef.current.contains(target)) {
         setCtxMenu(null)
       }
@@ -2543,7 +2550,16 @@ export function FilesModule({
         <div
           ref={scrollContainerRef}
           className="flex-1 overflow-auto relative"
-          onMouseDown={handleFileMarqueeMouseDown}
+          onMouseDown={(e) => {
+            if (e.button === 2) {
+              const target = e.target as HTMLElement
+              if (target.closest('[data-file-path]')) return
+              // Windows 习惯：右键按下即清空选中，菜单等 contextmenu（抬手）再弹
+              setSelectedFiles([])
+              return
+            }
+            handleFileMarqueeMouseDown(e)
+          }}
           onClick={(e) => {
             // 点击空白清空选中；框选刚结束的 click 与点击文件项（列表行/卡片自身处理选择）不清空
             if (consumeFileMarqueeClick()) return
@@ -2594,7 +2610,7 @@ export function FilesModule({
               <p className="text-sm">{t('fs_no_match')}</p>
             </div>
           ) : viewMode !== 'list' ? (
-            <div className="m-2 rounded-xl border border-border/60 bg-card shadow-sm overflow-hidden relative p-1">
+            <div className="m-2 min-h-[calc(100%-1rem)] rounded-xl border border-border/60 bg-card shadow-sm overflow-hidden relative p-1">
               {loading && (
                 <div className="absolute top-0 left-0 right-0 z-10 h-0.5 bg-primary/20 overflow-hidden">
                   <div className="h-full bg-primary animate-pulse w-full" />
@@ -2613,6 +2629,13 @@ export function FilesModule({
                       onMouseDown={(e) => {
                         if (e.button === 0) rowDblClickedRef.current = false
                         if (renamingFile === file.path) return
+                        if (e.button === 2) {
+                          // Windows 习惯：右键按下只选中，菜单等抬手由 contextmenu 弹出
+                          if (!selectedFiles.includes(file.path)) {
+                            setSelectedFiles([file.path])
+                          }
+                          return
+                        }
                         if (e.button !== 0) return
                         const wasSelected = selectedFiles.includes(file.path)
                         if (e.shiftKey && !isParent && lastSelectedIndexRef.current >= 0) {
@@ -2727,7 +2750,7 @@ export function FilesModule({
               </div>
             </div>
           ) : (
-            <div className="m-2 rounded-xl border border-border/60 bg-card shadow-sm overflow-hidden relative">
+            <div className="m-2 min-h-[calc(100%-1rem)] rounded-xl border border-border/60 bg-card shadow-sm overflow-hidden relative">
               {loading && (
                 <div className="absolute top-0 left-0 right-0 z-10 h-0.5 bg-primary/20 overflow-hidden">
                   <div className="h-full bg-primary animate-pulse w-full" />
@@ -2804,6 +2827,13 @@ export function FilesModule({
                         if (e.button === 0) rowDblClickedRef.current = false
                         // 内联重命名进行中：点击当前行交由输入框处理
                         if (renamingFile === file.path) return
+                        if (e.button === 2) {
+                          // Windows 习惯：右键按下只选中，菜单等抬手由 contextmenu 弹出
+                          if (!selectedFiles.includes(file.path)) {
+                            setSelectedFiles([file.path])
+                          }
+                          return
+                        }
                         // 只响应左键，避免右键也触发选择逻辑（右键由 onContextMenu 处理）
                         if (e.button !== 0) return
                         // 记录点击前是否已选中：用于「再次点击重命名」（仅点击前已选中时触发）
@@ -3274,19 +3304,15 @@ export function FilesModule({
         bookmarks={bookmarks}
         onAddBookmark={handleAddBookmark}
         onRemoveBookmark={handleRemoveBookmark}
-        showHidden={showHidden}
-        onToggleShowHidden={toggleShowHidden}
         transferLoading={transferLoading}
         isWindows={isWindows}
         isFtp={isFtpBackend}
         onClose={() => setCtxMenu(null)}
-        onRefresh={handleRefresh}
         onNewItem={(type) => {
           setNewItemType(type)
           setNewItemName(type === 'file' ? getDefaultNewFileName(files) : '')
           setShowNewItem(true)
         }}
-        onNativeUpload={handleNativeUpload}
         onDownloadMultiple={handleDownloadMultiple}
         batchRenameCount={selectedBatchRenameTargets.length}
         canCompareFiles={canCompareFiles}

@@ -6,7 +6,7 @@
   <title>Qshell — Lightweight Rust Desktop Terminal & Full-Stack Ops Workbench</title>
   <meta
     name="description"
-    content="Built with Tauri 2 + Rust + React 19: ~60MB idle RAM, 0ms offline Markov command prediction, WebGL context circuit-breaker, native SFTP doc previews, and zero-knowledge E2EE cloud sync. Apache-2.0 Open Source."
+    content="Qshell — Rust-native terminal and full-stack ops workbench with an AI ops assistant, 50 terminal themes, 9 switchable UI styles, multi-protocol workspaces, SFTP preview, and zero-knowledge E2EE sync. Real product UI, Apache-2.0 open source."
   />
   <meta name="theme-color" content="#06080c" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
@@ -34,6 +34,7 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#screens" data-i18n="nav_screens">Real UI</a>
         <a href="#workbench" data-i18n="nav_demo">Demo</a>
         <a href="#architecture" data-i18n="nav_features">Engineering</a>
         <a href="#protocols" data-i18n="nav_protocols">Protocols</a>
@@ -90,7 +91,7 @@
       </h1>
 
       <p class="hero__subtitle reveal" data-i18n="hero_subtitle">
-        Zero Electron bloat, zero cloud lock-in. Multi-protocol terminals, 0ms offline Markov command prediction, native SFTP document preview, and zero-knowledge E2EE sync inside a sub-second Rust desktop engine.
+        AI ops assistant with per-tab isolation, 50 terminal themes, and 9 switchable UI styles — inside a Rust-native multi-protocol workbench with 0ms offline prediction, native SFTP preview, and zero-knowledge E2EE sync.
       </p>
 
       <div class="hero__cta reveal">
@@ -143,8 +144,138 @@
         </div>
         <div class="stat-divider" aria-hidden="true"></div>
         <div class="stat-item">
+          <div class="stat-item__value tabular-nums">50+</div>
+          <div class="stat-item__label" data-i18n="stat_themes">Terminal Themes</div>
+        </div>
+        <div class="stat-divider" aria-hidden="true"></div>
+        <div class="stat-item">
+          <div class="stat-item__value tabular-nums">9</div>
+          <div class="stat-item__label" data-i18n="stat_styles">UI Styles</div>
+        </div>
+        <div class="stat-divider" aria-hidden="true"></div>
+        <div class="stat-item">
           <div class="stat-item__value tabular-nums">AES-256</div>
           <div class="stat-item__label" data-i18n="stat_crypto">Encrypted Vault &amp; Sync</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Product UI Gallery -->
+    <section class="section container screens-section" id="screens">
+      <div class="section-header reveal">
+        <span class="section-eyebrow" data-i18n="screens_eyebrow">REAL PRODUCT INTERFACE</span>
+        <h2 class="section-title" data-i18n="screens_title">This is Qshell — not an imagined mockup</h2>
+        <p class="section-desc" data-i18n="screens_desc">
+          Open the real workbench: dashboard, terminal themes, unlimited split panes, SSH-based monitoring, connection dialog, and the AI ops assistant.
+        </p>
+      </div>
+
+      <div class="screen-tabs reveal" role="tablist" aria-label="Qshell Real UI">
+        <button type="button" class="screen-tab is-active" data-screen="dashboard" role="tab" aria-selected="true">
+          <span class="scene-tab__dot"></span><span data-i18n="screen_dashboard">Dashboard</span>
+        </button>
+        <button type="button" class="screen-tab" data-screen="terminal-theme" role="tab" aria-selected="false">
+          <span class="scene-tab__dot"></span><span data-i18n="screen_terminal_theme">Terminal Themes</span>
+        </button>
+        <button type="button" class="screen-tab" data-screen="split" role="tab" aria-selected="false">
+          <span class="scene-tab__dot"></span><span data-i18n="screen_split">Split Panes</span>
+        </button>
+        <button type="button" class="screen-tab" data-screen="monitor" role="tab" aria-selected="false">
+          <span class="scene-tab__dot"></span><span data-i18n="screen_monitor">Monitoring</span>
+        </button>
+        <button type="button" class="screen-tab" data-screen="connection" role="tab" aria-selected="false">
+          <span class="scene-tab__dot"></span><span data-i18n="screen_connection">New Connection</span>
+        </button>
+        <button type="button" class="screen-tab" data-screen="ai" role="tab" aria-selected="false">
+          <span class="scene-tab__dot"></span><span data-i18n="screen_ai">AI Ops</span>
+        </button>
+      </div>
+
+      <div class="screen-window reveal" id="screen-window">
+        <div class="screen-window__bar">
+          <span class="traffic-lights" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="screen-window__title" data-i18n="screen_window_title">Qshell · Real Workbench</span>
+          <span class="screen-window__hint" data-i18n="screen_window_hint">Screenshot from the desktop app</span>
+        </div>
+        <div class="screen-window__body">
+          <div class="screen-panel is-active" data-screen-panel="dashboard">
+            <img src="./assets/screens/dashboard.png" alt="Qshell dashboard with server cards" />
+            <p class="screen-panel__caption" data-i18n="screen_dashboard_caption">Home dashboard · grouped server cards, one-click connect, tags and search.</p>
+          </div>
+          <div class="screen-panel" data-screen-panel="terminal-theme">
+            <img src="./assets/screens/terminal-themes.png" alt="Qshell terminal theme dialog" />
+            <p class="screen-panel__caption" data-i18n="screen_terminal_theme_caption">Terminal theme dialog · 50 built-in presets, custom colors, background media and opacity.</p>
+          </div>
+          <div class="screen-panel" data-screen-panel="split">
+            <img src="./assets/screens/split-panes.png" alt="Qshell recursive split panes" />
+            <p class="screen-panel__caption" data-i18n="screen_split_caption">Recursive split panes · independent terminals keep their own sessions and themes.</p>
+          </div>
+          <div class="screen-panel" data-screen-panel="monitor">
+            <img src="./assets/screens/monitoring.png" alt="Qshell SSH-based monitoring panel" />
+            <p class="screen-panel__caption" data-i18n="screen_monitor_caption">SSH telemetry · CPU, memory, disk I/O, network and process ranking over SSH.</p>
+          </div>
+          <div class="screen-panel" data-screen-panel="connection">
+            <img src="./assets/screens/new-connection.png" alt="Qshell new connection dialog" />
+            <p class="screen-panel__caption" data-i18n="screen_connection_caption">Connection dialog · SSH, Windows, network devices, BMC, serial and local shell in one flow.</p>
+          </div>
+          <div class="screen-panel screen-panel--ai" data-screen-panel="ai">
+            <img class="screen-panel__bg" src="./assets/screens/terminal.png" alt="Qshell terminal background" />
+            <div class="ai-replica" aria-label="AI ops assistant">
+              <div class="ai-replica__header">
+                <img src="./assets/logo.png" alt="" width="18" height="18" />
+                <strong data-i18n="ai_replica_title">AI Ops Assistant</strong>
+                <span class="ai-replica__scope" data-i18n="ai_replica_scope">PROD-GATEWAY-01</span>
+                <span class="ai-replica__mode" data-i18n="ai_replica_mode">Agent</span>
+              </div>
+              <div class="ai-replica__messages">
+                <div class="ai-replica__msg ai-replica__msg--user" data-i18n="ai_replica_q">CPU has been at 100%. Which process is responsible?</div>
+                <div class="ai-replica__msg ai-replica__msg--assistant">
+                  <div class="ai-replica__tool">
+                    <span class="ai-replica__tool-icon">⌁</span>
+                    <div>
+                      <strong data-i18n="ai_replica_tool">Read-only probe · ps aux --sort=-%cpu</strong>
+                      <span data-i18n="ai_replica_tool_note">DLP sanitized · current tab scope</span>
+                    </div>
+                  </div>
+                  <p data-i18n="ai_replica_a">A java process is using 96.4% CPU. Check whether it is an unexpected batch job before restarting the service.</p>
+                  <div class="ai-replica__chips">
+                    <span data-i18n="ai_replica_chip1">Per-tab isolation</span>
+                    <span data-i18n="ai_replica_chip2">MCP plugins</span>
+                    <span data-i18n="ai_replica_chip3">Execution approval</span>
+                  </div>
+                </div>
+              </div>
+              <div class="ai-replica__composer">
+                <span data-i18n="ai_replica_input">Keep investigating this java process…</span>
+                <span class="ai-replica__send">↑</span>
+              </div>
+            </div>
+            <p class="screen-panel__caption screen-panel__caption--overlay" data-i18n="screen_ai_caption">AI assistant scene rebuilt on a real terminal screenshot; the assistant panel follows the current app UI.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="style-lab reveal">
+        <div class="style-lab__intro">
+          <span class="section-eyebrow" data-i18n="style_lab_eyebrow">LOOK &amp; FEEL ENGINE</span>
+          <h3 data-i18n="style_lab_title">9 interface styles. 50 terminal themes. Live switchable.</h3>
+          <p data-i18n="style_lab_desc">Click a palette token below — these are the real accent colors registered in Qshell's UI style engine. Terminal themes are switchable per pane.</p>
+        </div>
+        <div class="style-lab__swatches" id="style-swatches" role="group" aria-label="Qshell UI styles">
+          <button type="button" class="style-swatch is-active" data-style="ubuntu" data-color="#E95420" data-name="Ubuntu"><span style="background:#E95420"></span>Ubuntu</button>
+          <button type="button" class="style-swatch" data-style="apple" data-color="#007AFF" data-name="Apple"><span style="background:#007AFF"></span>Apple</button>
+          <button type="button" class="style-swatch" data-style="cyberpunk" data-color="#00F0FF" data-name="Cyberpunk"><span style="background:#00F0FF"></span>Cyberpunk</button>
+          <button type="button" class="style-swatch" data-style="anime" data-color="#FF7BA9" data-name="Anime"><span style="background:#FF7BA9"></span>Anime</button>
+          <button type="button" class="style-swatch" data-style="nord" data-color="#3F726D" data-name="Nord"><span style="background:#3F726D"></span>Nord</button>
+          <button type="button" class="style-swatch" data-style="retro-crt" data-color="#33FF33" data-name="Retro CRT"><span style="background:#33FF33"></span>Retro CRT</button>
+          <button type="button" class="style-swatch" data-style="win98" data-color="#000080" data-name="Win98"><span style="background:#000080"></span>Win98</button>
+          <button type="button" class="style-swatch" data-style="mecha" data-color="#FFCC00" data-name="Mecha"><span style="background:#FFCC00"></span>Mecha</button>
+          <button type="button" class="style-swatch" data-style="ink" data-color="#181A1D" data-name="Ink"><span style="background:#181A1D"></span>Ink</button>
+        </div>
+        <div class="style-lab__preview" id="style-preview">
+          <span class="style-lab__preview-label" data-i18n="style_lab_preview">Selected style</span>
+          <strong id="style-preview-name">Ubuntu</strong>
+          <span class="style-lab__preview-dot" id="style-preview-dot"></span>
         </div>
       </div>
     </section>
@@ -276,7 +407,7 @@
                   <div class="split-pane split-pane--top">
                     <div class="pane-header">
                       <span>#2 · htop / telemetry</span>
-                      <span class="badge badge--emerald">Agentless SSH</span>
+                      <span class="badge badge--emerald">SSH Telemetry</span>
                     </div>
                     <div class="hud-metrics">
                       <div class="hud-metric-card">
@@ -455,7 +586,7 @@
 
         <article class="bento-card reveal">
           <div class="bento-card__icon">📊</div>
-          <h3 data-i18n="f5_title">Agentless Telemetry &amp; Control</h3>
+          <h3 data-i18n="f5_title">SSH Telemetry &amp; Control</h3>
           <p data-i18n="f5_desc">Streams CPU, memory, disk I/O, and network over standard SSH alongside integrated Systemd, process tree, and Docker controls.</p>
         </article>
 
@@ -463,6 +594,18 @@
           <div class="bento-card__icon">🤖</div>
           <h3 data-i18n="f6_title">Extensible MCP Plugin Hub</h3>
           <p data-i18n="f6_desc">Ships with Docker, JVM, K8s, Nginx, and Linux diagnostics plus standard Stdio/HTTP MCP servers gated by DLP sanitization.</p>
+        </article>
+
+        <article class="bento-card reveal">
+          <div class="bento-card__icon">🧩</div>
+          <h3 data-i18n="f7_title">AI Ops Assistant, Isolated Per Tab</h3>
+          <p data-i18n="f7_desc">Ask diagnostics in natural language, inspect suggested read-only commands, and keep each dashboard or terminal tab's assistant window independent.</p>
+        </article>
+
+        <article class="bento-card reveal">
+          <div class="bento-card__icon">🎨</div>
+          <h3 data-i18n="f8_title">50 Terminal Themes · 9 UI Styles</h3>
+          <p data-i18n="f8_desc">Switch terminal palettes, background media and app-wide design languages on the fly — from Apple and Nord to Cyberpunk and Retro CRT.</p>
         </article>
       </div>
     </section>

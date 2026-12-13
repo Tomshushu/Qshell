@@ -88,7 +88,6 @@ import {
   HOST_GROUP_ID,
   buildGroupPathMap,
   resolveServerGroupDisplay,
-  shouldShowCardGroupBadge,
   type ServerGroupDisplay,
 } from '@/lib/server-groups'
 import { GroupTreePicker } from '@/components/ui/group-tree-picker'
@@ -456,7 +455,7 @@ export function Dashboard() {
     return serverGroups.find((g) => g.id === selectedGroupId)?.name ?? null
   }, [selectedGroupId, serverGroups, t])
 
-  // 分组显示映射（groupId -> { leafName, fullPath }）及卡片分支角标显隐开关
+  // 分组显示映射（groupId -> { leafName, fullPath }）
   const groupDisplayByGroupId = useMemo(() => {
     const groupById = new Map(serverGroups.map((group) => [group.id, group]))
     const pathMap = buildGroupPathMap(serverGroups)
@@ -467,11 +466,6 @@ export function Dashboard() {
     }
     return displayMap
   }, [serverGroups])
-
-  const showCardGroupBadge = useMemo(
-    () => shouldShowCardGroupBadge(serverGroups, selectedGroupId),
-    [serverGroups, selectedGroupId]
-  )
 
   // 切换导航/分组/搜索过滤时清空批量选择，避免跨列表残留选中
   // 采用渲染期「条件变化时调整 state」模式，避免在 effect 内同步 setState
@@ -1009,7 +1003,7 @@ export function Dashboard() {
                     onDragStart={handleListDragStart}
                   >
                     {displayServers.map((server) => {
-                      const groupDisplay = showCardGroupBadge && server.groupId
+                      const groupDisplay = server.groupId
                         ? groupDisplayByGroupId.get(server.groupId)
                         : undefined
                       return (

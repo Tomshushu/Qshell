@@ -1747,4 +1747,9 @@ export default {
     ct_err_key_path_required: 'Private key path is required',
     db_no_cert_key_hint: 'No certificate-type key available. Associate a certificate file with a private key in Key Management',
     sftp_remote: 'Remote',
+    shortcut_scope_global: 'Global',
+    tm_search_result_position: 'Result {index} of {count}',
+    tm_search_no_results: 'No results',
+    ai_select_model_placeholder: 'Select model from list...',
+    ai_switch_model: 'Switch Model',
 };

@@ -7,7 +7,6 @@ import {
   buildGroupTree,
   buildGroupPathMap,
   resolveServerGroupDisplay,
-  shouldShowCardGroupBadge,
 } from './server-groups'
 import type { ServerGroup } from '@/types'
 
@@ -193,18 +192,4 @@ describe('server-groups utility', () => {
     })
   })
 
-  describe('shouldShowCardGroupBadge', () => {
-    it('shows badge in all/favorites/recent scopes and parent groups with children, hides in leaf groups', () => {
-      const groups = [
-        makeGroup('parent', 'Company'),
-        makeGroup('leaf', 'Prod', 'parent'),
-      ]
-
-      expect(shouldShowCardGroupBadge(groups, null)).toBe(true)
-      expect(shouldShowCardGroupBadge(groups, 'favorites')).toBe(true)
-      expect(shouldShowCardGroupBadge(groups, 'recent')).toBe(true)
-      expect(shouldShowCardGroupBadge(groups, 'parent')).toBe(true)
-      expect(shouldShowCardGroupBadge(groups, 'leaf')).toBe(false)
-    })
-  })
 })

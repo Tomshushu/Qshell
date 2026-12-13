@@ -3,9 +3,7 @@ import {
   X,
   Maximize2,
   Minimize2,
-  Search,
   Terminal,
-  ClipboardPaste,
   PanelLeftClose,
   PanelLeft,
 } from "lucide-react";
@@ -101,7 +99,6 @@ export function FloatingTextFormatter() {
   const closeTextFormatter = useTextFormatterStore((s) => s.closeTextFormatter);
 
   const [activeToolId, setActiveToolId] = useState<string>("json");
-  const [searchQuery, setSearchQuery] = useState("");
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState<PanelSize | null>(null);
   const [isMaximized, setIsMaximized] = useState(false);
@@ -109,8 +106,6 @@ export function FloatingTextFormatter() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [resizing, setResizing] = useState(false);
-
-  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const tabs = useAppStore((s) => s.tabs);
   const activeTabId = useAppStore((s) => s.activeTabId);
@@ -180,16 +175,10 @@ export function FloatingTextFormatter() {
     direction: ResizeDirection;
   } | null>(null);
 
-  // 监听 Escape 键快速关闭弹窗，以及 Ctrl+F 聚焦搜索
+  // 监听 Escape 键快速关闭弹窗
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
-        return;
-      }
       if (e.key === "Escape") {
         e.preventDefault();
         playSound(SoundType.Close);
@@ -209,7 +198,6 @@ export function FloatingTextFormatter() {
     } else {
       setActiveToolId("json");
     }
-    setSearchQuery("");
   }, [open, seed]);
 
   // 监听外部显式格式化 JSON 事件，自动切换激活至 json 工具
@@ -239,21 +227,6 @@ export function FloatingTextFormatter() {
       setSidebarCollapsed(true);
     }
   }, [size?.width]);
-
-  const handlePasteAndJump = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text && text.trim()) {
-        const clean = text.trim();
-        useTextFormatterStore.getState().openTextFormatter(clean);
-        const best = guessBestToolId(clean);
-        setActiveToolId(best);
-        playSound(SoundType.Click);
-      }
-    } catch {
-      /* ignore */
-    }
-  };
 
   const getDefaultPos = () => {
     if (typeof window === "undefined") return { x: 80, y: 80 };
@@ -387,18 +360,6 @@ export function FloatingTextFormatter() {
     closeTextFormatter();
   };
 
-  // 搜索过滤工具
-  const filteredTools = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return DEV_TOOLS;
-    return DEV_TOOLS.filter(
-      (tool) =>
-        t(tool.nameKey).toLowerCase().includes(q) ||
-        t(tool.descriptionKey).toLowerCase().includes(q) ||
-        tool.keywords.some((k) => k.toLowerCase().includes(q))
-    );
-  }, [searchQuery, t]);
-
   const activeTool = DEV_TOOLS.find((t) => t.id === activeToolId) || DEV_TOOLS[0];
   const ActiveComponent = activeTool.component;
 
@@ -510,14 +471,14 @@ export function FloatingTextFormatter() {
 
       {/* 工作台双栏主体 */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* 左侧：搜索与工具分类导航（支持收起/展开，小窗口下更灵活） */}
+        {/* 左侧：工具分类导航（支持收起/展开，小窗口下更灵活） */}
         <div
           className={cn(
             "flex min-h-0 shrink-0 flex-col border-r border-border bg-muted/25 transition-[width] duration-150 ease-out",
             sidebarCollapsed ? "w-12" : "w-52"
           )}
         >
-          {sidebarCollapsed ? (
+          {sidebarCollapsed && (
             <div className="border-b border-border p-2 flex justify-center">
               <button
                 type="button"
@@ -528,41 +489,11 @@ export function FloatingTextFormatter() {
                 <PanelLeft className="h-4 w-4" />
               </button>
             </div>
-          ) : (
-            <div className="border-b border-border p-2.5 flex items-center gap-1.5">
-              <div className="relative flex-1 min-w-0">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t("dt_search_tools")}
-                  className="h-7 w-full rounded-md border border-input bg-background pl-8 pr-7 text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary/20"
-                />
-                <button
-                  type="button"
-                  onClick={handlePasteAndJump}
-                  className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground cursor-pointer"
-                  title={t("dt_paste_and_jump")}
-                >
-                  <ClipboardPaste className="h-3 w-3" />
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed(true)}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer transition-colors"
-                title={t("dt_collapse_tool_list")}
-              >
-                <PanelLeftClose className="h-3.5 w-3.5" />
-              </button>
-            </div>
           )}
 
           {/* 平铺工具列表 */}
           <div className="flex-1 space-y-1 overflow-y-auto p-1.5">
-            {filteredTools.map((tool) => {
+            {DEV_TOOLS.map((tool) => {
               const Icon = tool.icon;
               const isActive = tool.id === activeToolId;
               const toolName = t(tool.nameKey);
@@ -626,25 +557,11 @@ export function FloatingTextFormatter() {
               );
             })}
 
-            {filteredTools.length === 0 && (
-              <div className="flex flex-col items-center gap-1.5 py-10 text-center">
-                <Search className="h-5 w-5 text-muted-foreground/60" />
-                <span className="text-xs text-muted-foreground">{t("dt_no_matching_tools")}</span>
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="text-xs text-primary hover:underline cursor-pointer"
-                >
-                  {t("dt_clear_search")}
-                </button>
-              </div>
-            )}
           </div>
 
           {!sidebarCollapsed && (
-            <div className="flex shrink-0 select-none items-center justify-between border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
-              <span>{t("dt_ctrl_f_search")}</span>
-              <span className="tabular-nums">{t("dt_tool_count", { count: filteredTools.length })}</span>
+            <div className="flex shrink-0 select-none items-center justify-end border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+              <span className="tabular-nums">{t("dt_tool_count", { count: DEV_TOOLS.length })}</span>
             </div>
           )}
         </div>

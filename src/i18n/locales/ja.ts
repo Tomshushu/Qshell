@@ -1747,4 +1747,9 @@ export default {
     ct_err_key_path_required: 'Private key path is required',
     db_no_cert_key_hint: 'No certificate-type key available. Associate a certificate file with a private key in Key Management',
     sftp_remote: 'Remote',
+    shortcut_scope_global: 'グローバル',
+    tm_search_result_position: '{index} / {count} 件',
+    tm_search_no_results: '結果なし',
+    ai_select_model_placeholder: '取得済みリストからモデルを選択...',
+    ai_switch_model: 'モデルを切り替え',
 };

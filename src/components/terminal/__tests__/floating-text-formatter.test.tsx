@@ -42,22 +42,6 @@ describe("FloatingTextFormatter", () => {
     openToolbox();
     expect(screen.getByText("开发运维工具箱")).toBeTruthy();
     expect(screen.getAllByText("JSON 格式化").length).toBeGreaterThan(0);
-    expect(screen.getByPlaceholderText("搜索工具...")).toBeTruthy();
-  });
-
-  it("focuses the search box with Ctrl+F and clears an empty search", () => {
-    openToolbox();
-    const input = screen.getByPlaceholderText("搜索工具...") as HTMLInputElement;
-
-    fireEvent.keyDown(window, { key: "f", ctrlKey: true });
-    expect(document.activeElement).toBe(input);
-
-    fireEvent.change(input, { target: { value: "不存在的工具" } });
-    expect(screen.getByText("没有匹配的工具")).toBeTruthy();
-
-    fireEvent.click(screen.getByText("清除搜索"));
-    expect(input.value).toBe("");
-    expect(screen.getAllByText("JSON 格式化").length).toBeGreaterThan(0);
   });
 
   it("closes on Escape and follows the seed when reopened", () => {

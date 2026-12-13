@@ -38,9 +38,7 @@ describe('FileContextMenu', () => {
           transferLoading={null}
           isWindows={false}
           onClose={vi.fn()}
-          onRefresh={vi.fn()}
           onNewItem={vi.fn()}
-          onNativeUpload={vi.fn()}
           onDownloadMultiple={vi.fn()}
           onPreview={vi.fn()}
           onNavigateTo={vi.fn()}
@@ -114,9 +112,7 @@ describe('FileContextMenu', () => {
       isWindows: false,
       isFtp: true,
       onClose: vi.fn(),
-      onRefresh: vi.fn(),
       onNewItem: vi.fn(),
-      onNativeUpload: vi.fn(),
       onDownloadMultiple: vi.fn(),
       onPreview: vi.fn(),
       onNavigateTo: vi.fn(),
@@ -168,10 +164,8 @@ describe('FileContextMenu', () => {
         transferLoading={null}
         isWindows={false}
         onClose={vi.fn()}
-        onRefresh={vi.fn()}
-        onNewItem={vi.fn()}
-        onNativeUpload={vi.fn()}
-        onDownloadMultiple={vi.fn()}
+          onNewItem={vi.fn()}
+          onDownloadMultiple={vi.fn()}
         onPreview={vi.fn()}
         onNavigateTo={vi.fn()}
         onOpenEditor={vi.fn()}
@@ -190,5 +184,39 @@ describe('FileContextMenu', () => {
     unmount()
     vi.advanceTimersByTime(2000)
     vi.useRealTimers()
+  })
+
+  it('bookmarks the current path from the blank-area context menu', () => {
+    const onRemoveBookmark = vi.fn()
+    const ctxMenuRef = React.createRef<HTMLDivElement>()
+    render(
+      <FileContextMenu
+        ctxMenu={{ x: 100, y: 100, file: null }}
+        ctxMenuRef={ctxMenuRef}
+        currentPath="/var"
+        selectedFiles={[]}
+        bookmarks={['/var']}
+        onAddBookmark={vi.fn()}
+        onRemoveBookmark={onRemoveBookmark}
+        transferLoading={null}
+        isWindows={false}
+        onClose={vi.fn()}
+        onNewItem={vi.fn()}
+        onDownloadMultiple={vi.fn()}
+        onPreview={vi.fn()}
+        onNavigateTo={vi.fn()}
+        onOpenEditor={vi.fn()}
+        onStartRename={vi.fn()}
+        onDownload={vi.fn()}
+        onDownloadArchive={vi.fn()}
+        onChangePermissions={vi.fn()}
+        onShowProperties={vi.fn()}
+        onDelete={vi.fn()}
+        t={(k) => k}
+      />,
+    )
+
+    fireEvent.click(screen.getByText('sftp_remove_current_bookmark'))
+    expect(onRemoveBookmark).toHaveBeenCalledWith('/var')
   })
 })

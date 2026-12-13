@@ -3,7 +3,6 @@ import {
   Clock,
   KeyRound,
   Braces,
-  Terminal,
   Network,
   Binary,
   Cpu,
@@ -13,7 +12,6 @@ import { TimestampTool } from "./TimestampTool";
 import { JwtTool } from "./JwtTool";
 import { JsonStudioTool } from "./JsonStudioTool";
 import { DevopsCronTool } from "./DevopsCronTool";
-import { DevopsCurlTool } from "./DevopsCurlTool";
 import { DevopsCidrTool } from "./DevopsCidrTool";
 import { Base64HashTool } from "./Base64HashTool";
 import { MacAddressTool } from "./MacAddressTool";
@@ -34,7 +32,6 @@ export interface ToolItem {
     initialSeed?: string;
     initialText?: string;
     initialToken?: string;
-    initialCmd?: string;
     initialExpr?: string;
     initialOctal?: string;
     initialCidr?: string;
@@ -95,16 +92,6 @@ export const DEV_TOOLS: ToolItem[] = [
     component: (props) => <JwtTool initialToken={props.initialSeed || props.initialToken} />,
   },
   {
-    id: "curl",
-    nameKey: "dt_tool_curl_name",
-    category: "devops",
-    categoryLabelKey: "dt_cat_devops",
-    icon: Terminal,
-    descriptionKey: "dt_tool_curl_desc",
-    keywords: ["curl", "bash", "http", "request", "api", "post", "get", "请求"],
-    component: (props) => <DevopsCurlTool initialCmd={props.initialSeed || props.initialCmd} />,
-  },
-  {
     id: "cidr",
     nameKey: "dt_tool_cidr_name",
     category: "devops",
@@ -143,17 +130,12 @@ export function guessBestToolId(seed: string): string {
   const s = seed.trim();
   if (!s) return "json";
 
-  // 1. cURL 命令：以 curl 或 $ curl 开头
-  if (/^(\$\s*)?curl\b/i.test(s)) {
-    return "curl";
-  }
-
-  // 2. JWT: 形如 eyJ... 或 Bearer eyJ...
+  // 1. JWT: 形如 eyJ... 或 Bearer eyJ...
   if (/^(Bearer\s+)?eyJ[A-Za-z0-9-_]+\.eyJ[A-Za-z0-9-_]+\.[A-Za-z0-9-_]*$/.test(s)) {
     return "jwt";
   }
 
-  // 3. MAC 地址：冒号、连字符、Cisco点分、或 C 数组
+  // 2. MAC 地址：冒号、连字符、Cisco点分、或 C 数组
   if (
     /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(s) ||
     /^[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}$/.test(s) ||
@@ -162,17 +144,17 @@ export function guessBestToolId(seed: string): string {
     return "mac";
   }
 
-  // 4. IP 或 CIDR 子网：如 192.168.1.0/24 或 10.0.0.1
+  // 3. IP 或 CIDR 子网：如 192.168.1.0/24 或 10.0.0.1
   if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(\/\d{1,2})?$/.test(s)) {
     return "cidr";
   }
 
-  // 5. Cron 表达式：5 或 6 段且含有 *、/、?、L
+  // 4. Cron 表达式：5 或 6 段且含有 *、/、?、L
   if (/^(\S+\s+){4,5}\S+$/.test(s) && (s.includes("*") || s.includes("/"))) {
     return "cron";
   }
 
-  // 6. 显式进制前缀：0x... (十六进制), 0b... (二进制), 0o... (八进制)
+  // 5. 显式进制前缀：0x... (十六进制), 0b... (二进制), 0o... (八进制)
   if (
     /^[+-]?0x[0-9a-fA-F]+$/i.test(s) ||
     /^[+-]?0b[01]+$/i.test(s) ||
@@ -181,7 +163,7 @@ export function guessBestToolId(seed: string): string {
     return "radix";
   }
 
-  // 7. 纯 JSON (对象或数组)
+  // 6. 纯 JSON (对象或数组)
   if ((s.startsWith("{") && s.endsWith("}")) || (s.startsWith("[") && s.endsWith("]"))) {
     try {
       JSON.parse(s);
@@ -191,7 +173,7 @@ export function guessBestToolId(seed: string): string {
     }
   }
 
-  // 8. 时间戳：10位秒级（2001~2065年）或 13位毫秒级，或 ISO 日期时间
+  // 7. 时间戳：10位秒级（2001~2065年）或 13位毫秒级，或 ISO 日期时间
   if (
     (/^\d{10}$/.test(s) && Number(s) >= 946684800 && Number(s) <= 3000000000) ||
     (/^\d{13}$/.test(s) && Number(s) >= 946684800000 && Number(s) <= 3000000000000) ||
@@ -200,7 +182,7 @@ export function guessBestToolId(seed: string): string {
     return "timestamp";
   }
 
-  // 9. 普通整数或无前缀十六进制数：归入进制转换
+  // 8. 普通整数或无前缀十六进制数：归入进制转换
   if (/^-?\d+$/.test(s)) {
     return "radix";
   }
@@ -208,7 +190,7 @@ export function guessBestToolId(seed: string): string {
     return "radix";
   }
 
-  // 10. 哈希摘要 (MD5 32位, SHA1 40位, SHA256 64位) 或长 Base64
+  // 9. 哈希摘要 (MD5 32位, SHA1 40位, SHA256 64位) 或长 Base64
   if (
     /^[0-9a-fA-F]{32}$/.test(s) ||
     /^[0-9a-fA-F]{40}$/.test(s) ||
@@ -218,6 +200,6 @@ export function guessBestToolId(seed: string): string {
     return "base64";
   }
 
-  // 11. 兜底默认回退到 JSON
+  // 10. 兜底默认回退到 JSON
   return "json";
 }

@@ -50,4 +50,18 @@ describe('FileToolbar with Bookmark Dropdown', () => {
     fireEvent.click(removeBookmarkBtn)
     expect(props.onRemoveBookmark).toHaveBeenCalledWith('/etc/nginx')
   })
+
+  it('merges upload file and folder into one dropdown', () => {
+    const props = createProps()
+    render(<FileToolbar {...props} />)
+
+    const uploadTrigger = screen.getByRole('button', { name: 'fs_upload_here' })
+    expect(uploadTrigger).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'fs_upload_file' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'fs_upload_folder' })).toBeNull()
+
+    fireEvent.pointerDown(uploadTrigger, { button: 0, ctrlKey: false })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'fs_upload_file' }))
+    expect(props.onNativeUpload).toHaveBeenCalledWith(false)
+  })
 })

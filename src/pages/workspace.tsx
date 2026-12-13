@@ -1467,23 +1467,31 @@ export function WorkspacePage({
             )}
           >
             {/* 抽屉把手：始终渲染——收起后仍要能再次拉出（不能随面板一起消失）。
-                交互只发生在中间胶囊上：左右空白区域不响应点击/拖动，避免误触。
-                点击 = 收起/展开；上下拖动 = 调节面板高度；双击 = 恢复默认高度。
+                展开状态下整条分隔线均可拖动/双击重置；收起状态下仅中间胶囊可点击展开，避免误触。
+                点击中间胶囊 = 收起/展开；在分隔线任意位置上下拖动 = 调节面板高度；双击 = 恢复默认高度。
                 收起/展开只切换 CSS（面板 hidden），FilesModule 不卸载，SFTP 连接与目录树全程保留 */}
             <div
               className={cn(
-                "relative z-10 flex h-[10px] shrink-0 items-center justify-center bg-transparent",
-                showFilesPanel && "border-t border-border/50",
+                "group relative z-10 flex h-[10px] shrink-0 items-center justify-center bg-transparent",
+                showFilesPanel &&
+                  "border-t border-border/50 cursor-ns-resize transition-colors hover:border-primary/60 hover:bg-primary/[0.04]",
                 filesPanelAnimActive && showFilesPanel && "files-panel-divider-in",
               )}
+              onMouseDown={showFilesPanel ? startFilesPanelResize : undefined}
+              onClick={() => {
+                // 从整条分隔线（非胶囊）拖动后不会触发胶囊的 click，需在此清理拖动标记
+                if (filesPanelDragMovedRef.current) filesPanelDragMovedRef.current = false;
+              }}
+              onDoubleClick={showFilesPanel ? () => setFilesPanelHeight(FILES_PANEL_DEFAULT_HEIGHT) : undefined}
             >
               <span
                 className={cn(
                   "flex h-[10px] w-24 select-none items-center justify-center rounded-full border border-foreground/25 bg-foreground/[0.08] shadow-sm transition-colors hover:border-primary/60 hover:bg-foreground/[0.14]",
                   showFilesPanel ? "cursor-ns-resize" : "cursor-pointer",
                 )}
-                onMouseDown={showFilesPanel ? startFilesPanelResize : undefined}
-                onDoubleClick={showFilesPanel ? () => setFilesPanelHeight(FILES_PANEL_DEFAULT_HEIGHT) : undefined}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                }}
                 onClick={() => {
                   // 拖动后紧随的 click 不应触发收起/展开
                   if (filesPanelDragMovedRef.current) {

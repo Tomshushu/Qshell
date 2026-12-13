@@ -11,6 +11,8 @@ import {
 } from '@/store/ai-store'
 import type { AIAssistantSession, AIAssistantMessage } from '@/types/ai'
 import { AI_PROVIDER_PRESETS } from '@/types/ai'
+import { useAppStore } from '@/store'
+import type { WorkspaceTab } from '@/types'
 
 describe('AI Store - Storage Limit & Rolling Retention (滚动存储与数量限制)', () => {
   beforeEach(() => {
@@ -423,6 +425,79 @@ describe('AI Store - Storage Limit & Rolling Retention (滚动存储与数量限
       useAIStore.setState({ customModelsMap: {} })
       useAIStore.getState().selectProvider('modelscope')
       expect(useAIStore.getState().settings.model).toBe('')
+    })
+  })
+
+  describe('AI 助手窗口状态按标签页隔离', () => {
+    beforeEach(() => {
+      useAppStore.setState({ tabs: [], activeTabId: null })
+      useAIStore.setState({
+        enableAiGlobal: true,
+        isFloatingAssistantOpen: false,
+        assistantMessages: [],
+        assistantScopeServerId: null,
+        assistantScopeTabId: null,
+        assistantScopeOpenStates: {},
+      })
+    })
+
+    function activateTab(tabId: string | null, serverId: string | null = null) {
+      const tabs: WorkspaceTab[] = tabId
+        ? [
+            {
+              id: tabId,
+              serverId: serverId ?? '',
+              serverName: serverId ?? '',
+              module: 'terminal',
+              title: tabId,
+            },
+          ]
+        : []
+      useAppStore.setState({ tabs, activeTabId: tabId })
+      useAIStore.getState().syncAssistantScope()
+    }
+
+    it('首页打开的助手进入终端后关闭，返回首页时恢复', () => {
+      activateTab(null)
+      useAIStore.getState().openFloatingAssistant()
+      expect(useAIStore.getState().isFloatingAssistantOpen).toBe(true)
+      expect(useAIStore.getState().assistantScopeOpenStates.__global__).toBe(true)
+
+      activateTab('tab-1', 'srv-1')
+      expect(useAIStore.getState().assistantScopeServerId).toBe('srv-1')
+      expect(useAIStore.getState().isFloatingAssistantOpen).toBe(false)
+
+      activateTab(null)
+      expect(useAIStore.getState().isFloatingAssistantOpen).toBe(true)
+    })
+
+    it('同一服务器的两个标签页打开状态互不干扰', () => {
+      activateTab('tab-a', 'srv-1')
+      useAIStore.getState().openFloatingAssistant()
+      expect(useAIStore.getState().isFloatingAssistantOpen).toBe(true)
+
+      activateTab('tab-b', 'srv-1')
+      expect(useAIStore.getState().assistantScopeServerId).toBe('srv-1')
+      expect(useAIStore.getState().isFloatingAssistantOpen).toBe(false)
+
+      useAIStore.getState().openFloatingAssistant()
+      expect(useAIStore.getState().assistantScopeOpenStates['tab:tab-b']).toBe(true)
+
+      activateTab('tab-a', 'srv-1')
+      expect(useAIStore.getState().isFloatingAssistantOpen).toBe(true)
+
+      useAIStore.getState().closeFloatingAssistant()
+      expect(useAIStore.getState().isFloatingAssistantOpen).toBe(false)
+
+      activateTab('tab-b', 'srv-1')
+      expect(useAIStore.getState().isFloatingAssistantOpen).toBe(true)
+    })
+
+    it('直接打开入口把状态记录到当前标签页作用域', () => {
+      activateTab('tab-a', 'srv-1')
+      useAIStore.getState().openCommandPalette()
+      expect(useAIStore.getState().isFloatingAssistantOpen).toBe(true)
+      expect(useAIStore.getState().assistantScopeOpenStates['tab:tab-a']).toBe(true)
     })
   })
 })

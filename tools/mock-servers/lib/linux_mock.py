@@ -19,15 +19,181 @@ import paramiko
 from lib.base_ssh import GenericSSHServer, get_or_create_host_key
 from lib.sftp_storage import VirtualFileSystem, MockSFTPServerInterface
 
+DISTRO_PROFILES = {
+    "ubuntu": {
+        "id": "ubuntu",
+        "name": "Ubuntu",
+        "version": "22.04.4 LTS (Jammy Jellyfish)",
+        "version_id": "22.04",
+        "id_like": "debian",
+        "pretty_name": "Ubuntu 22.04.4 LTS",
+        "hostname": "ubuntu-mock-node",
+        "uname": "Linux ubuntu-mock-node 5.15.0-107-generic #117-Ubuntu SMP Fri Apr 26 12:26:49 UTC 2024 x86_64 x86_64 x86_64 GNU/Linux",
+        "short_uname": "Linux ubuntu-mock 5.15.0-107-generic #117-Ubuntu x86_64 GNU/Linux",
+        "welcome_line": "Welcome to Ubuntu 22.04.4 LTS (GNU/Linux 5.15.0-107-generic x86_64)",
+        "doc_url": "https://help.ubuntu.com",
+        "mgmt_url": "https://landscape.canonical.com",
+    },
+    "alinux": {
+        "id": "alinux",
+        "name": "Alibaba Cloud Linux",
+        "version": "3 (Soaring Falcon)",
+        "version_id": "3",
+        "id_like": "rhel fedora centos",
+        "pretty_name": "Alibaba Cloud Linux 3 (Soaring Falcon)",
+        "hostname": "ecs-alinux-prod-01",
+        "uname": "Linux ecs-alinux-prod-01 5.10.134-16.2.al8.x86_64 #1 SMP x86_64 GNU/Linux",
+        "short_uname": "Linux ecs-alinux-prod-01 5.10.134-16.2.al8.x86_64 GNU/Linux",
+        "welcome_line": "Welcome to Alibaba Cloud Elastic Compute Service (Alibaba Cloud Linux 3)!",
+        "doc_url": "https://help.aliyun.com/product/111881.html",
+        "mgmt_url": "https://ecs.console.aliyun.com",
+    },
+    "debian": {
+        "id": "debian",
+        "name": "Debian GNU/Linux",
+        "version": "12 (bookworm)",
+        "version_id": "12",
+        "id_like": "",
+        "pretty_name": "Debian GNU/Linux 12 (bookworm)",
+        "hostname": "debian-web-01",
+        "uname": "Linux debian-web-01 6.1.0-21-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.90-1 x86_64 GNU/Linux",
+        "short_uname": "Linux debian-web-01 6.1.0-21-amd64 x86_64 GNU/Linux",
+        "welcome_line": "Welcome to Debian GNU/Linux 12 (bookworm) (Linux 6.1.0-21-amd64 x86_64)",
+        "doc_url": "https://www.debian.org/doc/",
+        "mgmt_url": "https://tracker.debian.org",
+    },
+    "centos": {
+        "id": "centos",
+        "name": "CentOS Linux",
+        "version": "7 (Core)",
+        "version_id": "7",
+        "id_like": "rhel fedora",
+        "pretty_name": "CentOS Linux 7 (Core)",
+        "hostname": "centos-core-01",
+        "uname": "Linux centos-core-01 3.10.0-1160.119.1.el7.x86_64 #1 SMP x86_64 GNU/Linux",
+        "short_uname": "Linux centos-core-01 3.10.0-1160.119.1.el7.x86_64 GNU/Linux",
+        "welcome_line": "Welcome to CentOS Linux 7 (Core) (Linux 3.10.0-1160.el7.x86_64)",
+        "doc_url": "https://wiki.centos.org/",
+        "mgmt_url": "https://access.redhat.com",
+    },
+    "rocky": {
+        "id": "rocky",
+        "name": "Rocky Linux",
+        "version": "9.4 (Blue Onyx)",
+        "version_id": "9.4",
+        "id_like": "rhel centos fedora",
+        "pretty_name": "Rocky Linux 9.4 (Blue Onyx)",
+        "hostname": "rocky-db-01",
+        "uname": "Linux rocky-db-01 5.14.0-427.18.1.el9_4.x86_64 #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux",
+        "short_uname": "Linux rocky-db-01 5.14.0-427.18.1.el9_4.x86_64 GNU/Linux",
+        "welcome_line": "Welcome to Rocky Linux 9.4 (Blue Onyx) (Linux 5.14.0-427.el9_4.x86_64)",
+        "doc_url": "https://docs.rockylinux.org/",
+        "mgmt_url": "https://rockylinux.org",
+    },
+    "tencentos": {
+        "id": "tencentos",
+        "name": "TencentOS Server",
+        "version": "3.1 (Final)",
+        "version_id": "3.1",
+        "id_like": "rhel fedora centos",
+        "pretty_name": "TencentOS Server 3.1 (Final)",
+        "hostname": "cvm-tencentos-01",
+        "uname": "Linux cvm-tencentos-01 5.4.119-19-0009.11 #1 SMP x86_64 GNU/Linux",
+        "short_uname": "Linux cvm-tencentos-01 5.4.119-19-0009.11 x86_64 GNU/Linux",
+        "welcome_line": "Welcome to Tencent Cloud CVM (TencentOS Server 3.1)",
+        "doc_url": "https://cloud.tencent.com/document/product/213",
+        "mgmt_url": "https://console.cloud.tencent.com",
+    },
+    "amzn": {
+        "id": "amzn",
+        "name": "Amazon Linux",
+        "version": "2023",
+        "version_id": "2023",
+        "id_like": "fedora",
+        "pretty_name": "Amazon Linux 2023.4.20240528",
+        "hostname": "aws-ec2-al2023",
+        "uname": "Linux aws-ec2-al2023 6.1.92-99.174.amzn2023.x86_64 #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux",
+        "short_uname": "Linux aws-ec2-al2023 6.1.92-99.174.amzn2023.x86_64 GNU/Linux",
+        "welcome_line": "Amazon Linux 2023 (AWS EC2 x86_64)",
+        "doc_url": "https://docs.aws.amazon.com/linux/al2023/",
+        "mgmt_url": "https://console.aws.amazon.com/ec2/",
+    },
+    "alpine": {
+        "id": "alpine",
+        "name": "Alpine Linux",
+        "version": "3.20.0",
+        "version_id": "3.20.0",
+        "id_like": "",
+        "pretty_name": "Alpine Linux v3.20",
+        "hostname": "alpine-edge-01",
+        "uname": "Linux alpine-edge-01 6.6.32-0-lts #1-Alpine SMP x86_64 Linux",
+        "short_uname": "Linux alpine-edge-01 6.6.32-0-lts x86_64 Linux",
+        "welcome_line": "Welcome to Alpine Linux 3.20 (Kernel 6.6.32-0-lts x86_64)",
+        "doc_url": "https://wiki.alpinelinux.org/",
+        "mgmt_url": "https://alpinelinux.org/",
+    },
+    "openeuler": {
+        "id": "openeuler",
+        "name": "openEuler",
+        "version": "24.03 (LTS)",
+        "version_id": "24.03",
+        "id_like": "",
+        "pretty_name": "openEuler 24.03 (LTS)",
+        "hostname": "openeuler-node-01",
+        "uname": "Linux openeuler-node-01 6.6.0-28.0.0.34.oe2403.x86_64 #1 SMP x86_64 GNU/Linux",
+        "short_uname": "Linux openeuler-node-01 6.6.0-28.0.0.34.oe2403.x86_64 GNU/Linux",
+        "welcome_line": "Welcome to openEuler 24.03 LTS (Kernel 6.6.0-28.0.0.34.oe2403.x86_64)",
+        "doc_url": "https://docs.openeuler.org/",
+        "mgmt_url": "https://www.openeuler.org/",
+    },
+    "kylin": {
+        "id": "kylin",
+        "name": "Kylin Linux Advanced Server",
+        "version": "V10 (Lance)",
+        "version_id": "V10",
+        "id_like": "",
+        "pretty_name": "Kylin Linux Advanced Server V10 (Lance)",
+        "hostname": "kylin-v10-node",
+        "uname": "Linux kylin-v10-node 4.19.90-52.22.v2207.ky10.x86_64 #1 SMP x86_64 GNU/Linux",
+        "short_uname": "Linux kylin-v10-node 4.19.90-52.22.ky10.x86_64 GNU/Linux",
+        "welcome_line": "Welcome to Kylin Linux Advanced Server V10 (Lance) x86_64",
+        "doc_url": "https://www.kylinos.cn/",
+        "mgmt_url": "https://www.kylinos.cn/",
+    },
+}
+
+USER_TO_DISTRO = {
+    "ubuntu": "ubuntu",
+    "alinux": "alinux",
+    "debian": "debian",
+    "centos": "centos",
+    "rocky": "rocky",
+    "tencentos": "tencentos",
+    "ec2-user": "amzn",
+    "amzn": "amzn",
+    "alpine": "alpine",
+    "openeuler": "openeuler",
+    "kylin": "kylin",
+}
+
 class LinuxMockServer:
     def __init__(self, host="0.0.0.0", port=2222, distro="ubuntu"):
         self.host = host
         self.port = port
-        self.distro = distro  # 'ubuntu', 'kylin', 'centos'
+        self.distro = distro
         self.fs = VirtualFileSystem(flavor="linux")
         self.users = {
             "root": "123456",
             "ubuntu": "123456",
+            "alinux": "123456",
+            "debian": "123456",
+            "centos": "123456",
+            "rocky": "123456",
+            "tencentos": "123456",
+            "ec2-user": "123456",
+            "amzn": "123456",
+            "alpine": "123456",
+            "openeuler": "123456",
             "kylin": "123456",
             "test": "123456",
         }
@@ -89,9 +255,27 @@ class LinuxMockServer:
         mem_avail_kb = int(mem_free_kb * 0.9)
         return cpu_busy, cpu_idle, mem_total_kb, mem_free_kb, mem_avail_kb
 
+    def _resolve_profile(self, user):
+        u = (user or "").strip().lower()
+        key = USER_TO_DISTRO.get(u, self.distro)
+        return DISTRO_PROFILES.get(key, DISTRO_PROFILES["ubuntu"])
+
+    def _format_os_release(self, profile):
+        lines = [
+            f'NAME="{profile["name"]}"',
+            f'VERSION="{profile["version"]}"',
+            f'ID="{profile["id"]}"',
+        ]
+        if profile.get("id_like"):
+            lines.append(f'ID_LIKE="{profile["id_like"]}"')
+        lines.append(f'PRETTY_NAME="{profile["pretty_name"]}"')
+        lines.append(f'VERSION_ID="{profile["version_id"]}"')
+        return "\n".join(lines) + "\n"
+
     def _handle_exec(self, chan, cmd, user):
         time.sleep(0.02)
         cmd = cmd.strip()
+        profile = self._resolve_profile(user)
         cpu_busy, cpu_idle, mem_total, mem_free, mem_avail = self._get_dynamic_metrics()
         uptime_sec = int(time.time() - self._start_time) + 360000
 
@@ -115,9 +299,10 @@ class LinuxMockServer:
                 "/dev/sda1       104857600 31457280  73400320      30% /\n"
                 "/dev/sda2         1024000   204800    819200      20% /boot\n"
                 "/dev/sdb1       524288000 157286400 367001600      30% /data\n"
-                "Linux ubuntu-mock-node 5.15.0-107-generic #117-Ubuntu SMP x86_64 GNU/Linux\n"
-                'PRETTY_NAME="Ubuntu 22.04.4 LTS"\n'
-                'NAME="Ubuntu"\n'
+                f"{profile['uname']}\n"
+                f'PRETTY_NAME="{profile["pretty_name"]}"\n'
+                f'NAME="{profile["name"]}"\n'
+                f'ID="{profile["id"]}"\n'
                 " 12:00:00 up 10 days, 4:20, 2 users, load average: 0.15, 0.22, 0.18\n"
                 "::TCP_STATES::\n"
                 "01\n0A\n"
@@ -224,14 +409,11 @@ class LinuxMockServer:
 
         # 7. os-release & uname
         elif "os-release" in cmd or "issue" in cmd:
-            if self.distro == "kylin":
-                output = 'NAME="Kylin Linux Advanced Server"\nVERSION="V10 (Lance)"\nID="kylin"\nVERSION_ID="V10"\nPRETTY_NAME="Kylin Linux Advanced Server V10 (Lance)"\n'
-            else:
-                output = 'NAME="Ubuntu"\nVERSION="22.04.4 LTS (Jammy Jellyfish)"\nID=ubuntu\nID_LIKE=debian\nPRETTY_NAME="Ubuntu 22.04.4 LTS"\nVERSION_ID="22.04"\n'
+            output = self._format_os_release(profile)
         elif "uname" in cmd:
-            output = "Linux ubuntu-mock-node 5.15.0-107-generic #117-Ubuntu SMP Fri Apr 26 12:26:49 UTC 2024 x86_64 x86_64 x86_64 GNU/Linux\n"
+            output = f"{profile['uname']}\n"
         elif "hostname" in cmd:
-            output = f"{self.distro}-mock-node\n"
+            output = f"{profile['hostname']}\n"
         elif "uptime" in cmd:
             output = f" 12:00:00 up 10 days, 4:20, 2 users, load average: 0.15, 0.22, 0.18\n"
         elif "whoami" in cmd:
@@ -247,14 +429,16 @@ class LinuxMockServer:
 
     def _handle_shell(self, chan, user):
         time.sleep(0.02)
+        profile = self._resolve_profile(user)
         banner = (
-            f"\033[1;32mWelcome to {self.distro.upper()} 22.04.4 LTS (GNU/Linux 5.15.0-107-generic x86_64)\033[0m\r\n"
-            f" * Documentation:  https://help.ubuntu.com\r\n"
-            f" * Management:     https://landscape.canonical.com\r\n"
+            f"\033[1;32m{profile['welcome_line']}\033[0m\r\n"
+            f" * Documentation:  {profile['doc_url']}\r\n"
+            f" * Management:     {profile['mgmt_url']}\r\n"
             f" * System Load:    0.15, 0.22, 0.18 | Memory: 35% | IP: {self.host}\r\n\r\n"
         )
         chan.sendall(banner.encode("utf-8"))
-        prompt = f"\033[1;32m{user}@{self.distro}-mock\033[0m:\033[1;34m~\033[0m# "
+        prompt_char = "#" if user in ("root", "kylin") else "$"
+        prompt = f"\033[1;32m{user}@{profile['hostname']}\033[0m:\033[1;34m~\033[0m{prompt_char} "
         chan.sendall(prompt.encode("utf-8"))
 
         buf = ""
@@ -307,12 +491,14 @@ class LinuxMockServer:
         elif op == "whoami":
             out = f"{user}\r\n"
         elif op == "uname":
-            out = "Linux ubuntu-mock 5.15.0-107-generic #117-Ubuntu x86_64 GNU/Linux\r\n"
+            profile = self._resolve_profile(user)
+            out = f"{profile['short_uname']}\r\n"
         elif op == "cat":
             if len(parts) > 1 and "welcome" in parts[1]:
                 out = "Welcome to Qshell Mock Suite!\r\nAll features (PTY, SFTP, Sysinfo) are operational.\r\n"
             elif len(parts) > 1 and "os-release" in parts[1]:
-                out = 'NAME="Ubuntu"\nVERSION="22.04.4 LTS"\nID=ubuntu\n'
+                profile = self._resolve_profile(user)
+                out = self._format_os_release(profile)
             else:
                 out = f"[cat] File contents of {parts[1] if len(parts) > 1 else ''}\r\n"
         elif op in ("top", "htop"):

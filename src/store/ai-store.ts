@@ -32,6 +32,7 @@ import {
   extractCommandsFromContent,
   isLikelyShellCommand,
 } from '@/services/ai/ai-client'
+import { isEphemeralVirtualServerId } from '@/services/connection-targets'
 import { useAppStore } from '@/store'
 import {
   getSecret,
@@ -83,6 +84,14 @@ const AI_ASSISTANT_SESSIONS_KEY = 'qshell_ai_assistant_sessions_v1'
 export const DEFAULT_MAX_ASSISTANT_SESSIONS = 30
 export const DEFAULT_MAX_MESSAGES_PER_SESSION = 50
 export const MAX_EXECUTION_CARD_OUTPUT_LENGTH = 8192 // 8KB: 单次命令采样输出上限，超长截断防撑爆本地存储
+
+/** 首页/全局作用域在打开状态记忆中的 key */
+const AI_SCOPE_GLOBAL_KEY = '__global__'
+
+/** 将作用域（标签页 id 或 null=首页）映射为打开状态记忆的 key */
+function assistantScopeKey(tabId: string | null): string {
+  return tabId ? `tab:${tabId}` : AI_SCOPE_GLOBAL_KEY
+}
 
 /**
  * 裁剪单个消息，防止过大的回显/输出撑爆本地存储空间 (如几万行的日志输出)
@@ -230,6 +239,7 @@ export function autoSyncCurrentSession(
   mode: AIAssistantMode,
   maxSessions: number = DEFAULT_MAX_ASSISTANT_SESSIONS,
   maxMessagesPerSession: number = DEFAULT_MAX_MESSAGES_PER_SESSION,
+  serverId: string | null = null,
 ): { updatedSessions: AIAssistantSession[]; activeId: string } {
   if (messages.length === 0) {
     return { updatedSessions: sessions, activeId: currentId || '' }
@@ -269,6 +279,7 @@ export function autoSyncCurrentSession(
       createdAt: now,
       updatedAt: now,
       mode,
+      serverId,
     }
     updatedSessions = [newSession, ...updatedSessions]
   }
@@ -627,13 +638,19 @@ export interface AIStoreState {
   assistantMessages: AIAssistantMessage[]
   assistantSessions: AIAssistantSession[]
   currentAssistantSessionId: string | null
+  /** 当前对话会话所属作用域（服务器 id 或 null=全局/首页），用于跨服务器自动切换会话 */
+  assistantScopeServerId: string | null
+  /** 当前 AI 助手窗口所属的标签页作用域（tab id 或 null=首页），每个标签页互相独立 */
+  assistantScopeTabId: string | null
+  /** 各标签页/首页作用域的 AI 助手窗口打开状态记忆（key 为 tab:<id> 或 __global__） */
+  assistantScopeOpenStates: Record<string, boolean>
   isAssistantResponding: boolean
   assistantInput: string
   assistantMascotMood: AIMascotMood
 
   setShowFloatingMascot: (show: boolean) => void
   setMascotMinimized: (minimized: boolean, peekY?: number) => void
-  openFloatingAssistant: () => void
+  openFloatingAssistant: (mode?: AIAssistantMode) => void
   closeFloatingAssistant: () => void
   toggleFloatingAssistant: () => void
   setAssistantMode: (mode: AIAssistantMode) => void
@@ -642,10 +659,14 @@ export interface AIStoreState {
   sendAssistantMessage: (text?: string, context?: AIPromptContext) => Promise<void>
   stopAssistantResponding: () => void
   clearAssistantMessages: () => void
+  /** 将助手窗口与对话切换到「当前活跃标签页」对应的作用域，必要时自动存档并载入对应会话 */
+  syncAssistantScope: () => void
   createNewAssistantSession: () => void
   loadAssistantSession: (sessionId: string) => void
   deleteAssistantSession: (sessionId: string) => void
   clearAllAssistantSessions: () => void
+  /** 清空当前作用域（服务器/首页）下的所有会话，不影响其他作用域 */
+  clearScopeSessions: () => void
   executeMessageCommand: (messageId: string) => Promise<void>
   rejectMessageCommand: (messageId: string) => void
 
@@ -874,6 +895,9 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     initialSettings.maxMessagesPerSession,
   ),
   currentAssistantSessionId: null,
+  assistantScopeServerId: null,
+  assistantScopeTabId: null,
+  assistantScopeOpenStates: {},
   isAssistantResponding: false,
   assistantInput: '',
   assistantMascotMood: 'idle',
@@ -1230,14 +1254,11 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     if (!get().enableAiGlobal) return
     const text = snippet?.trim()
     if (!text) {
-      set({ isFloatingAssistantOpen: true, assistantMode: 'agent' })
+      get().openFloatingAssistant('agent')
       return
     }
 
-    set({
-      isFloatingAssistantOpen: true,
-      assistantMode: 'agent',
-    })
+    get().openFloatingAssistant('agent')
 
     const prompt = translate('ai_ui_diagnose_prompt', { text })
     void get().sendAssistantMessage(prompt, { ...context, selectedText: text })
@@ -1247,14 +1268,11 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     if (!get().enableAiGlobal) return
     const text = command?.trim()
     if (!text) {
-      set({ isFloatingAssistantOpen: true, assistantMode: 'agent' })
+      get().openFloatingAssistant('agent')
       return
     }
 
-    set({
-      isFloatingAssistantOpen: true,
-      assistantMode: 'agent',
-    })
+    get().openFloatingAssistant('agent')
 
     const prompt = translate('ai_ui_explain_shell_prompt', { text })
     void get().sendAssistantMessage(prompt, {
@@ -1266,10 +1284,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
 
   openDockerDiagnosis: (params) => {
     if (!get().enableAiGlobal) return
-    set({
-      isFloatingAssistantOpen: true,
-      assistantMode: 'agent',
-    })
+    get().openFloatingAssistant('agent')
 
     const prompt = buildDockerDiagnosisPrompt(params)
     void get().sendAssistantMessage(prompt, {
@@ -1309,10 +1324,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
 
   openCommandPalette: (_context = {}) => {
     if (!get().enableAiGlobal) return
-    set({
-      isFloatingAssistantOpen: true,
-      assistantMode: 'agent',
-    })
+    get().openFloatingAssistant('agent')
   },
 
   closeCommandPalette: () => {
@@ -1356,14 +1368,32 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     if (peekY !== undefined) saveMascotPeekY(peekY)
   },
 
-  openFloatingAssistant: () => {
+  openFloatingAssistant: (mode) => {
     if (!get().enableAiGlobal) return
-    set({ isFloatingAssistantOpen: true })
+    get().syncAssistantScope()
+    const key = assistantScopeKey(get().assistantScopeTabId)
+    set({
+      isFloatingAssistantOpen: true,
+      ...(mode ? { assistantMode: mode } : {}),
+      assistantScopeOpenStates: { ...get().assistantScopeOpenStates, [key]: true },
+    })
   },
-  closeFloatingAssistant: () => set({ isFloatingAssistantOpen: false }),
+  closeFloatingAssistant: () => {
+    const key = assistantScopeKey(get().assistantScopeTabId)
+    set({
+      isFloatingAssistantOpen: false,
+      assistantScopeOpenStates: { ...get().assistantScopeOpenStates, [key]: false },
+    })
+  },
   toggleFloatingAssistant: () => {
     if (!get().enableAiGlobal) return
-    set((state) => ({ isFloatingAssistantOpen: !state.isFloatingAssistantOpen }))
+    get().syncAssistantScope()
+    const nextOpen = !get().isFloatingAssistantOpen
+    const key = assistantScopeKey(get().assistantScopeTabId)
+    set({
+      isFloatingAssistantOpen: nextOpen,
+      assistantScopeOpenStates: { ...get().assistantScopeOpenStates, [key]: nextOpen },
+    })
   },
   setAssistantMode: (mode) => set({ assistantMode: mode }),
   setAssistantInput: (text) => set({ assistantInput: text }),
@@ -1379,6 +1409,87 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
 
   clearAssistantMessages: () =>
     set({ assistantMessages: [], currentAssistantSessionId: null }),
+
+  syncAssistantScope: () => {
+    const appState = useAppStore.getState()
+    const activeTab = appState.tabs?.find((t) => t.id === appState.activeTabId)
+    // 窗口打开状态按标签页隔离；首页（无活跃标签）单独用 null 表示
+    const targetTabId = activeTab?.id ?? null
+    // 对话会话仍按服务器隔离，保证同一台机器的多个标签页共享历史
+    const targetServerId = activeTab?.serverId ?? null
+
+    const {
+      assistantScopeTabId,
+      assistantScopeServerId,
+      isFloatingAssistantOpen,
+      assistantScopeOpenStates,
+    } = get()
+
+    if (targetTabId === assistantScopeTabId && targetServerId === assistantScopeServerId) return
+
+    // 1. 存档旧标签页的打开状态，取出目标标签页各自的打开状态
+    const oldKey = assistantScopeKey(assistantScopeTabId)
+    const newKey = assistantScopeKey(targetTabId)
+    const openStates = { ...assistantScopeOpenStates, [oldKey]: isFloatingAssistantOpen }
+
+    // 2. 同一服务器的标签页之间切换：对话与进行中的响应保持不动，只交换窗口状态
+    if (targetServerId === assistantScopeServerId) {
+      set({
+        assistantScopeTabId: targetTabId,
+        assistantScopeOpenStates: openStates,
+        isFloatingAssistantOpen: openStates[newKey] ?? false,
+      })
+      return
+    }
+
+    // 3. 服务器/首页作用域变化：中断可能正在进行的响应，避免残留输出写入新作用域
+    if (activeAssistantAbortController) {
+      activeAssistantAbortController.abort()
+      activeAssistantAbortController = null
+    }
+
+    const {
+      assistantMessages,
+      assistantSessions,
+      currentAssistantSessionId,
+      assistantMode,
+      settings,
+    } = get()
+
+    // 4. 旧作用域尚有未落盘的对话，先存档回旧作用域会话
+    let updatedSessions = assistantSessions
+    if (assistantMessages.length > 0) {
+      const res = autoSyncCurrentSession(
+        assistantSessions,
+        currentAssistantSessionId,
+        assistantMessages,
+        assistantMode,
+        settings.maxAssistantSessions,
+        settings.maxMessagesPerSession,
+        assistantScopeServerId,
+      )
+      updatedSessions = res.updatedSessions
+    }
+
+    // 5. 切到目标作用域最近一次会话（无则进入空会话）
+    const latest = updatedSessions
+      .filter((s) => (s.serverId ?? null) === targetServerId)
+      .sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt))[0]
+
+    set({
+      assistantScopeTabId: targetTabId,
+      assistantScopeServerId: targetServerId,
+      assistantSessions: updatedSessions,
+      currentAssistantSessionId: latest ? latest.id : null,
+      assistantMessages: latest ? latest.messages : [],
+      ...(latest ? { assistantMode: latest.mode || 'agent' } : {}),
+      assistantInput: '',
+      isAssistantResponding: false,
+      assistantMascotMood: 'idle',
+      assistantScopeOpenStates: openStates,
+      isFloatingAssistantOpen: openStates[newKey] ?? false,
+    })
+  },
 
   stopAssistantResponding: () => {
     if (activeAssistantAbortController) {
@@ -1401,6 +1512,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
         assistantMode,
         settings.maxAssistantSessions,
         settings.maxMessagesPerSession,
+        get().assistantScopeServerId,
       )
       set({
         assistantMessages: finalMsgs,
@@ -1433,6 +1545,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
         assistantMode,
         settings.maxAssistantSessions,
         settings.maxMessagesPerSession,
+        get().assistantScopeServerId,
       )
       updatedSessions = res.updatedSessions
     }
@@ -1461,6 +1574,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
         assistantMode,
         settings.maxAssistantSessions,
         settings.maxMessagesPerSession,
+        get().assistantScopeServerId,
       )
       currentSessions = res.updatedSessions
     }
@@ -1470,6 +1584,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
         assistantSessions: currentSessions,
         currentAssistantSessionId: target.id,
         assistantMessages: target.messages,
+        assistantScopeServerId: target.serverId ?? null,
         assistantMode: target.mode || 'agent',
         assistantInput: '',
         assistantMascotMood: 'idle',
@@ -1514,7 +1629,28 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     })
   },
 
+  clearScopeSessions: () => {
+    if (activeAssistantAbortController) {
+      activeAssistantAbortController.abort()
+      activeAssistantAbortController = null
+    }
+    const { assistantSessions, assistantScopeServerId, settings } = get()
+    const remaining = assistantSessions.filter(
+      (s) => (s.serverId ?? null) !== assistantScopeServerId,
+    )
+    saveAssistantSessions(remaining, settings.maxAssistantSessions, settings.maxMessagesPerSession)
+    set({
+      assistantSessions: remaining,
+      currentAssistantSessionId: null,
+      assistantMessages: [],
+      isAssistantResponding: false,
+      assistantMascotMood: 'idle',
+    })
+  },
+
   sendAssistantMessage: async (text?: string, context?: AIPromptContext) => {
+    // 确保对话属于当前活跃标签页对应的作用域（服务器/首页）
+    get().syncAssistantScope()
     const { assistantInput, assistantMessages, assistantMode, settings, configuredProviders } = get()
     const content = (text !== undefined ? text : assistantInput).trim()
     if (!content) return
@@ -1552,6 +1688,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
         curMode,
         curSettings.maxAssistantSessions,
         curSettings.maxMessagesPerSession,
+        get().assistantScopeServerId,
       )
       let safeFinalMsgs = finalMsgs
       const maxMsgs = curSettings.maxMessagesPerSession || DEFAULT_MAX_MESSAGES_PER_SESSION
@@ -1628,7 +1765,13 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     const activeServer = activeServerId ? servers.find((s) => s.id === activeServerId) : null
 
     // 2. 构造紧凑资产拓扑，注入 System Prompt
-    const serverInventory = buildServerInventory(servers, serverGroups)
+    // 作用域隔离：普通终端只注入当前这一台；首页与本地/串口临时工作台仍注入全部服务器概览
+    const isEphemeralTarget = isEphemeralVirtualServerId(activeServerId)
+    const scopeServers =
+      activeServerId && !isEphemeralTarget
+        ? servers.filter((s) => s.id === activeServerId)
+        : servers
+    const serverInventory = buildServerInventory(scopeServers, serverGroups)
     const enrichedContext: AIPromptContext = {
       ...context,
       isExplainShell: isExplainShellIntent,
@@ -2221,6 +2364,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       assistantMode,
       settings.maxAssistantSessions,
       settings.maxMessagesPerSession,
+      get().assistantScopeServerId,
     )
 
     set({
@@ -2250,6 +2394,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       assistantMode,
       settings.maxAssistantSessions,
       settings.maxMessagesPerSession,
+      get().assistantScopeServerId,
     )
     set({
       assistantMessages: finalMessages,

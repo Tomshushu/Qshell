@@ -4,6 +4,7 @@ import {
   HardDrive,
   FolderOpen,
   ChevronRight,
+  ChevronDown,
   RefreshCw,
   Upload,
   FolderInput,
@@ -223,6 +224,80 @@ export function FileToolbar({
           t={t}
         />
 
+        <div className="mx-0.5 h-4 w-px shrink-0 bg-border/60" />
+
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 text-sm gap-1 active:scale-95 transition-all cursor-pointer"
+          onClick={onRefresh}
+          title={`${t('fs_refresh')} (F5)`}
+        >
+          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+        </Button>
+
+        {viewMode && onViewModeChange && (
+          <ViewModeDropdown viewMode={viewMode} onChange={onViewModeChange} t={t} />
+        )}
+
+        {onToggleShowHidden && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-sm gap-1 active:scale-95 transition-all cursor-pointer"
+            onClick={onToggleShowHidden}
+            title={showHidden ? (t('sftp_hide_hidden') || 'Hide Hidden Files') : (t('sftp_show_hidden') || 'Show Hidden Files')}
+          >
+            {showHidden ? <Eye className="h-3.5 w-3.5 text-primary" /> : <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />}
+          </Button>
+        )}
+
+        <div className="relative w-40">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input
+            placeholder={t('fs_search_placeholder')}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-7 pl-8 text-sm"
+          />
+        </div>
+
+        <div className="mx-0.5 h-4 w-px shrink-0 bg-border/60" />
+
+        {/* 传输与工具 */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-sm gap-1 active:scale-95 transition-all cursor-pointer"
+              disabled={transferLoading === 'upload'}
+              title={t('fs_upload_here')}
+              aria-label={t('fs_upload_here')}
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">{t('fs_upload_here')}</span>
+              <ChevronDown className="h-3 w-3 opacity-60" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" style={{ zIndex: Z_LAYER.POPUP }}>
+            <DropdownMenuItem
+              disabled={transferLoading === 'upload'}
+              onSelect={() => onNativeUpload(false)}
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span className="ml-1">{t('fs_upload_file')}</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={transferLoading === 'upload'}
+              onSelect={() => onNativeUpload(true)}
+            >
+              <FolderInput className="h-3.5 w-3.5" />
+              <span className="ml-1">{t('fs_upload_folder')}</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
         {/* 传输策略快捷入口（跳转 设置 → SFTP，避免与全局设置重复表单） */}
         {showTransferPolicy && (
           <TransferSettingsShortcut t={t} />
@@ -254,66 +329,6 @@ export function FileToolbar({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 text-sm gap-1 active:scale-95 transition-all cursor-pointer"
-          onClick={onRefresh}
-          title={`${t('fs_refresh')} (F5)`}
-        >
-          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-        </Button>
-
-        {viewMode && onViewModeChange && (
-          <ViewModeDropdown viewMode={viewMode} onChange={onViewModeChange} t={t} />
-        )}
-
-        {onToggleShowHidden && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 text-sm gap-1 active:scale-95 transition-all cursor-pointer"
-            onClick={onToggleShowHidden}
-            title={showHidden ? (t('sftp_hide_hidden') || 'Hide Hidden Files') : (t('sftp_show_hidden') || 'Show Hidden Files')}
-          >
-            {showHidden ? <Eye className="h-3.5 w-3.5 text-primary" /> : <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />}
-          </Button>
-        )}
-
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 text-sm gap-1 active:scale-95 transition-all cursor-pointer"
-          disabled={transferLoading === 'upload'}
-          onClick={() => onNativeUpload(false)}
-          title={t('fs_upload_file')}
-        >
-          <Upload className="h-3.5 w-3.5" />
-          <span className="hidden lg:inline">{t('fs_upload_file')}</span>
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 text-sm gap-1 active:scale-95 transition-all cursor-pointer"
-          disabled={transferLoading === 'upload'}
-          onClick={() => onNativeUpload(true)}
-          title={t('fs_upload_folder')}
-        >
-          <FolderInput className="h-3.5 w-3.5" />
-          <span className="hidden lg:inline">{t('fs_upload_folder')}</span>
-        </Button>
-
-        <div className="relative w-40">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder={t('fs_search_placeholder')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-7 pl-8 text-sm"
-          />
-        </div>
       </div>
 
       {/* 新建输入 */}

@@ -12510,6 +12510,7 @@ export function TerminalModule({
           onFindPrev={handleFindPrev}
           onFindNext={handleFindNext}
           onClose={closeSearch}
+          isLightTerminal={activeTheme?.type === "light"}
         />
 
         {/* 全屏退出按钮（悬浮在终端区域右上角，保持小尺寸避免遮挡内容） */}

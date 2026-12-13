@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { parseCronExpression } from "../tools/tool-cron";
-import { parseCurlCommand } from "../tools/tool-curl";
 import { calculateCidr } from "../tools/tool-cidr";
 import { guessBestToolId } from "../tools/tool-registry";
 import { calculateMd5 } from "../tools/tool-hash";
@@ -28,30 +27,6 @@ describe("DevTools 运维与开发工具箱核心引擎测试", () => {
       const res = parseCronExpression("60 * * * *"); // 60 分钟超出 0-59
       expect(res.valid).toBe(false);
       expect(res.error).toBeDefined();
-    });
-  });
-
-  describe("cURL 结构化拆解引擎 (tool-curl)", () => {
-    it("正确拆解带请求头和 JSON Body 的 POST 请求", () => {
-      const cmd = `curl -X POST "https://api.example.com/v1/orders?trace=1" -H "Authorization: Bearer token123" -H "Content-Type: application/json" -d '{"orderId":"1001","amount":99.5}'`;
-      const res = parseCurlCommand(cmd);
-      expect(res.valid).toBe(true);
-      expect(res.method).toBe("POST");
-      expect(res.urlBase).toBe("https://api.example.com/v1/orders");
-      expect(res.queryParams).toEqual([{ key: "trace", value: "1" }]);
-      expect(res.headers.length).toBe(2);
-      expect(res.headers.find((h) => h.key === "Content-Type")?.value).toBe("application/json");
-      expect(res.bodyType).toBe("json");
-      expect(res.pythonSnippet).toContain("import requests");
-      expect(res.nodeSnippet).toContain("await fetch");
-    });
-
-    it("正确处理换行续行符 \\", () => {
-      const cmd = `curl "https://example.com" \\\n  -H "X-Custom: test"`;
-      const res = parseCurlCommand(cmd);
-      expect(res.valid).toBe(true);
-      expect(res.urlBase).toBe("https://example.com");
-      expect(res.headers[0].key).toBe("X-Custom");
     });
   });
 
@@ -94,11 +69,6 @@ describe("DevTools 运维与开发工具箱核心引擎测试", () => {
     it("智能识别 JWT Token 路由到 jwt", () => {
       const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
       expect(guessBestToolId(jwt)).toBe("jwt");
-    });
-
-    it("智能识别 cURL 命令路由到 curl", () => {
-      expect(guessBestToolId("curl https://api.com -H 'X: 1'")).toBe("curl");
-      expect(guessBestToolId("$ curl -X POST https://api.com")).toBe("curl");
     });
 
     it("智能识别纯时间戳路由到 timestamp", () => {
