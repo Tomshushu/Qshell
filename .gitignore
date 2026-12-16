@@ -21,6 +21,8 @@ logs
 .vscode/*
 !.vscode/extensions.json
 .idea
+.trae/
+.playwright-cli/
 
 # Task checkpoints
 .task-checkpoint*
@@ -31,6 +33,7 @@ _*.cjs
 vitest-result.json
 !LICENSE.txt
 !NOTICE.txt
+!tools/mock-servers/requirements.txt
 
 # Env / secrets
 .env

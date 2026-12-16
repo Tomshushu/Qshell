@@ -228,8 +228,8 @@ export function ConnectionDiagnosticsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-border/60 px-6 py-5">
+      <DialogContent className="max-w-2xl max-h-[calc(100vh-2rem)] flex flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="shrink-0 border-b border-border/60 px-6 py-5 pr-12">
           <DialogTitle className="flex items-center gap-2">
             <Network className="h-5 w-5 text-primary" />
             {t('diag_title')}
@@ -239,7 +239,7 @@ export function ConnectionDiagnosticsDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-[65vh] space-y-5 overflow-y-auto px-6 py-5">
+        <div className="flex-1 min-h-0 space-y-5 overflow-y-auto px-6 py-5">
           <div className="space-y-2">
             {steps.map((step) => {
               const Icon = step.status === 'running' ? Loader2 : step.status === 'success' ? CheckCircle2 : step.status === 'failed' ? XCircle : step.status === 'skipped' ? AlertTriangle : ShieldCheck
@@ -251,7 +251,7 @@ export function ConnectionDiagnosticsDialog({
                       <span className="text-sm font-medium">{t(step.labelKey)}</span>
                       {typeof step.durationMs === 'number' && <span className="font-mono text-[10px] text-muted-foreground">{step.durationMs} ms</span>}
                     </div>
-                    {step.detail && <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground">{step.detail}</p>}
+                    {step.detail && <p className="mt-1 break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">{step.detail}</p>}
                   </div>
                 </div>
               )
@@ -262,7 +262,7 @@ export function ConnectionDiagnosticsDialog({
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
               <div className="flex items-start gap-2.5">
                 <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <div>
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <p className="text-sm font-semibold">{t(report.summaryKey)}</p>
                   <div className="mt-3 space-y-3">
                     {report.recommendations.map((recommendation) => (
@@ -284,7 +284,7 @@ export function ConnectionDiagnosticsDialog({
 
         </div>
 
-        <DialogFooter className="border-t border-border/60 px-6 py-4">
+        <DialogFooter className="shrink-0 border-t border-border/60 px-6 py-4">
           <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => void copyReport()}>
             <Clipboard className="h-3.5 w-3.5" /> {t('diag_copy_report')}
           </Button>

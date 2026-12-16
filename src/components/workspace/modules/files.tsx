@@ -43,13 +43,17 @@ import {
   getFileTypeLabel,
 } from './local-file-picker-utils'
 import { UniversalFileViewer } from '@/components/ui/universal-file-viewer'
+import {
+  ViewerModeSwitch,
+  resolveUniversalViewerMode,
+  type UniversalViewerMode,
+} from '@/components/ui/viewer-mode-switch'
 import { ResizablePreviewDialog } from '@/components/ui/resizable-preview-dialog'
 import { Z_LAYER } from '@/lib/z-layer'
 import { useShortcutStore } from '@/store/shortcut-store'
 import { CodeEditor } from '@/components/ui/code-editor'
 import { sshService } from '@/services/ssh-service'
 import { backend, isTauri } from '@/services/api'
-import { FilePermissionsModal } from './file-permissions-modal'
 import { ErrorDialog } from '@/components/ui/error-dialog'
 import { formatSftpError, isSftpConnectionError } from '@/lib/sftp-error'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -101,12 +105,23 @@ import { FileContextMenu } from './files/file-context-menu'
 import { FileDirectoryTree } from './files/file-directory-tree'
 import { FileToolbar } from './files/file-toolbar'
 import { InlineRenameInput } from '@/components/sftp/inline-rename-input'
+import { SftpDeleteDialog } from '@/components/sftp/sftp-delete-dialog'
+import { SftpPermissionsDialog } from '@/components/sftp/sftp-permissions-dialog'
+import { SftpExtractionProgressDialog } from '@/components/sftp/sftp-extraction-progress-dialog'
+import { SftpExtractConflictDialog } from '@/components/sftp/sftp-extract-conflict-dialog'
 import { SftpOverwriteDialog } from '@/components/sftp/sftp-overwrite-dialog'
+import type {
+  DeleteProgressState,
+  PendingExtractConflict,
+  PermissionsState,
+} from '@/components/sftp/sftp-types'
 import {
   validateFileName,
   resolveEntryNameConflict,
   getDefaultNewFileName,
   getIconSizeClass,
+  parsePermissions,
+  getOctalMode,
 } from '@/components/sftp/sftp-utils'
 
 function findTreeNode(root: TreeNode, path: string): TreeNode | null {
@@ -369,7 +384,41 @@ export function FilesModule({
   // 重命名
   const [renamingFile, setRenamingFile] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
-  const [permissionsFile, setPermissionsFile] = useState<FileEntry | null>(null)
+  // 权限与所有权弹框（与 SFTP 面板统一使用 SftpPermissionsDialog）
+  const [permissionsTarget, setPermissionsTarget] = useState<FileEntry | null>(null)
+  const [perms, setPerms] = useState<PermissionsState>({
+    owner: { read: false, write: false, execute: false },
+    group: { read: false, write: false, execute: false },
+    others: { read: false, write: false, execute: false },
+    setuid: false,
+    setgid: false,
+    sticky: false,
+  })
+  const [ownerUser, setOwnerUser] = useState('')
+  const [ownerGroup, setOwnerGroup] = useState('')
+  const [permissionsRecursive, setPermissionsRecursive] = useState(false)
+  const [permSaving, setPermSaving] = useState(false)
+
+  // 解压进度与交互确认（与 SFTP 面板统一使用 SftpExtractionProgressDialog / SftpExtractConflictDialog）
+  const [extractionProgressOpen, setExtractionProgressOpen] = useState(false)
+  const [extractionProgressStatus, setExtractionProgressStatus] = useState<'running' | 'success' | 'failed'>('running')
+  const [extractionProgressPhase, setExtractionProgressPhase] = useState('')
+  const [extractionProgressPath, setExtractionProgressPath] = useState('')
+  const [extractionProgress, setExtractionProgress] = useState(0)
+  const extractionAutoCloseTimerRef = useRef<number | null>(null)
+  const extractionProgressTimerRef = useRef<number | null>(null)
+  const [pendingToolInstall, setPendingToolInstall] = useState<{
+    tool: string
+    resolve: (confirmed: boolean) => void
+  } | null>(null)
+  const pendingToolInstallRef = useRef<{
+    tool: string
+    resolve: (confirmed: boolean) => void
+  } | null>(null)
+  pendingToolInstallRef.current = pendingToolInstall
+  const [pendingExtractConflict, setPendingExtractConflict] = useState<PendingExtractConflict | null>(null)
+  const pendingExtractConflictRef = useRef<PendingExtractConflict | null>(null)
+  pendingExtractConflictRef.current = pendingExtractConflict
 
   // 单次覆盖确认：与 SFTP 面板共用 SftpOverwriteDialog，避免新建文件/重命名静默清空目标
   type PendingOverwrite = {
@@ -449,6 +498,8 @@ export function FilesModule({
   // B8: 在 useEffect 中同步 ref,避免在 render 期间写 ref 引发并发模式下的副作用问题
   useEffect(() => { treeRootRef.current = treeRoot }, [treeRoot])
   const [pendingDelete, setPendingDelete] = useState<string[] | null>(null)
+  const [deletePending, setDeletePending] = useState(false)
+  const [deleteProgress, setDeleteProgress] = useState<DeleteProgressState | null>(null)
 
   // === 新增功能状态 ===
   // 拖拽上传
@@ -484,6 +535,21 @@ export function FilesModule({
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewChunked, setPreviewChunked] = useState(false)
   const [previewInitialMode, setPreviewInitialMode] = useState<'auto' | 'preview' | 'hex'>('auto')
+  const [universalPreviewMode, setUniversalPreviewMode] = useState<UniversalViewerMode>('preview')
+  useEffect(() => {
+    if (!previewFile) {
+      setUniversalPreviewMode('preview')
+      return
+    }
+    setUniversalPreviewMode(
+      resolveUniversalViewerMode({
+        fileName: previewFile.name,
+        data: previewRawBytes,
+        initialMode: previewInitialMode,
+        hasChunkedSource: previewChunked,
+      }),
+    )
+  }, [previewFile, previewRawBytes, previewInitialMode, previewChunked])
   // 批量重命名 & 文件对比 (P2-17 / P2-15)
   const [batchRenameItems, setBatchRenameItems] = useState<BatchRenameTarget[] | null>(null)
   const [diffPair, setDiffPair] = useState<{ left: FileEntry; right: FileEntry; candidates: FileEntry[] } | null>(null)
@@ -509,6 +575,30 @@ export function FilesModule({
       }
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
+      if (extractionAutoCloseTimerRef.current !== null) {
+        window.clearTimeout(extractionAutoCloseTimerRef.current)
+        extractionAutoCloseTimerRef.current = null
+      }
+      if (extractionProgressTimerRef.current !== null) {
+        window.clearInterval(extractionProgressTimerRef.current)
+        extractionProgressTimerRef.current = null
+      }
+      // 卸载时兜底结束挂起的交互确认 Promise，避免异步解压/写入流程永久悬空泄漏定时器
+      if (pendingToolInstallRef.current) {
+        const cur = pendingToolInstallRef.current
+        pendingToolInstallRef.current = null
+        cur.resolve(false)
+      }
+      if (pendingExtractConflictRef.current) {
+        const cur = pendingExtractConflictRef.current
+        pendingExtractConflictRef.current = null
+        cur.resolve('cancel')
+      }
+      if (pendingOverwriteRef.current) {
+        const cur = pendingOverwriteRef.current
+        pendingOverwriteRef.current = null
+        cur.resolve(false)
+      }
     }
   }, [])
 
@@ -524,7 +614,14 @@ export function FilesModule({
   useEffect(() => {
     if (!ctxMenu) return
     const close = (e: Event) => {
-      const target = e.target as Node | null
+      // 右键按下另一个文件时先不关菜单：让 mousedown 的选中逻辑完整执行，
+      // 菜单在 contextmenu（抬手）阶段再关闭并由新目标重新打开，符合 Windows 习惯。
+      const target = e.target as HTMLElement | null
+      const isRightDownOnFile =
+        e.type === "pointerdown" &&
+        (e as PointerEvent).button === 2 &&
+        !!target?.closest?.("[data-file-path]")
+      if (isRightDownOnFile) return
       if (ctxMenuRef.current && target && !ctxMenuRef.current.contains(target)) {
         setCtxMenu(null)
       }
@@ -599,8 +696,35 @@ export function FilesModule({
     }
   }, [serverId, t])
 
+  // 工作台文件面板根容器（用于标识交互边界与协同焦点交接）
+  const filesRootRef = useRef<HTMLDivElement>(null)
   // 文件列表滚动容器（虚拟滚动 + 框选共用）
   const scrollContainerRef = useRef<HTMLDivElement>(null)
+
+  // 抽屉展开时接收来自工作台的显式聚焦请求，保证打开后无需二次点击即可 Ctrl+A 全选
+  useEffect(() => {
+    const onFocusFilesPanel = () => {
+      if (!isActiveRef.current) return
+      const activeEl = document.activeElement as HTMLElement | null
+      if (
+        activeEl?.closest?.(
+          '[role="dialog"], [role="alertdialog"], [role="menu"]',
+        ) ||
+        activeEl instanceof HTMLInputElement ||
+        activeEl instanceof HTMLTextAreaElement ||
+        activeEl instanceof HTMLSelectElement ||
+        activeEl?.isContentEditable
+      ) {
+        if (!activeEl?.classList?.contains('xterm-helper-textarea')) return
+      }
+      const focusTarget = scrollContainerRef.current ?? filesRootRef.current
+      focusTarget?.focus({ preventScroll: true })
+    }
+    window.addEventListener('qshell:focus-files-panel', onFocusFilesPanel)
+    return () => {
+      window.removeEventListener('qshell:focus-files-panel', onFocusFilesPanel)
+    }
+  }, [])
 
   // 重置文件列表滚动位置（虚拟滚动必须显式重置，对齐 sftp-panel 的做法）。
   // 根因：模块弹窗隐藏时外层容器被加上 display:none，浏览器会把滚动容器的
@@ -1015,6 +1139,9 @@ export function FilesModule({
           if (list && list.length > 0) {
             const meta = list.shift()!
             if (list.length === 0) map.delete(data.fileName)
+            if (registeredIds.size >= 500) {
+              registeredIds.clear()
+            }
             registeredIds.add(data.transferId)
             const { ts: _ts, ...cleanMeta } = meta
             registerTransferMeta(data.transferId, cleanMeta)
@@ -1075,6 +1202,7 @@ export function FilesModule({
       const name = localPath.split(/[/\\]/).pop() || ''
       if (!name) continue
       recordPendingTransferMeta(name, {
+        source: 'workspace',
         serverId,
         serverName: serverDisplayName,
         localPath,
@@ -1231,11 +1359,17 @@ export function FilesModule({
     consumeMarqueeClick: consumeFileMarqueeClick,
   } = useMarqueeSelection({
     itemSelector: '[data-file-path]',
+    dragHandleSelector: '[data-drag-handle="true"]',
     getItemId: (el) => el.dataset.filePath!,
     getSelection: () => new Set(selectedFiles),
     setSelection: (ids) => setSelectedFiles(Array.from(ids)),
     containerRef: scrollContainerRef,
   })
+
+  // 框选拖拽激活时取消悬而未决的“再次点击重命名”，避免拖拽释放误触发重命名
+  useEffect(() => {
+    if (fileMarquee) pendingRenameRef.current = null
+  }, [fileMarquee])
 
   // 模块重新显示（从终端切回文件/再次打开弹窗）时同步虚拟滚动内部偏移，
   // 避免顶部出现空白 spacer、首行被推下去
@@ -2053,11 +2187,10 @@ export function FilesModule({
   }, [files, t])
 
   const confirmDelete = async () => {
-    console.log('[ConfirmDelete] Starting deletion...', pendingDelete)
+    if (deletePending) return
     const targets = pendingDelete
-    setPendingDelete(null)
     if (!targets || targets.length === 0) {
-      console.log('[ConfirmDelete] No targets to delete')
+      setPendingDelete(null)
       return
     }
 
@@ -2067,32 +2200,37 @@ export function FilesModule({
       if (targetPath === '/') return true
       return currentPath === targetPath || currentPath.startsWith(targetPath + '/')
     })
-    console.log('[ConfirmDelete] isCurrentPathDeleted:', isCurrentPathDeleted, 'currentPath:', currentPath)
 
     // 立即清空当前选中项，避免删除过程中对 UI 产生竞态/二次删除
     setSelectedFiles([])
+    setDeletePending(true)
+    setDeleteProgress({ current: 0, total: targets.length, path: targets[0] })
 
     const errors: string[] = []
+    let completed = 0
     try {
-      console.log('[ConfirmDelete] Invoking concurrent delete for targets:', targets)
       // E7: 用并发数控制替代 Promise.all，避免批量删除时 SSH 通道拥堵
       const deleteTasks = targets.map((path) => async () => {
+        if (!isUnmountedRef.current) {
+          setDeleteProgress({ current: completed, total: targets.length, path })
+        }
         try {
-          console.log('[ConfirmDelete] Deleting file:', path)
           const result = await sshService.deleteFile(serverId, path)
-          console.log('[ConfirmDelete] Delete result for:', path, result)
           if (result.exitCode !== 0) {
             return { path, error: result.stderr || t('common_unknown_error') }
           }
         } catch (err) {
-          console.error('[ConfirmDelete] Delete failed for:', path, err)
           return { path, error: err instanceof Error ? err.message : t('fs_err_delete') }
+        } finally {
+          completed += 1
+          if (!isUnmountedRef.current) {
+            setDeleteProgress({ current: completed, total: targets.length, path })
+          }
         }
         return null
       })
       const results = await runWithConcurrency(deleteTasks, FILE_TRANSFER_CONCURRENCY)
 
-      console.log('[ConfirmDelete] Concurrent delete completed. isUnmounted:', isUnmountedRef.current)
       if (isUnmountedRef.current) return
 
       results.forEach(res => {
@@ -2101,15 +2239,19 @@ export function FilesModule({
         }
       })
     } catch (e) {
-      console.error('[ConfirmDelete] Exception inside Promise.all:', e)
       if (isUnmountedRef.current) return
       errors.push(`${t('fs_err_delete')}: ${e instanceof Error ? e.message : t('common_unknown_error')}`)
+    } finally {
+      if (!isUnmountedRef.current) {
+        setDeletePending(false)
+        setDeleteProgress(null)
+        setPendingDelete(null)
+      }
     }
 
     if (isUnmountedRef.current) return
 
     if (errors.length > 0) {
-      console.warn('[ConfirmDelete] Deletion encountered errors:', errors)
       setDeleteError(`${t('fs_err_delete')}\n${errors.join('\n')}`)
     }
 
@@ -2149,6 +2291,7 @@ export function FilesModule({
     toastRef.current.info(t('files_ui_download_starting', { fileName: file.name }))
     sshService.beginBusyOperation()
     recordPendingTransferMeta(file.name, {
+      source: 'workspace',
       serverId,
       serverName: serverDisplayName,
       remotePath: file.path,
@@ -2200,6 +2343,7 @@ export function FilesModule({
       const normalizedDest = destFolder.replace(/[\\/]+$/, '')
       for (const file of selectedFileEntries) {
         recordPendingTransferMeta(file.name, {
+          source: 'workspace',
           serverId,
           serverName: serverDisplayName,
           localPath: `${normalizedDest}/${file.name}`,
@@ -2249,6 +2393,7 @@ export function FilesModule({
     }
     const archiveTransferId = `dl-archive-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     registerTransferMeta(archiveTransferId, {
+      source: 'workspace',
       serverId,
       serverName: serverDisplayName,
       remotePath: file.path,
@@ -2277,31 +2422,163 @@ export function FilesModule({
     }
   }
 
-  // 解压归档文件并自动刷新目录
+  // 打开权限与所有权弹窗（与 SFTP 面板保持一致）
+  const handleOpenPermissions = useCallback((file: FileEntry) => {
+    setPermissionsTarget(file)
+    setPerms(parsePermissions(file.permissions))
+    setOwnerUser(file.owner || (file.uid === 0 ? 'root' : (file.uid != null ? String(file.uid) : '')))
+    setOwnerGroup(file.group || (file.gid === 0 ? 'root' : (file.gid != null ? String(file.gid) : '')))
+    setPermissionsRecursive(false)
+  }, [])
+
+  const octalMode = getOctalMode(perms)
+  const octalDisplay = octalMode.startsWith('0') ? octalMode.slice(1) : octalMode
+  const toPermSym = (p: { read: boolean; write: boolean; execute: boolean }) =>
+    `${p.read ? 'r' : '-'}${p.write ? 'w' : '-'}${p.execute ? 'x' : '-'}`
+  const permsSymbol = `${permissionsTarget?.permissions?.[0] || '-'}${toPermSym(perms.owner)}${toPermSym(perms.group)}${toPermSym(perms.others)}`
+
+  const handleSavePermissions = useCallback(async () => {
+    if (!permissionsTarget) return
+    const recursive = isFtpBackend ? false : permissionsRecursive
+    setPermSaving(true)
+    try {
+      const permRes = await sshService.setPermissions(serverId, permissionsTarget.path, octalMode, recursive)
+      if (permRes.exitCode !== 0) {
+        throw new Error(permRes.stderr || t('fperm_err_failed'))
+      }
+
+      const initialOwner =
+        permissionsTarget.owner ||
+        (permissionsTarget.uid === 0
+          ? 'root'
+          : permissionsTarget.uid != null
+            ? String(permissionsTarget.uid)
+            : '')
+      const initialGroup =
+        permissionsTarget.group ||
+        (permissionsTarget.gid === 0
+          ? 'root'
+          : permissionsTarget.gid != null
+            ? String(permissionsTarget.gid)
+            : '')
+      if (!isFtpBackend && (ownerUser !== initialOwner || ownerGroup !== initialGroup)) {
+        const chownRes = await sshService.chownFile(
+          serverId,
+          permissionsTarget.path,
+          ownerUser,
+          ownerGroup,
+          recursive,
+        )
+        if (chownRes.exitCode !== 0) {
+          throw new Error(`${t('sftp_perm_ok_chown_fail')}: ${chownRes.stderr || t('fperm_err_failed')}`)
+        }
+      }
+
+      setPermissionsTarget(null)
+      fetchFiles(currentPath, { isRefresh: true })
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('fperm_err_failed'))
+    } finally {
+      setPermSaving(false)
+    }
+  }, [permissionsTarget, isFtpBackend, permissionsRecursive, serverId, octalMode, ownerUser, ownerGroup, fetchFiles, currentPath, t])
+
+  // 解压归档文件并自动刷新目录（统一复用 SftpExtractionProgressDialog / SftpExtractConflictDialog）
   const handleExtractArchive = async (file: FileEntry) => {
     if (isFtpBackend) {
       toastRef.current.warning(t('files_ui_ftp_extract_unsupported'))
       return
     }
     if (extractingFile) return
+    if (extractionAutoCloseTimerRef.current !== null) {
+      window.clearTimeout(extractionAutoCloseTimerRef.current)
+      extractionAutoCloseTimerRef.current = null
+    }
     setExtractingFile(file.path)
-    toastRef.current.info(`${t('fs_extract_archive')}: ${file.name}...`)
+    setExtractionProgress(8)
+    setExtractionProgressOpen(true)
+    setExtractionProgressStatus('running')
+    setExtractionProgressPhase(t('sftp_extract_phase_validate'))
+    setExtractionProgressPath(file.path)
+    const progressTimer = window.setInterval(() => {
+      if (isUnmountedRef.current) return
+      setExtractionProgress(current => Math.min(88, current + (current < 40 ? 3 : 1)))
+    }, 900)
+    extractionProgressTimerRef.current = progressTimer
     try {
-      const result = await sshService.extractArchive(serverId, file.path)
-      if (result.success) {
-        toastRef.current.success(result.message || t('sftp_extract_success'))
-        handleRefresh()
-      } else {
-        const errMsg = result.error || result.message || t('sftp_extract_failed')
-        toastRef.current.error(errMsg)
-        setError(errMsg)
+      setExtractionProgress(22)
+      setExtractionProgressPhase(t('sftp_extract_phase_prepare'))
+      let result = await sshService.extractArchive(serverId, file.path)
+      if (isUnmountedRef.current) return
+      if (!result.success && result.error === 'EXTRACT_TOOL_MISSING') {
+        const confirmed = await new Promise<boolean>(resolve => {
+          const item = { tool: result.message || '', resolve }
+          pendingToolInstallRef.current = item
+          setPendingToolInstall(item)
+        })
+        if (isUnmountedRef.current || !confirmed) {
+          setExtractionProgressStatus('failed')
+          setExtractionProgressPhase(t('sftp_extract_phase_canceled'))
+          return
+        }
+        toastRef.current.info(t('sftp_extract_tool_installing').replace('{tool}', result.message || ''))
+        setExtractionProgress(35)
+        setExtractionProgressPhase(t('sftp_extract_phase_install').replace('{tool}', result.message || ''))
+        const installed = await sshService.installExtractionTool(serverId, file.path)
+        if (isUnmountedRef.current) return
+        if (!installed.success) {
+          const message = installed.error || t('sftp_extract_tool_install_failed')
+          setExtractionProgressStatus('failed')
+          setExtractionProgressPhase(t('sftp_extract_phase_failed'))
+          setError(message)
+          return
+        }
+        setExtractionProgress(52)
+        setExtractionProgressPhase(t('sftp_extract_phase_extract'))
+        result = await sshService.extractArchive(serverId, file.path)
       }
+      if (!result.success && result.error === 'EXTRACT_TARGET_EXISTS') {
+        const action = await new Promise<'overwrite' | 'keep' | 'cancel'>(resolve => {
+          const item = { destination: result.message || '', resolve }
+          pendingExtractConflictRef.current = item
+          setPendingExtractConflict(item)
+        })
+        if (isUnmountedRef.current || action === 'cancel') {
+          setExtractionProgressStatus('failed')
+          setExtractionProgressPhase(t('sftp_extract_phase_canceled'))
+          return
+        }
+        result = await sshService.extractArchive(serverId, file.path, action)
+        if (isUnmountedRef.current) return
+      }
+      if (!result.success) {
+        setExtractionProgressStatus('failed')
+        setExtractionProgressPhase(t('sftp_extract_phase_failed'))
+        const errMsg = result.error || result.message || t('sftp_extract_failed')
+        setError(errMsg)
+        return
+      }
+      toastRef.current.success(result.message || t('sftp_extract_success'))
+      setExtractionProgress(100)
+      setExtractionProgressStatus('success')
+      setExtractionProgressPhase(t('sftp_extract_phase_success'))
+      handleRefresh()
+      extractionAutoCloseTimerRef.current = window.setTimeout(() => {
+        extractionAutoCloseTimerRef.current = null
+        if (!isUnmountedRef.current) setExtractionProgressOpen(false)
+      }, 900)
     } catch (err) {
+      if (isUnmountedRef.current) return
       const errMsg = err instanceof Error ? err.message : t('sftp_extract_failed')
-      toastRef.current.error(errMsg)
+      setExtractionProgressStatus('failed')
+      setExtractionProgressPhase(t('sftp_extract_phase_failed'))
       setError(errMsg)
     } finally {
-      setExtractingFile(null)
+      window.clearInterval(progressTimer)
+      if (extractionProgressTimerRef.current === progressTimer) {
+        extractionProgressTimerRef.current = null
+      }
+      if (!isUnmountedRef.current) setExtractingFile(null)
     }
   }
 
@@ -2369,15 +2646,26 @@ export function FilesModule({
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
-        target?.isContentEditable
+        target?.isContentEditable ||
+        target?.closest?.('[role="dialog"], [role="alertdialog"], [role="menu"]')
       ) {
         return
       }
-      if (previewFile || batchRenameItems || diffPair || pendingDelete) return
+      if (
+        previewFile ||
+        batchRenameItems ||
+        diffPair ||
+        pendingDelete ||
+        pendingExtractConflict ||
+        pendingOverwrite
+      ) {
+        return
+      }
 
-      // Ctrl+A：全选当前列表（排除 '..'）
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+      // Ctrl+A：全选当前列表（排除 '..'），同时兼容 Windows/IME 下的 KeyA code
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'a' || e.code === 'KeyA')) {
         e.preventDefault()
+        e.stopPropagation()
         setSelectedFiles(sortedFiles.filter((f) => f.name !== '..').map((f) => f.path))
         return
       }
@@ -2418,7 +2706,7 @@ export function FilesModule({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [selectedFiles, files, sortedFiles, previewFile, batchRenameItems, diffPair, pendingDelete, handleRefresh, handleDelete, startRename, isActive])
+  }, [selectedFiles, files, sortedFiles, previewFile, batchRenameItems, diffPair, pendingDelete, pendingExtractConflict, pendingOverwrite, handleRefresh, handleDelete, startRename, isActive])
 
   // D1: 扁平化目录树,限制最大显示节点数,避免深目录展开后 DOM 节点激增
   const flattenedTree = useMemo(
@@ -2457,7 +2745,27 @@ export function FilesModule({
   }
 
   return (
-    <div className="flex h-full relative p-1 gap-1 bg-transparent overflow-hidden">
+    <div
+      ref={filesRootRef}
+      data-workspace-files-panel="true"
+      tabIndex={-1}
+      className="flex h-full relative p-1 gap-1 bg-transparent overflow-hidden outline-none"
+      onMouseDownCapture={(e) => {
+        const target = e.target as HTMLElement | null
+        if (!target) return
+        if (target.closest('input, textarea, select, [contenteditable="true"], [role="menuitem"]')) {
+          return
+        }
+        const focusTarget = scrollContainerRef.current ?? filesRootRef.current
+        const activeEl = document.activeElement as HTMLElement | null
+        if (!target.closest('button, a, [role="button"]')) {
+          focusTarget?.focus({ preventScroll: true })
+        } else if (activeEl?.classList?.contains('xterm-helper-textarea')) {
+          // 防止部分平台点击按钮时焦点未离开上方终端的 xterm-helper-textarea
+          focusTarget?.focus({ preventScroll: true })
+        }
+      }}
+    >
       {/* 拖拽上传遮罩 */}
       {dragOver && (
         <div className="absolute inset-0 z-50 bg-primary/10 border-2 border-dashed border-primary rounded-lg flex items-center justify-center pointer-events-none">
@@ -2542,8 +2850,23 @@ export function FilesModule({
         {/* 文件表格 */}
         <div
           ref={scrollContainerRef}
-          className="flex-1 overflow-auto relative"
-          onMouseDown={handleFileMarqueeMouseDown}
+          tabIndex={0}
+          className="flex-1 overflow-auto relative outline-none"
+          onMouseDown={(e) => {
+            const target = e.target as HTMLElement
+            // 点击文件列表任意非输入区域时，立即将 DOM 焦点从上方终端（xterm-helper-textarea）
+            // 移交到文件列表，确保 Ctrl+A / F2 / Delete 等快捷键可直接生效
+            if (!target.closest('input, textarea, select, [contenteditable="true"]')) {
+              scrollContainerRef.current?.focus({ preventScroll: true })
+            }
+            if (e.button === 2) {
+              if (target.closest('[data-file-path]')) return
+              // Windows 习惯：右键按下即清空选中，菜单等 contextmenu（抬手）再弹
+              setSelectedFiles([])
+              return
+            }
+            handleFileMarqueeMouseDown(e)
+          }}
           onClick={(e) => {
             // 点击空白清空选中；框选刚结束的 click 与点击文件项（列表行/卡片自身处理选择）不清空
             if (consumeFileMarqueeClick()) return
@@ -2594,7 +2917,7 @@ export function FilesModule({
               <p className="text-sm">{t('fs_no_match')}</p>
             </div>
           ) : viewMode !== 'list' ? (
-            <div className="m-2 rounded-xl border border-border/60 bg-card shadow-sm overflow-hidden relative p-1">
+            <div className="m-2 min-h-[calc(100%-1rem)] rounded-xl border border-border/60 bg-card shadow-sm overflow-hidden relative p-1">
               {loading && (
                 <div className="absolute top-0 left-0 right-0 z-10 h-0.5 bg-primary/20 overflow-hidden">
                   <div className="h-full bg-primary animate-pulse w-full" />
@@ -2613,6 +2936,13 @@ export function FilesModule({
                       onMouseDown={(e) => {
                         if (e.button === 0) rowDblClickedRef.current = false
                         if (renamingFile === file.path) return
+                        if (e.button === 2) {
+                          // Windows 习惯：右键按下只选中，菜单等抬手由 contextmenu 弹出
+                          if (!selectedFiles.includes(file.path)) {
+                            setSelectedFiles([file.path])
+                          }
+                          return
+                        }
                         if (e.button !== 0) return
                         const wasSelected = selectedFiles.includes(file.path)
                         if (e.shiftKey && !isParent && lastSelectedIndexRef.current >= 0) {
@@ -2681,7 +3011,10 @@ export function FilesModule({
                         setCtxMenu({ x: e.clientX, y: e.clientY, file })
                       }}
                     >
-                      <div className={cn('flex items-center justify-center shrink-0 relative mt-1', iconSize)}>
+                      <div
+                        data-drag-handle="true"
+                        className={cn('flex items-center justify-center shrink-0 relative mt-1', iconSize)}
+                      >
                         {openingPath === file.path ? (
                           <Loader2 className="h-6 w-6 animate-spin text-primary shrink-0" />
                         ) : (
@@ -2711,6 +3044,7 @@ export function FilesModule({
                         </div>
                       ) : (
                         <span
+                          data-drag-handle="true"
                           className={cn(
                             'sftp-icon-card-name',
                             isSelected && 'font-semibold text-foreground',
@@ -2727,7 +3061,7 @@ export function FilesModule({
               </div>
             </div>
           ) : (
-            <div className="m-2 rounded-xl border border-border/60 bg-card shadow-sm overflow-hidden relative">
+            <div className="m-2 min-h-[calc(100%-1rem)] rounded-xl border border-border/60 bg-card shadow-sm overflow-hidden relative">
               {loading && (
                 <div className="absolute top-0 left-0 right-0 z-10 h-0.5 bg-primary/20 overflow-hidden">
                   <div className="h-full bg-primary animate-pulse w-full" />
@@ -2804,6 +3138,13 @@ export function FilesModule({
                         if (e.button === 0) rowDblClickedRef.current = false
                         // 内联重命名进行中：点击当前行交由输入框处理
                         if (renamingFile === file.path) return
+                        if (e.button === 2) {
+                          // Windows 习惯：右键按下只选中，菜单等抬手由 contextmenu 弹出
+                          if (!selectedFiles.includes(file.path)) {
+                            setSelectedFiles([file.path])
+                          }
+                          return
+                        }
                         // 只响应左键，避免右键也触发选择逻辑（右键由 onContextMenu 处理）
                         if (e.button !== 0) return
                         // 记录点击前是否已选中：用于「再次点击重命名」（仅点击前已选中时触发）
@@ -2889,34 +3230,36 @@ export function FilesModule({
                       }}
                     >
                       <td className="px-4 py-1">
-                        <div className="flex items-center gap-2 max-w-full">
-                          {openingPath === file.path ? (
-                            <Loader2 className="h-5 w-5 animate-spin text-primary shrink-0" />
-                          ) : (
-                            renderFileIcon(toIconFile(file), 'h-6 w-6')
-                          )}
-                          {renamingFile === file.path ? (
-                            <InlineRenameInput
-                              value={renameValue}
-                              onChange={setRenameValue}
-                              onCommit={() => void handleRename(file.path, renameValue)}
-                              onCancel={() => {
-                                setRenamingFile(null)
-                                setRenameValue('')
-                              }}
-                            />
-                          ) : (
-                            <span className={cn(
-                              'truncate tracking-tight',
-                              file.isDirectory
-                                ? 'font-medium text-foreground'
-                                : !selectedFiles.includes(file.path) && 'text-foreground/80',
-                              selectedFiles.includes(file.path) && 'font-semibold text-foreground',
-                              openingPath === file.path && 'text-primary font-medium'
-                            )}>
-                              {file.name}
-                            </span>
-                          )}
+                        <div className="flex items-center max-w-full overflow-hidden pr-2">
+                          <div className="inline-flex items-center gap-2 max-w-full overflow-hidden" data-drag-handle="true">
+                            {openingPath === file.path ? (
+                              <Loader2 className="h-5 w-5 animate-spin text-primary shrink-0" />
+                            ) : (
+                              renderFileIcon(toIconFile(file), 'h-6 w-6')
+                            )}
+                            {renamingFile === file.path ? (
+                              <InlineRenameInput
+                                value={renameValue}
+                                onChange={setRenameValue}
+                                onCommit={() => void handleRename(file.path, renameValue)}
+                                onCancel={() => {
+                                  setRenamingFile(null)
+                                  setRenameValue('')
+                                }}
+                              />
+                            ) : (
+                              <span className={cn(
+                                'truncate tracking-tight',
+                                file.isDirectory
+                                  ? 'font-medium text-foreground'
+                                  : !selectedFiles.includes(file.path) && 'text-foreground/80',
+                                selectedFiles.includes(file.path) && 'font-semibold text-foreground',
+                                openingPath === file.path && 'text-primary font-medium'
+                              )}>
+                                {file.name}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td className="px-4 py-1 text-right text-muted-foreground font-mono tabular-nums text-sm">
@@ -2951,20 +3294,25 @@ export function FilesModule({
         </div>
       </div>
 
-      {/* 权限编辑弹窗 */}
-      {permissionsFile && (
-        <FilePermissionsModal
-          open={!!permissionsFile}
-          onClose={() => {
-            setPermissionsFile(null)
-            fetchFiles(currentPath, { isRefresh: true })
-          }}
-          serverId={serverId}
-          filePath={permissionsFile.path}
-          currentPermissions={permissionsFile.permissions}
-          isDirectory={permissionsFile.isDirectory}
-        />
-      )}
+      {/* 权限与所有权编辑弹窗（与 SFTP 面板统一） */}
+      <SftpPermissionsDialog
+        permissionsTarget={permissionsTarget}
+        perms={perms}
+        setPerms={setPerms}
+        permsSymbol={permsSymbol}
+        octalDisplay={octalDisplay}
+        ownerUser={ownerUser}
+        setOwnerUser={setOwnerUser}
+        ownerGroup={ownerGroup}
+        setOwnerGroup={setOwnerGroup}
+        permissionsRecursive={permissionsRecursive}
+        setPermissionsRecursive={setPermissionsRecursive}
+        permSaving={permSaving}
+        isFtpProtocol={isFtpBackend}
+        onClose={() => setPermissionsTarget(null)}
+        onSave={handleSavePermissions}
+        t={t}
+      />
 
       {/* 文件属性对话框 */}
       <FilePropertiesDialog
@@ -2991,28 +3339,78 @@ export function FilesModule({
         fileCount={packingTarget?.fileCount}
       />
 
-      {/* 删除确认对话框 */}
+      {/* 删除确认与删除进度对话框（与 SFTP 面板统一） */}
+      {(() => {
+        const deleteTargets = pendingDelete ?? []
+        const firstPath = deleteTargets[0]
+        const firstEntry = firstPath ? files.find(f => f.path === firstPath) : undefined
+        const resolvedDeleteTarget: FileEntry | null = firstPath
+          ? (firstEntry ?? {
+              name: firstPath.split('/').pop() || firstPath,
+              path: firstPath,
+              size: 0,
+              isDirectory: false,
+              permissions: '',
+              modifiedTime: '',
+            })
+          : null
+        const deleteWarningText = deleteTargets.some(p => isDangerousPath(p))
+          ? t('common_dangerous_path_warn')
+          : undefined
+        return (
+          <SftpDeleteDialog
+            open={deleteTargets.length > 0 || deletePending}
+            deleteTarget={resolvedDeleteTarget}
+            deleteMultiPaths={deleteTargets.length > 1 ? deleteTargets : null}
+            deletePending={deletePending}
+            deleteProgress={deleteProgress}
+            warningText={deleteWarningText}
+            onClose={() => {
+              if (!deletePending) setPendingDelete(null)
+            }}
+            onConfirm={confirmDelete}
+            t={t}
+          />
+        )
+      })()}
+
+      {/* 解压进度动画（与 SFTP 面板统一） */}
+      <SftpExtractionProgressDialog
+        open={extractionProgressOpen}
+        status={extractionProgressStatus}
+        phase={extractionProgressPhase}
+        path={extractionProgressPath}
+        progress={extractionProgress}
+        onClose={() => setExtractionProgressOpen(false)}
+        t={t}
+      />
+
+      {/* 缺少解压工具确认安装（与 SFTP 面板统一） */}
       <ConfirmDialog
-        open={pendingDelete !== null}
-        title={t('fs_confirm_delete')}
-        description={pendingDelete
-          ? (pendingDelete.length === 1
-              ? t('fs_confirm_delete_desc').replace('{name}', `"${pendingDelete[0]}"`)
-              // E2: 批量删除显示前 5 个文件名 + "等 N 个文件",让用户清楚删的是什么
-              : (() => {
-                  const names = pendingDelete.slice(0, 5).map(p => `"${p.split('/').pop() || p}"`).join(t('files_ui_list_sep'))
-                  const suffix = pendingDelete.length > 5
-                    ? t('files_ui_delete_batch_more', { count: pendingDelete.length })
-                    : t('files_ui_delete_batch_total', { count: pendingDelete.length })
-                  return `${names}${suffix}`
-                })()
-            ) + (pendingDelete.some(p => isDangerousPath(p))
-                ? `\n\n${t('common_dangerous_path_warn')}`
-                : '')
-          : ''}
-        confirmLabel={t('fs_delete')}
-        onConfirm={confirmDelete}
-        onCancel={() => setPendingDelete(null)}
+        open={!!pendingToolInstall}
+        title={t('sftp_extract_tool_install_title')}
+        description={t('sftp_extract_tool_install_description').replace('{tool}', pendingToolInstall?.tool || '')}
+        confirmLabel={t('sftp_extract_tool_install_confirm')}
+        cancelLabel={t('sftp_cancel')}
+        variant="default"
+        onConfirm={() => {
+          pendingToolInstall?.resolve(true)
+          setPendingToolInstall(null)
+        }}
+        onCancel={() => {
+          pendingToolInstall?.resolve(false)
+          setPendingToolInstall(null)
+        }}
+      />
+
+      {/* 解压目标目录冲突确认（与 SFTP 面板统一） */}
+      <SftpExtractConflictDialog
+        pendingExtractConflict={pendingExtractConflict}
+        onResolve={(action) => {
+          pendingExtractConflict?.resolve(action)
+          setPendingExtractConflict(null)
+        }}
+        t={t}
       />
 
       {/* 切换编码确认对话框（dirty 时）：重读磁盘会丢弃未保存的修改 */}
@@ -3143,6 +3541,13 @@ export function FilesModule({
                   <span>{t('viewer_format')}</span>
                 </Button>
               )}
+              {/* 预览 / Hex 切换（置于顶部标题栏，消除独立多余工具条） */}
+              {viewerMode === 'preview' && !previewChunked && ready && (
+                <ViewerModeSwitch
+                  mode={universalPreviewMode}
+                  onChange={setUniversalPreviewMode}
+                />
+              )}
               {/* 使用外部编辑器打开 */}
               {previewFile && !previewFile.isDirectory && (
                 <DropdownMenu>
@@ -3255,9 +3660,11 @@ export function FilesModule({
                 fileName={previewFile.name}
                 className="h-full"
                 initialMode={previewInitialMode}
+                mode={universalPreviewMode}
+                onModeChange={setUniversalPreviewMode}
                 totalSize={previewChunked ? previewFile.size : undefined}
                 onLoadRange={previewChunked ? handleLoadPreviewRange : undefined}
-                hideModeSwitcher={false}
+                hideModeSwitcher
                 onError={(err) => setPreviewError(err.message)}
               />
             </div>
@@ -3274,8 +3681,6 @@ export function FilesModule({
         bookmarks={bookmarks}
         onAddBookmark={handleAddBookmark}
         onRemoveBookmark={handleRemoveBookmark}
-        showHidden={showHidden}
-        onToggleShowHidden={toggleShowHidden}
         transferLoading={transferLoading}
         isWindows={isWindows}
         isFtp={isFtpBackend}
@@ -3286,7 +3691,6 @@ export function FilesModule({
           setNewItemName(type === 'file' ? getDefaultNewFileName(files) : '')
           setShowNewItem(true)
         }}
-        onNativeUpload={handleNativeUpload}
         onDownloadMultiple={handleDownloadMultiple}
         batchRenameCount={selectedBatchRenameTargets.length}
         canCompareFiles={canCompareFiles}
@@ -3307,7 +3711,7 @@ export function FilesModule({
         onDownloadArchive={handleDownloadArchive}
         onExtractArchive={handleExtractArchive}
         extractingArchive={extractingFile}
-        onChangePermissions={(file) => setPermissionsFile(file)}
+        onChangePermissions={handleOpenPermissions}
         onShowProperties={handleShowProperties}
         onDelete={(paths) => handleDelete(paths)}
         t={t}

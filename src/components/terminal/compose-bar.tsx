@@ -776,14 +776,6 @@ export function ComposeBar({
               </button>
               <button
                 type="button"
-                onClick={() => setHeight(height > 250 ? 160 : 340)}
-                className="h-5 w-5 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
-                title={t("compose_ext_toggle_height")}
-              >
-                <Maximize2 className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
                 onClick={() => {
                   setVisible(false);
                   returnFocus();

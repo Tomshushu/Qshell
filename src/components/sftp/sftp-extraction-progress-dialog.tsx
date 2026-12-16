@@ -37,8 +37,8 @@ export function SftpExtractionProgressDialog({
         if (!isOpen && status !== "running") onClose();
       }}
     >
-      <DialogContent className="max-w-lg overflow-hidden p-0 bg-background">
-        <DialogHeader className="border-b border-border/60 bg-muted/20 px-6 py-5 text-left sm:text-left">
+      <DialogContent className="max-w-lg max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden p-0 bg-background">
+        <DialogHeader className="shrink-0 border-b border-border/60 bg-muted/20 px-6 py-5 text-left sm:text-left">
           <div className="flex min-w-0 items-center gap-4 pr-6">
             <div
               className={cn(
@@ -72,14 +72,14 @@ export function SftpExtractionProgressDialog({
                       : t("sftp_extract_failed")
                     : t("sftp_extract_progress_title")}
               </DialogTitle>
-              <DialogDescription className="mt-1 min-h-5 text-sm">
+              <DialogDescription className="mt-1 min-h-5 max-h-24 overflow-y-auto text-sm [overflow-wrap:anywhere]">
                 {phase || t("sftp_extract_phase_prepare")}
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <div className="min-w-0 w-full space-y-5 px-6 py-5">
+        <div className="min-w-0 flex-1 overflow-y-auto w-full space-y-5 px-6 py-5">
           <div className="min-w-0 rounded-lg border border-border/60 bg-muted/20 px-3.5 py-3">
             <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">
               {t("sftp_extract_progress_file")}
@@ -189,7 +189,7 @@ export function SftpExtractionProgressDialog({
             })}
           </div>
         </div>
-        <DialogFooter className="border-t border-border/60 px-6 py-3">
+        <DialogFooter className="shrink-0 border-t border-border/60 px-6 py-3">
           <Button
             variant="outline"
             size="sm"

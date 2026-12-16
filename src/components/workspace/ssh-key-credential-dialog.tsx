@@ -62,10 +62,10 @@ export function SshKeyCredentialDialog({
 
   return <>
     <Dialog open={open} onOpenChange={(value) => { if (!value && !submitting && !newKeyOpen) onCancel() }}>
-      <DialogContent className="max-w-[500px] w-[min(500px,calc(100vw-2rem))] p-0 gap-0 overflow-hidden rounded-xl border border-border/80 bg-background shadow-2xl">
-        <DialogHeader className="px-5 py-3 border-b border-border/60 bg-muted/20">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+      <DialogContent className="max-w-[500px] w-[min(500px,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] flex flex-col p-0 gap-0 overflow-hidden rounded-xl border border-border/80 bg-background shadow-2xl">
+        <DialogHeader className="shrink-0 px-5 py-3 border-b border-border/60 bg-muted/20">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               {authType === 'certificate' ? <Award className="h-4 w-4" /> : <KeyRound className="h-4 w-4" />}
             </span>
             <DialogTitle className="truncate text-sm font-semibold">
@@ -74,7 +74,7 @@ export function SshKeyCredentialDialog({
           </div>
         </DialogHeader>
 
-        <div className="space-y-3.5 p-5">
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-3.5 p-5">
           <div className="rounded-md border border-amber-500/20 bg-amber-500/8 px-3 py-2 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
             {reason === 'rejected' ? t('ssh_key_credential_rejected_desc') : t('ssh_key_credential_missing_desc')}
           </div>
@@ -97,7 +97,7 @@ export function SshKeyCredentialDialog({
             />
           </div>
 
-          <fieldset className="rounded-md border border-border/70 bg-card/20 p-3.5 pt-1 shadow-2xs">
+          <fieldset className="min-w-0 max-w-full rounded-md border border-border/70 bg-card/20 p-3.5 pt-1 shadow-2xs">
             <legend className="px-1.5 text-xs font-medium text-foreground">{t('ssh_key_credential_choose')}</legend>
             <div className="max-h-52 min-h-28 overflow-y-auto rounded-md border border-border/60 bg-background">
               {compatibleKeys.length === 0 ? (
@@ -143,14 +143,14 @@ export function SshKeyCredentialDialog({
             </Button>
           </fieldset>
 
-          {error && <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive">{friendlyError(error).message}</div>}
+          {error && <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive break-words [overflow-wrap:anywhere]">{friendlyError(error).message}</div>}
           <div className="flex items-start gap-2 text-[11px] leading-relaxed text-muted-foreground">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
             <span>{t('ssh_key_credential_save_hint')}</span>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-border/60 bg-muted/20 px-5 py-2.5">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 bg-muted/20 px-5 py-2.5">
           <Button size="sm" className="h-7 px-5 text-xs font-semibold" disabled={submitting || !username.trim() || !selectedKey} onClick={submit}>
             {submitting ? <QshellLoader size="xs" className="mr-1.5" /> : null}
             {submitting ? t('ssh_credential_verifying') : t('ssh_credential_connect')}

@@ -16,15 +16,15 @@
   <a href="./README_ko.md"><b>한국어</b></a>
 </p>
 
-[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.26-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
-[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.26-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
+[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.27-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
+[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.27-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
 [![Tauri](https://img.shields.io/badge/Tauri-v2-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](../LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
 
-**軽量高速 · ローカルマルコフ予測 · 洗練されたギーク美学 · ゼロ知識クラウド同期 · 全プロトコル対応 · エージェントレス監視**
+**軽量高速 · ローカルマルコフ予測 · 洗練されたギーク美学 · ゼロ知識クラウド同期 · 全プロトコル対応 · SSH 経由の監視**
 
 [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases) · [⚡ Gitee 高速ミラー (中国)](https://gitee.com/Tom-shushu/qshell/releases) · [✨ 主な特徴](#-qshell-が選ばれる理由-highlights) · [📖 機能一覧](#-コア機能とハイライト-key-features) · [📦 インストール](#-ダウンロードとインストール-download--installation) · [🤝 コントリビューション](../CONTRIBUTING.md)
 
@@ -51,8 +51,8 @@ Qshell は、**軽量・俊敏・高セキュリティ・オールインワン**
 - 🖥️ **ワンストップ・マルチプロトコルアセットハブ**  
   **SSH、ローカルシェル、Telnet、産業用シリアル (COM)、VNC、FTP / FTPS、Windows ネイティブ RDP、アウトオブバンド BMC Redfish** プロトコルを標準装備。多段 ProxyJump、SSH トンネルポートフォワーディング、柔軟なツリー構造グループ化に対応します。
 
-- 📊 **エージェント不要のディープシステム監視と運用**  
-  リモートサーバーへ専用常駐エージェントをインストールする必要は一切ありません。安全な SSH パイプライン経由で、CPU・詳細メモリ・ディスク I/O・ネットワーク帯域をリアルタイム監視。**Systemd サービス管理**（`journalctl` ストリーミング含む）、プロセストポロジ、**Docker コンテナ管理** を直感的に操作できます。
+- 📊 **SSH 経由のディープシステム監視と運用**
+  安全な SSH チャネル経由で、CPU・詳細メモリ・ディスク I/O・ネットワーク帯域をリアルタイム監視。**Systemd サービス管理**（`journalctl` ストリーミング含む）、プロセストポロジ、**Docker コンテナ管理** を直感的に操作できます。
 
 - 🔐 **ゼロ知識 E2EE エンドツーエンド暗号化クラウド同期**  
   GitHub / Gitee プライベートリポジトリを介してクロスデバイス同期を実現。`PBKDF2-HMAC-SHA256 + AES-256-GCM` 軍用規格の暗号化を採用し、マスターパスワードや認証情報は**平文でクラウドに送信されることはありません**。
@@ -69,7 +69,7 @@ Qshell は、**軽量・俊敏・高セキュリティ・オールインワン**
 
 **Qshell** は、開発者、システム管理者、DevOps エンジニアのために丹念に設計された**近代的で極めて高速なデスクトップサーバー運用管理ワークベンチ**です。
 
-**Tauri 2 + Rust + React 19** を基盤とし、ネイティブハードウェアの性能を最大限に引き出します。ホストアセット管理、マルチプロトコル端末・デスクトップ（SSH / ローカルシェル / Telnet / Serial / VNC / RDP / FTP・FTPS / BMC Redfish）、エンタープライズ認証（PKCS#11 スマートカード・YubiKey PIV / Kerberos GSSAPI SSO / 2FA・OTP / OpenSSH CA 証明書）、並行断続転送対応 SFTP、セッション録画・再生、エージェントレス監視、Systemd 管理、Docker 編成、SSH トンネル、多様なドキュメントの即時プレビュー、そして**ゼロ知識エンドツーエンド暗号化同期**が 1 つの洗練されたデスクトップ環境に統合されています。
+**Tauri 2 + Rust + React 19** を基盤とし、ネイティブハードウェアの性能を最大限に引き出します。ホストアセット管理、マルチプロトコル端末・デスクトップ（SSH / ローカルシェル / Telnet / Serial / VNC / RDP / FTP・FTPS / BMC Redfish）、エンタープライズ認証（PKCS#11 スマートカード・YubiKey PIV / Kerberos GSSAPI SSO / 2FA・OTP / OpenSSH CA 証明書）、並行断続転送対応 SFTP、セッション録画・再生、SSH 経由のシステム監視、Systemd 管理、Docker 編成、SSH トンネル、多様なドキュメントの即時プレビュー、そして**ゼロ知識エンドツーエンド暗号化同期**が 1 つの洗練されたデスクトップ環境に統合されています。
 
 ---
 
@@ -136,8 +136,8 @@ Qshell は、**軽量・俊敏・高セキュリティ・オールインワン**
 - **エンタープライズ認証 & 拡張プロトコル**：パスワード、パスフレーズ付き秘密鍵、SSH エージェント、**OpenSSH CA 証明書**、**2FA / OTP (`keyboard-interactive`)**、**PKCS#11 ハードウェアトークン (YubiKey PIV / スマートカード)**、**Kerberos / GSSAPI (`gssapi-with-mic`) SSO**、多段 ProxyJump に加え、VNC / FTP(S) / ローカルシェルおよびターミナルセッション録画・再生（`.jsonl` / `.cast`）に対応。
 - **サーバーごみ箱機能**：誤削除防止の論理削除とワンクリック復元。
 
-### 7. 📊 エージェントレス監視と DevOps ツールボックス
-- **侵入ゼロの監視**：標準 SSH 接続のみを用いて CPU、詳細メモリ、ディスク I/O、ネットワークスループットを計測。
+### 7. 📊 SSH 経由の監視と DevOps ツールボックス
+- **SSH チャネル監視**：標準 SSH 接続を用いて CPU、詳細メモリ、ディスク I/O、ネットワークスループットを計測。
 - **Systemd 管理**：Linux サービスの起動・停止・再起動・リロード、自動起動設定、`journalctl` ストリーミングログの確認。
 - **プロセスとポート監視**：プロセスツリーのリソース監視、PID 衝突防止検証、リッスンポートの可視化。
 - **Docker ライフサイクル**：コンテナ一覧、稼働状態、リアルタイムログ、起動・停止操作。
@@ -187,11 +187,11 @@ graph TB
 
 | OS | アーキテクチャ | 形式 | 高速ミラー (Gitee) | グローバル (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Windows** | x86_64 / x64 | `.exe` (NSIS) | [⚡ exe インストーラ](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.26/Qshell_1.0.26_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.26) |
-| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.26/Qshell_1.0.26_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.26) |
-| **macOS** | Apple Silicon (ポータブル) | `.app.tar.gz` | [⚡ aarch64 tar.gz](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.26/Qshell_1.0.26_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.26) |
-| **Linux** | x86_64 / amd64 | `.AppImage` (ポータブル) | [⚡ AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.26/Qshell_1.0.26_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.26) |
-| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (deb パッケージ) | [⚡ deb パッケージ](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.26/Qshell_1.0.26_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.26) |
+| **Windows** | x86_64 / x64 | `.exe` (NSIS) | [⚡ exe インストーラ](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **macOS** | Apple Silicon (ポータブル) | `.app.tar.gz` | [⚡ aarch64 tar.gz](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Linux** | x86_64 / amd64 | `.AppImage` (ポータブル) | [⚡ AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (deb パッケージ) | [⚡ deb パッケージ](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
 
 > 🔄 **全自動 OTA アップデート**：既存のインストール環境からは、【設定】->【アップデートを確認】により、GitHub / Gitee の最適ルートから差分アップデートをワンクリックで実行できます。
 

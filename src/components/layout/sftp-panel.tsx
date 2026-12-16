@@ -43,6 +43,7 @@ import {
 import {
   ArrowUp,
   ArrowDown,
+  ArrowUpDown,
   ChevronRight,
   ChevronDown,
   Download,
@@ -134,6 +135,11 @@ import {
 } from '@/utils/text-file-codec'
 import { isConfirmSuppressed, suppressConfirm } from '@/utils/confirm-suppress'
 import { UniversalFileViewer } from '@/components/ui/universal-file-viewer'
+import {
+  ViewerModeSwitch,
+  resolveUniversalViewerMode,
+  type UniversalViewerMode,
+} from '@/components/ui/viewer-mode-switch'
 import { MarkdownViewer } from '@/components/ui/markdown-viewer'
 import { ResizablePreviewDialog } from '@/components/ui/resizable-preview-dialog'
 import { ArchiveFileIcon } from '@/components/ui/file-icons'
@@ -209,6 +215,7 @@ import {
   useTransferQueueStore,
   acquireTransferQueueListeners,
   registerTransferMeta,
+  peekRegisteredTransferMeta,
   type UnifiedTransferTask,
   type UnifiedTransferPriority,
   type UnifiedTransferProtocol,
@@ -1166,6 +1173,8 @@ export function SftpPanel() {
   const manifestBufferRef = useRef<Map<string, TransferChildRecord[]>>(new Map())
   const manifestFlushRafRef = useRef<number | null>(null)
   const directoryTransferIdsRef = useRef<Set<string>>(new Set())
+  const workspaceTransferIdsRef = useRef<Set<string>>(new Set())
+  const resumeEpochRef = useRef<Map<string, number>>(new Map())
   // bytes 进度事件合批缓冲：万级小文件时每秒可能上千条事件，逐条 setState 会让
   // 8000 行组件全量重渲染。这里按帧合并，每个文件只保留最新一条状态。
   const progressBufferRef = useRef<Map<string, TransferProgressData>>(new Map())
@@ -1195,6 +1204,22 @@ export function SftpPanel() {
   const [viewer, setViewer] = useState<FileViewerState>(INITIAL_VIEWER_STATE)
   const viewerRef = useRef(viewer)
   viewerRef.current = viewer
+  const [viewerUniversalMode, setViewerUniversalMode] = useState<UniversalViewerMode>('preview')
+  useEffect(() => {
+    if (!viewer.open) {
+      setViewerUniversalMode('preview')
+      return
+    }
+    const isChunkedOrHex = viewerHexSource?.token === viewer.token
+    setViewerUniversalMode(
+      resolveUniversalViewerMode({
+        fileName: viewer.fileName,
+        data: viewer.rawBytes || viewer.content || viewer.mediaSrc,
+        initialMode: isChunkedOrHex ? 'hex' : 'auto',
+        hasChunkedSource: isChunkedOrHex,
+      }),
+    )
+  }, [viewer.open, viewer.token, viewer.fileName, viewer.rawBytes, viewer.content, viewer.mediaSrc, viewerHexSource])
   // 待确认的编码切换（viewer dirty 时先弹确认框，避免未保存内容静默丢失）
   const [pendingViewerEncoding, setPendingViewerEncoding] = useState<string | null>(null)
   // 防竞态 token：每次 openFileViewer 递增，旧请求的 setViewer 通过 token 校验被丢弃
@@ -3214,19 +3239,23 @@ export function SftpPanel() {
       // 传输因连接断开/失败终止：连接状态音（Submarine/Basso）已由 workspace.tsx
       // 的 onStateChanged 统一播放，此处不再重复播音，仅更新传输状态
 
-      // 1. 把所有 transferring 记录标记为 failed（传输记录全局共享）
-      setTransferRecords(prev => prev.map(r =>
-        r.status === 'transferring'
-          ? {
-              ...r,
-              status: 'failed' as const,
-              error: disconnectReason,
-              completedAt: Date.now(),
-              rate: 0,
-              resumable: isResumableTmpPath(r.tmpPath) && r.lastOffset > 0 && r.total > 0 && r.lastOffset < r.total,
-            }
-          : r
-      ))
+      // 1. 把属于该断连服务器的 transferring 记录标记为 failed（不误伤其他连接）
+      setTransferRecords(prev => prev.map(r => {
+        if (r.status !== 'transferring') return r
+        const belongsToDisconnected =
+          !r.serverId ||
+          r.serverId === data.serverId ||
+          (!data.serverId.startsWith('ws:') && !data.serverId.startsWith('sftp:') && toBaseServerId(r.serverId) === data.serverId)
+        if (!belongsToDisconnected) return r
+        return {
+          ...r,
+          status: 'failed' as const,
+          error: disconnectReason,
+          completedAt: Date.now(),
+          rate: 0,
+          resumable: isResumableTmpPath(r.tmpPath) && r.lastOffset > 0 && r.total > 0 && r.lastOffset < r.total,
+        }
+      }))
 
       if (isActiveTab) {
         // 2a. active tab 断连：保留当前工作区文件列表现场，不清空状态！
@@ -3283,6 +3312,24 @@ export function SftpPanel() {
       if (data.phase === 'packing' || data.phase === 'packed') return
 
       const { transferId, type, current, total, fileName, done, totalType, tmpPath, phase } = data
+      // 隔离工作台文件模块发起的传输：避免把工作台传输混入 SFTP 面板列表，
+      // 也避免关闭/卸载 SFTP 标签页时误取消工作台活跃传输或删掉临时文件。
+      if (workspaceTransferIdsRef.current.has(transferId)) return
+      const queueTaskSnapshot = useTransferQueueStore.getState().tasks.find(q => q.id === transferId)
+      const peekedMeta = peekRegisteredTransferMeta(transferId)
+      const isWorkspaceOrigin =
+        Boolean(data.serverId?.startsWith('ws:')) ||
+        peekedMeta?.source === 'workspace' ||
+        Boolean(peekedMeta?.serverId?.startsWith('ws:')) ||
+        queueTaskSnapshot?.source === 'workspace' ||
+        Boolean(queueTaskSnapshot?.serverId?.startsWith('ws:'))
+      if (isWorkspaceOrigin) {
+        if (workspaceTransferIdsRef.current.size >= 500) {
+          workspaceTransferIdsRef.current.clear()
+        }
+        workspaceTransferIdsRef.current.add(transferId)
+        return
+      }
       // 目录传输任务（manifest 清单或 count 计数事件）均标记为目录传输任务
       if (totalType === 'manifest' || totalType === 'count') {
         directoryTransferIdsRef.current.add(transferId)
@@ -3359,6 +3406,19 @@ export function SftpPanel() {
       // React 18 StrictMode 会双重调用 updater 来检测副作用，第二次 shift 会取出错误的条目或抛错。
       // 因此在 updater 外部同步消费 pendingPathsRef，把结果通过闭包传入 updater。
       const existingRecord = transferRecordsRef.current.find(t => t.transferId === transferId)
+      const eventServerId = data.serverId
+      const eventSourcePath =
+        type === 'upload'
+          ? (data.localPath ?? queueTaskSnapshot?.localPath)
+          : type === 'download'
+            ? (data.remotePath ?? queueTaskSnapshot?.remotePath)
+            : undefined
+      const eventTargetPath =
+        type === 'upload'
+          ? (data.remotePath ?? queueTaskSnapshot?.remotePath)
+          : type === 'download'
+            ? (data.localPath ?? queueTaskSnapshot?.localPath)
+            : undefined
       let pendingSource: string | undefined
       let pendingTarget: string | undefined
       let pendingSourceServer: string | undefined
@@ -3379,11 +3439,11 @@ export function SftpPanel() {
           if (arr.length === 0) map.delete(fileName)
         }
       }
-      if (!existingRecord) {
+      if (!existingRecord && (pendingSource || pendingTarget || pendingServerId)) {
         const effType = type === 's2s' ? 's2s' : type === 'upload' ? 'upload' : 'download'
-        const effSource = pendingSource
-        const effTarget = pendingTarget
-        const effServerId = pendingServerId ?? selectedServerIdRef.current
+        const effSource = pendingSource ?? eventSourcePath
+        const effTarget = pendingTarget ?? eventTargetPath
+        const effServerId = pendingServerId ?? eventServerId ?? selectedServerIdRef.current
         const effSrv = effServerId ? serversRef.current.find(s => s.id === toBaseServerId(effServerId)) : undefined
         const rawProto = getServerFileTransferProtocol(effSrv)
         const effProto: UnifiedTransferProtocol =
@@ -3398,6 +3458,7 @@ export function SftpPanel() {
         registerTransferMeta(
           transferId,
           {
+            source: 'sftp',
             serverId: effServerId,
             serverName: effType === 'upload' ? pendingTargetServer : pendingSourceServer,
             localPath: effType === 'upload' ? effSource : effType === 'download' ? effTarget : undefined,
@@ -3581,6 +3642,9 @@ export function SftpPanel() {
             t.transferId === transferId
               ? {
                   ...t,
+                  serverId: t.serverId || eventServerId || queueTaskSnapshot?.serverId || '',
+                  sourcePath: t.sourcePath || eventSourcePath,
+                  targetPath: t.targetPath || eventTargetPath,
                   current: newCurrent,
                   total: newTotal,
                   // 目录任务一旦识别就固定为 count；后续子文件事件不能把它覆盖成 bytes，
@@ -3609,16 +3673,14 @@ export function SftpPanel() {
                     : (fileName && fileName !== (t.fileName || fileName))
                       ? (fileName.split(/[/\\]/).pop() || fileName)
                       : t.currentSubFile,
-                  // 状态保护：canceled/paused/failed/completed 已定型，不应被后续迟到事件覆盖
-                  // - canceled/failed：断点续传正确判断的前提
-                  // - paused：用户暂停后保留续传状态，避免迟到事件回退为 transferring
-                  // - completed：避免迟到进度事件把已完成记录回退为 transferring
+                  // 状态保护：canceled/paused/failed/completed 已定型，不应被后续迟到事件覆盖；
+                  // 但若统一队列（如工作台 TransferPanel）已重新发起续传，SFTP 记录应同步恢复为 transferring/completed。
                   status: t.status === 'canceled' as const
-                    ? 'canceled' as const
+                    ? (queueTaskSnapshot?.status === 'transferring' ? (done ? 'completed' as const : 'transferring' as const) : 'canceled' as const)
                     : t.status === 'paused' as const
-                    ? 'paused' as const
+                    ? (queueTaskSnapshot?.status === 'transferring' ? (done ? 'completed' as const : 'transferring' as const) : 'paused' as const)
                     : t.status === 'failed' as const
-                    ? 'failed' as const
+                    ? (queueTaskSnapshot?.status === 'transferring' ? (done ? 'completed' as const : 'transferring' as const) : 'failed' as const)
                     : t.status === 'completed' as const
                     ? 'completed' as const
                     : done ? 'completed' as const : 'transferring' as const,
@@ -3654,14 +3716,14 @@ export function SftpPanel() {
         const newItem: TransferRecordItem = {
           transferId,
           type: type as 'upload' | 'download' | 's2s',
-          // 捕获真实发起传输的服务器 ID，用于后续取消/恢复/清理临时文件时定位正确的服务器
-          serverId: pendingServerId || selectedServerIdRef.current || '',
-          // 失败结束信号可能 fileName 为空（预检即失败），用 pending 源路径推导文件名兜底
-          fileName: fileName || (pendingSource ? pendingSource.split(/[/\\]/).pop() || fileName : fileName),
+          // 捕获真实发起传输的服务器 ID（优先本地 pending，其次事件与统一队列），用于跨模块续传/清理
+          serverId: pendingServerId || eventServerId || queueTaskSnapshot?.serverId || selectedServerIdRef.current || '',
+          // 失败结束信号可能 fileName 为空（预检即失败），用 pending/事件 源路径推导文件名兜底
+          fileName: fileName || ((pendingSource ?? eventSourcePath) ? (pendingSource ?? eventSourcePath)!.split(/[/\\]/).pop() || fileName : fileName),
           // 新记录刚创建时还没有子文件事件到达，currentSubFile 留空
           currentSubFile: undefined,
-          sourcePath: pendingSource,
-          targetPath: pendingTarget,
+          sourcePath: pendingSource ?? eventSourcePath,
+          targetPath: pendingTarget ?? eventTargetPath,
           sourceServerName: pendingSourceServer,
           targetServerName: pendingTargetServer,
           current: effectiveCurrent ?? 0,
@@ -3872,6 +3934,12 @@ export function SftpPanel() {
     // 记录置为 partial（而不是 completed/failed），并把失败文件补进明细列表。
     const unsubscribeFailures = sshService.onTransferFailures((data) => {
       if (!mountedRef.current) return
+      if (
+        workspaceTransferIdsRef.current.has(data.transferId) ||
+        data.serverId?.startsWith('ws:')
+      ) {
+        return
+      }
       const failures = data.failures || []
       if (failures.length === 0) return
       setTransferRecords(prev => prev.map(t => t.transferId === data.transferId
@@ -4168,7 +4236,16 @@ export function SftpPanel() {
       directoryRateTrackerRef.current.delete(id)
       scheduledRunnersRef.current.delete(id)
     }
-    useTransferQueueStore.getState().clearCompleted()
+    const queueSftpCompleted = useTransferQueueStore
+      .getState()
+      .tasks.filter(
+        t =>
+          (t.source === 'sftp' || t.direction === 's2s' || t.serverId.startsWith('sftp:')) &&
+          (t.status === 'completed' || t.status === 'partial' || t.status === 'skipped'),
+      )
+      .map(t => t.id)
+    const idsToRemove = Array.from(new Set([...removed, ...queueSftpCompleted]))
+    useTransferQueueStore.getState().removeTasks(idsToRemove)
   }, [])
 
   const clearAllTransfers = useCallback(() => {
@@ -4183,6 +4260,12 @@ export function SftpPanel() {
         sshService.cleanupTmpFile(r.serverId, r.tmpPath, r.type === 'upload').catch(() => {})
       }
     }
+    const sftpTaskIds = new Set(currentRecords.map(r => r.transferId))
+    for (const t of useTransferQueueStore.getState().tasks) {
+      if (t.source === 'sftp' || t.direction === 's2s' || t.serverId.startsWith('sftp:')) {
+        sftpTaskIds.add(t.id)
+      }
+    }
     setTransferRecords([])
     setTransferChildren({})
     setExpandedTransfers(new Set())
@@ -4190,7 +4273,7 @@ export function SftpPanel() {
     transferTopNameRef.current.clear()
     directoryRateTrackerRef.current.clear()
     scheduledRunnersRef.current.clear()
-    useTransferQueueStore.getState().clearAll()
+    useTransferQueueStore.getState().removeTasks(Array.from(sftpTaskIds))
   }, [])
 
   useEffect(() => {
@@ -4212,7 +4295,15 @@ export function SftpPanel() {
       if (!detail?.action) return
       const { action, taskId } = detail
       if (action === 'clearCompleted') {
-        setTransferRecords(prev => prev.filter(t => t.status === 'transferring' || t.status === 'paused'))
+        setTransferRecords(prev =>
+          prev.filter(
+            t =>
+              t.status === 'transferring' ||
+              t.status === 'paused' ||
+              t.status === 'failed' ||
+              t.status === 'canceled',
+          ),
+        )
         return
       }
       if (!taskId) return
@@ -4339,6 +4430,7 @@ export function SftpPanel() {
    * 4. 立即清理临时文件（取消即清理，不再支持续传），resumable 始终为 false
    */
   const cancelTransfer = useCallback(async (transferId: string) => {
+    resumeEpochRef.current.set(transferId, (resumeEpochRef.current.get(transferId) ?? 0) + 1)
     // 先读取当前记录信息（用于清理临时文件），再乐观更新状态
     const record = transferRecordsRef.current.find(t => t.transferId === transferId)
     const tmpPath = record?.tmpPath
@@ -4389,6 +4481,7 @@ export function SftpPanel() {
    * 仅对单文件字节级传输有效（目录递归/归档传输不支持续传）
    */
   const pauseTransfer = useCallback(async (transferId: string) => {
+    resumeEpochRef.current.set(transferId, (resumeEpochRef.current.get(transferId) ?? 0) + 1)
     const record = transferRecordsRef.current.find(t => t.transferId === transferId)
     if (!record) return
     // 目录递归/归档传输无 tmpPath，不支持暂停续传，直接走取消逻辑
@@ -4430,16 +4523,43 @@ export function SftpPanel() {
   const resumeTransfer = useCallback(async (transferId: string) => {
     const record = transferRecordsRef.current.find(t => t.transferId === transferId)
     if (!record || !record.resumable) return
-    // 重启后 tmpPath 可能丢失（持久化数据不完整或临时文件已被清理），无法续传
-    // 此时提示用户并移除记录，避免用户反复点击无效的继续按钮
-    if (!record.tmpPath || !record.sourcePath || !record.targetPath) {
-      toastRef.current.error(tRef.current('sftp_resume_failed_tmp_missing'))
-      setTransferRecords(prev => prev.filter(t => t.transferId !== transferId))
-      useTransferQueueStore.getState().removeTask(transferId)
+    const queueFallback = useTransferQueueStore.getState().tasks.find(t => t.id === transferId)
+    const effectiveTmpPath = record.tmpPath || queueFallback?.tmpPath
+    const effectiveSourcePath =
+      record.sourcePath ||
+      (record.type === 'upload'
+        ? queueFallback?.localPath
+        : record.type === 'download'
+          ? queueFallback?.remotePath
+          : undefined)
+    const effectiveTargetPath =
+      record.targetPath ||
+      (record.type === 'upload'
+        ? queueFallback?.remotePath
+        : record.type === 'download'
+          ? queueFallback?.localPath
+          : undefined)
+    // 若缺少临时文件路径或路径上下文，提示具体原因而不误删用户正在查看的任务历史
+    if (!effectiveTmpPath || !effectiveSourcePath || !effectiveTargetPath) {
+      const errMsg = !effectiveTmpPath
+        ? tRef.current('sftp_resume_failed_tmp_missing')
+        : tRef.current('sftp_ui_resume_unsupported')
+      toastRef.current.error(errMsg)
+      setTransferRecords(prev => prev.map(t =>
+        t.transferId === transferId
+          ? { ...t, status: 'failed' as const, error: errMsg, resumable: false, completedAt: Date.now() }
+          : t
+      ))
+      useTransferQueueStore.getState().updateTask(transferId, {
+        status: 'failed',
+        error: errMsg,
+        speedBytesPerSec: 0,
+        etaSeconds: undefined,
+      })
       return
     }
     // 使用传输记录所属的 serverId，而非当前活跃 tab 的 serverId，避免跨服务器误操作
-    const sid = record.serverId || selectedServerIdRef.current
+    const sid = record.serverId || queueFallback?.serverId || selectedServerIdRef.current
     if (!sid) return
 
     // 乐观更新：标记为 transferring + resuming，重置 startTime 以正确计算续传耗时
@@ -4448,7 +4568,7 @@ export function SftpPanel() {
       serverId: sid,
       fileName: record.fileName,
       type: record.type,
-      tmpPath: record.tmpPath,
+      tmpPath: effectiveTmpPath,
       isUpload: record.type === 'upload',
     })
     useTransferQueueStore.getState().resumeTask(transferId)
@@ -4456,6 +4576,10 @@ export function SftpPanel() {
       t.transferId === transferId
         ? {
             ...t,
+            serverId: sid,
+            tmpPath: effectiveTmpPath,
+            sourcePath: effectiveSourcePath,
+            targetPath: effectiveTargetPath,
             status: 'transferring' as const,
             resumable: false,
             resuming: true,
@@ -4475,7 +4599,11 @@ export function SftpPanel() {
      * 保留 resumable：可能只是临时网络问题，用户可再次点击继续
      * 但若源文件被删除（无法恢复），resumable 也保留——用户下次点继续仍会失败，可手动清除
      */
+    const epoch = (resumeEpochRef.current.get(transferId) ?? 0) + 1
+    resumeEpochRef.current.set(transferId, epoch)
+
     const handleResumeFailure = (error: string) => {
+      if (resumeEpochRef.current.get(transferId) !== epoch) return
       sshService.unregisterActiveTransfer(transferId)
       useTransferQueueStore.getState().updateTask(transferId, {
         status: 'failed',
@@ -4507,9 +4635,9 @@ export function SftpPanel() {
         // 上传：sourcePath=本地路径，targetPath=远程路径，tmpPath=远程临时文件
         ? await sshService.resumeUpload(
             sid,
-            record.sourcePath,
-            record.targetPath,
-            record.tmpPath,
+            effectiveSourcePath,
+            effectiveTargetPath,
+            effectiveTmpPath,
             record.lastOffset,
             transferId,
             record.total,
@@ -4517,12 +4645,13 @@ export function SftpPanel() {
         // 下载：sourcePath=远程路径，targetPath=本地路径，tmpPath=本地临时文件
         : await sshService.resumeDownload(
             sid,
-            record.sourcePath,
-            record.targetPath,
-            record.tmpPath,
+            effectiveSourcePath,
+            effectiveTargetPath,
+            effectiveTmpPath,
             record.lastOffset,
             transferId,
           )
+      if (resumeEpochRef.current.get(transferId) !== epoch) return
       if (!res) {
         handleResumeFailure(t('sftp_resume_failed'))
       } else if (!res.success) {
@@ -6412,6 +6541,7 @@ export function SftpPanel() {
             : 'sftp'
     useTransferQueueStore.getState().enqueueTask({
       id: taskId,
+      source: 'sftp',
       protocol: resolvedProtocol,
       direction: params.direction,
       serverId: params.serverId,
@@ -7769,7 +7899,8 @@ export function SftpPanel() {
               {/* 本地头部导航 */}
 
           <div className="p-3 border-b flex-shrink-0 flex flex-col gap-2 bg-muted/5">
-            <div className="flex items-center gap-1.5 overflow-hidden">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-[1_1_14rem] min-w-[11.5rem]">
               <Button
                 variant="ghost"
                 size="icon"
@@ -7797,7 +7928,7 @@ export function SftpPanel() {
                     if (e.key === 'Enter') { e.preventDefault(); commitLocalPathEdit() }
                     else if (e.key === 'Escape') { e.preventDefault(); setLocalPathEditing(false) }
                   }}
-                  className="flex-1 h-7 px-2 text-xs font-mono bg-background border border-primary/50 focus-visible:ring-1 focus-visible:ring-primary rounded-md outline-none"
+                  className="flex-1 min-w-0 h-7 px-2 text-xs font-mono bg-background border border-primary/50 focus-visible:ring-1 focus-visible:ring-primary rounded-md outline-none"
                   placeholder={t('sftp_path_goto')}
                 />
               ) : (
@@ -7823,9 +7954,11 @@ export function SftpPanel() {
                 disabled={!localPath || localLoading}
                 t={t}
               />
+              </div>
 
+              <div className="flex items-center gap-1.5 flex-shrink-0 max-w-full">
               {/* 本地文件搜索（路径之后，刷新之前） */}
-              <div className="relative w-40 flex-shrink-0">
+              <div className="relative w-32 xl:w-40 min-w-0 flex-shrink">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground/60" />
                 <Input
                   type="text"
@@ -7890,6 +8023,7 @@ export function SftpPanel() {
               >
                 <RefreshCw className={cn("h-4 w-4", localLoading && "animate-spin")} />
               </Button>
+              </div>
              </div>
 
           </div>
@@ -7990,7 +8124,7 @@ export function SftpPanel() {
                   )}
 
                   {/* 本地滚动项 */}
-                  <ContextMenu>
+                  <ContextMenu modal={false}>
                     <ContextMenuTrigger asChild>
                       <div
                         ref={localListRef}
@@ -8012,6 +8146,11 @@ export function SftpPanel() {
                           const target = e.target as HTMLElement
                           if (target.closest('[data-drag-handle="true"]')) return
                           const row = target.closest('[data-file-row="local"]') as HTMLElement | null
+                          if (e.button === 2) {
+                            // Windows 习惯：右键按下先处理选中；菜单由 contextmenu（抬手）弹出
+                            if (!row) setSelectedLocalPaths(new Set())
+                            return
+                          }
                           const path = row?.dataset.filePath
                           // 点击在已选中的行/卡片上时交给多选拖拽，不启动框选！
                           if (path && selectedLocalPaths.has(path)) return
@@ -8492,6 +8631,15 @@ export function SftpPanel() {
                                   <span>{t('tm_copy')}</span>
                                   <ContextMenuShortcut>Ctrl+C</ContextMenuShortcut>
                                 </ContextMenuItem>
+                                <ContextMenuItem
+                                  disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'remote' || !selectedServerId}
+                                  onClick={() => pasteFilesFromClipboard('local')}
+                                >
+                                  <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
+                                  <span>{t('sftp_paste_here')}</span>
+                                  <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+                                </ContextMenuItem>
+                                <ContextMenuSeparator />
                                 {/* 左侧为远程服务器：归档下载（仅目录、单选、非 FTP/FTPS） */}
                                 {!isMulti && isLeftRemote && !isLeftServerFtp && leftRemoteFile && leftRemoteFile.isDirectory && (
                                   <ContextMenuSub>
@@ -8568,26 +8716,6 @@ export function SftpPanel() {
                                     </span>
                                   </ContextMenuItem>
                                 )}
-                                <ContextMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => {
-                                  // 左侧为远程：走远程删除（针对 leftServerId）
-                                  setDeleteSide(isLeftRemote ? 'remote' : 'local')
-                                  if (isLeftRemote) setDeleteServerId(leftServerId)
-                                  // 多选场景：收集所有选中路径（排除 '..'）
-                                  if (isMulti) {
-                                    const paths = Array.from(selectedLocalPaths).filter(p => !p.endsWith('/..') && p !== '..')
-                                    setDeleteMultiPaths(paths)
-                                    setDeleteTarget(localContextMenuFile)
-                                  } else {
-                                    setDeleteMultiPaths(null)
-                                    setDeleteTarget(localContextMenuFile)
-                                  }
-                                }}>
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  <span>{isMulti
-                                    ? t('sftp_delete_selected').replace('{n}', String(selectedLocalPaths.size))
-                                    : t('sftp_delete')}</span>
-                                  <ContextMenuShortcut>Del</ContextMenuShortcut>
-                                </ContextMenuItem>
                                 {/* 左侧为远程服务器：权限设置（仅单选，仅 Linux——Windows 无 POSIX 权限） */}
                                 {!isMulti && isLeftRemote && leftRemoteFile && servers.find(s => s.id === toBaseServerId(leftServerId))?.targetType !== 'windows' && (
                                   <ContextMenuItem onClick={() => handleOpenPermissions(leftRemoteFile, leftServerId)}>
@@ -8661,14 +8789,65 @@ export function SftpPanel() {
                           </ContextMenuItem>
                         </ContextMenuSubContent>
                       </ContextMenuSub>
-                      <ContextMenuItem
-                        disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'remote' || !selectedServerId}
-                        onClick={() => pasteFilesFromClipboard('local')}
-                      >
-                        <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
-                        <span>{t('sftp_paste_here')}</span>
-                        <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
-                      </ContextMenuItem>
+
+                      {!localContextMenuFile && (
+                        <>
+                          <ContextMenuItem
+                            disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'remote' || !selectedServerId}
+                            onClick={() => pasteFilesFromClipboard('local')}
+                          >
+                            <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>{t('sftp_paste_here')}</span>
+                            <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+                          </ContextMenuItem>
+                          <ContextMenuItem onClick={() => {
+                            if (leftBookmarks.includes(localPath)) {
+                              handleRemoveLeftBookmark(localPath)
+                            } else {
+                              handleAddLeftBookmark(localPath)
+                            }
+                          }}>
+                            <Bookmark className={cn(
+                              "mr-2 h-4 w-4",
+                              leftBookmarks.includes(localPath)
+                                ? "fill-amber-500 text-amber-500"
+                                : "text-muted-foreground"
+                            )} />
+                            <span>
+                              {leftBookmarks.includes(localPath)
+                                ? t('sftp_remove_current_bookmark')
+                                : t('sftp_add_bookmark')}
+                            </span>
+                          </ContextMenuItem>
+                        </>
+                      )}
+
+                      {localContextMenuFile && localContextMenuFile.name !== '..' && (() => {
+                        const isMulti = selectedLocalPaths.size > 1 && selectedLocalPaths.has(localContextMenuFile.path)
+                        return (
+                          <>
+                            <ContextMenuSeparator />
+                            <ContextMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => {
+                              setDeleteSide(isLeftRemote ? 'remote' : 'local')
+                              if (isLeftRemote) setDeleteServerId(leftServerId)
+                              if (isMulti) {
+                                const paths = Array.from(selectedLocalPaths).filter(p => !p.endsWith('/..') && p !== '..')
+                                setDeleteMultiPaths(paths)
+                                setDeleteTarget(localContextMenuFile)
+                              } else {
+                                setDeleteMultiPaths(null)
+                                setDeleteTarget(localContextMenuFile)
+                              }
+                            }}>
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              <span>{isMulti
+                                ? t('sftp_delete_selected').replace('{n}', String(selectedLocalPaths.size))
+                                : t('sftp_delete')}</span>
+                              <ContextMenuShortcut>Del</ContextMenuShortcut>
+                            </ContextMenuItem>
+                          </>
+                        )
+                      })()}
                     </ContextMenuContent>
                   </ContextMenu>
                 </div>
@@ -9052,7 +9231,8 @@ export function SftpPanel() {
                     })}
                   </div>
                 )}
-                <div className="flex items-center gap-1.5 overflow-hidden">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-[1_1_14rem] min-w-[11.5rem]">
 
                   <Button
                     variant="ghost"
@@ -9085,7 +9265,7 @@ export function SftpPanel() {
                         if (e.key === 'Enter') { e.preventDefault(); commitRemotePathEdit() }
                         else if (e.key === 'Escape') { e.preventDefault(); setRemotePathEditing(false) }
                       }}
-                      className="flex-1 h-7 px-2 text-xs font-mono bg-background border border-primary/50 focus-visible:ring-1 focus-visible:ring-primary rounded-md outline-none"
+                      className="flex-1 min-w-0 h-7 px-2 text-xs font-mono bg-background border border-primary/50 focus-visible:ring-1 focus-visible:ring-primary rounded-md outline-none"
                       placeholder={t('sftp_path_goto')}
                     />
                   ) : (
@@ -9122,9 +9302,11 @@ export function SftpPanel() {
                     disabled={!selectedServerId || !remotePath || remoteLoading}
                     t={t}
                   />
+                  </div>
 
+                  <div className="flex items-center gap-1.5 flex-shrink-0 max-w-full">
                   {/* 文件搜索（路径之后，刷新之前） */}
-                  <div className={cn("relative w-40 flex-shrink-0", searchMode === 'recursive' && "z-30")}>
+                  <div className={cn("relative w-32 xl:w-40 min-w-0 flex-shrink", searchMode === 'recursive' && "z-30")}>
                     <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground/60" />
                     <Input
                       type="text"
@@ -9190,7 +9372,7 @@ export function SftpPanel() {
                     )}
                     {/* 递归搜索结果浮层 */}
                     {searchMode === 'recursive' && (
-                      <div className="absolute top-full left-0 right-0 mt-1 z-popup bg-popover border border-slate-200/90 dark:border-white/15 rounded-md shadow-xl max-h-72 overflow-y-auto">
+                      <div className="absolute top-full right-0 w-72 max-w-[calc(100vw-2rem)] mt-1 z-popup bg-popover text-popover-foreground border border-border/60 rounded-md shadow-xl max-h-72 overflow-y-auto">
                         {recursiveSearching && (
                           <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -9291,6 +9473,7 @@ export function SftpPanel() {
                   >
                     <RefreshCw className={cn("h-4 w-4", remoteLoading && "animate-spin")} />
                   </Button>
+                  </div>
 
                 </div>
 
@@ -9483,7 +9666,7 @@ export function SftpPanel() {
                     )}
 
                     {/* 滚动区 */}
-                    <ContextMenu>
+                    <ContextMenu modal={false}>
                     <ContextMenuTrigger asChild>
                       <div
                         ref={remoteListRef}
@@ -9505,6 +9688,11 @@ export function SftpPanel() {
                           const target = e.target as HTMLElement
                           if (target.closest('[data-drag-handle="true"]')) return
                           const row = target.closest('[data-file-row="remote"]') as HTMLElement | null
+                          if (e.button === 2) {
+                            // Windows 习惯：右键按下先处理选中；菜单由 contextmenu（抬手）弹出
+                            if (!row) setSelectedRemotePaths(new Set())
+                            return
+                          }
                           const path = row?.dataset.filePath
                           // 点击在已选中的行/卡片上时交给多选拖拽，不启动框选！
                           if (path && selectedRemotePaths.has(path)) return
@@ -9877,6 +10065,15 @@ export function SftpPanel() {
                                   <span>{t('tm_copy')}</span>
                                   <ContextMenuShortcut>Ctrl+C</ContextMenuShortcut>
                                 </ContextMenuItem>
+                                <ContextMenuItem
+                                  disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'local'}
+                                  onClick={() => pasteFilesFromClipboard('remote')}
+                                >
+                                  <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
+                                  <span>{t('sftp_paste_here')}</span>
+                                  <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+                                </ContextMenuItem>
+                                <ContextMenuSeparator />
                                 {!isMulti && !isSelectedServerFtp && remoteContextMenuFile.isDirectory && (
                                   <ContextMenuSub>
                                     <ContextMenuSubTrigger>
@@ -9951,25 +10148,6 @@ export function SftpPanel() {
                                     </span>
                                   </ContextMenuItem>
                                 )}
-                                <ContextMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => {
-                                  setDeleteSide('remote')
-                                  setDeleteServerId(selectedServerId)
-                                  // 多选场景：收集所有选中路径（排除 '..'）
-                                  if (isMulti) {
-                                    const paths = Array.from(selectedRemotePaths).filter(p => !p.endsWith('/..') && p !== '..')
-                                    setDeleteMultiPaths(paths)
-                                    setDeleteTarget(remoteContextMenuFile)
-                                  } else {
-                                    setDeleteMultiPaths(null)
-                                    setDeleteTarget(remoteContextMenuFile)
-                                  }
-                                }}>
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  <span>{isMulti
-                                    ? t('sftp_delete_selected').replace('{n}', String(selectedRemotePaths.size))
-                                    : t('sftp_delete')}</span>
-                                  <ContextMenuShortcut>Del</ContextMenuShortcut>
-                                </ContextMenuItem>
                                 {!isMulti && connectedServer?.targetType !== 'windows' && (
                                   <ContextMenuItem onClick={() => handleOpenPermissions(remoteContextMenuFile)}>
                                     <Shield className="mr-2 h-4 w-4 text-muted-foreground" />
@@ -10041,14 +10219,65 @@ export function SftpPanel() {
                           </ContextMenuItem>
                         </ContextMenuSubContent>
                       </ContextMenuSub>
-                      <ContextMenuItem
-                        disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'local'}
-                        onClick={() => pasteFilesFromClipboard('remote')}
-                      >
-                        <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
-                        <span>{t('sftp_paste_here')}</span>
-                        <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
-                      </ContextMenuItem>
+
+                      {!remoteContextMenuFile && (
+                        <>
+                          <ContextMenuItem
+                            disabled={!fileClipboardRef.current || fileClipboardRef.current.sourceSide !== 'local'}
+                            onClick={() => pasteFilesFromClipboard('remote')}
+                          >
+                            <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>{t('sftp_paste_here')}</span>
+                            <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+                          </ContextMenuItem>
+                          <ContextMenuItem onClick={() => {
+                            if (remoteBookmarks.includes(remotePath)) {
+                              handleRemoveRemoteBookmark(remotePath)
+                            } else {
+                              handleAddRemoteBookmark(remotePath)
+                            }
+                          }}>
+                            <Bookmark className={cn(
+                              "mr-2 h-4 w-4",
+                              remoteBookmarks.includes(remotePath)
+                                ? "fill-amber-500 text-amber-500"
+                                : "text-muted-foreground"
+                            )} />
+                            <span>
+                              {remoteBookmarks.includes(remotePath)
+                                ? t('sftp_remove_current_bookmark')
+                                : t('sftp_add_bookmark')}
+                            </span>
+                          </ContextMenuItem>
+                        </>
+                      )}
+
+                      {remoteContextMenuFile && remoteContextMenuFile.name !== '..' && (() => {
+                        const isMulti = selectedRemotePaths.size > 1 && selectedRemotePaths.has(remoteContextMenuFile.path)
+                        return (
+                          <>
+                            <ContextMenuSeparator />
+                            <ContextMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => {
+                              setDeleteSide('remote')
+                              setDeleteServerId(selectedServerId)
+                              if (isMulti) {
+                                const paths = Array.from(selectedRemotePaths).filter(p => !p.endsWith('/..') && p !== '..')
+                                setDeleteMultiPaths(paths)
+                                setDeleteTarget(remoteContextMenuFile)
+                              } else {
+                                setDeleteMultiPaths(null)
+                                setDeleteTarget(remoteContextMenuFile)
+                              }
+                            }}>
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              <span>{isMulti
+                                ? t('sftp_delete_selected').replace('{n}', String(selectedRemotePaths.size))
+                                : t('sftp_delete')}</span>
+                              <ContextMenuShortcut>Del</ContextMenuShortcut>
+                            </ContextMenuItem>
+                          </>
+                        )
+                      })()}
                     </ContextMenuContent>
                   </ContextMenu>
                   </div>
@@ -10458,18 +10687,28 @@ export function SftpPanel() {
                           </div>
                         </td>
                         <td className="h-10 max-w-0 overflow-hidden px-2 py-1.5" title={task.fileName}>
-                          <div className="flex h-5 min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">
+                          <div className="flex h-5 min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap group/tx">
                             <span className="min-w-0 truncate font-medium">{task.fileName}</span>
                             <button
                               type="button"
                               onClick={() => useTransferQueueStore.getState().setPriority(task.id, nextTransferPriority(task.priority))}
-                              title={t('tx_priority_toggle_hint')}
+                              title={`${t('tx_priority_toggle_hint')}: ${t(priorityLabelKey(task.priority))}`}
+                              aria-label={`${t('tx_priority_toggle_hint')}: ${t(priorityLabelKey(task.priority))}`}
                               className={cn(
-                                'shrink-0 rounded border px-1 py-0 text-[9px] leading-4 cursor-pointer transition-colors',
-                                priorityBadgeClass(task.priority),
+                                'shrink-0 inline-flex items-center gap-0.5 cursor-pointer transition-colors',
+                                task.priority === 'normal'
+                                  ? 'rounded p-0.5 text-muted-foreground/65 hover:bg-accent hover:text-foreground'
+                                  : cn('rounded border px-1 py-0 text-[9px] leading-4', priorityBadgeClass(task.priority)),
                               )}
                             >
-                              {t(priorityLabelKey(task.priority))}
+                              {task.priority === 'normal' ? (
+                                <ArrowUpDown className="h-3 w-3" />
+                              ) : (
+                                <>
+                                  {task.priority === 'high' ? <ArrowUp className="h-2.5 w-2.5" /> : <ArrowDown className="h-2.5 w-2.5" />}
+                                  <span>{t(priorityLabelKey(task.priority))}</span>
+                                </>
+                              )}
                             </button>
                           </div>
                         </td>
@@ -10628,7 +10867,7 @@ export function SftpPanel() {
                         }}
                         // 固定行高：实时子文件名、进度数字变化时不得重新撑高/压缩表格行。可展开时支持点击整行展开/收起
                         className={cn(
-                          "h-10 border-b border-border/20 align-middle transition-colors",
+                          "group/tx h-10 border-b border-border/20 align-middle transition-colors",
                           isExpandable ? "cursor-pointer hover:bg-muted/40" : "hover:bg-muted/20",
                           isExpanded && "bg-muted/25"
                         )}
@@ -10668,13 +10907,26 @@ export function SftpPanel() {
                                   e.stopPropagation()
                                   useTransferQueueStore.getState().setPriority(item.transferId, nextTransferPriority(itemPriority))
                                 }}
-                                title={t('tx_priority_toggle_hint')}
+                                title={`${t('tx_priority_toggle_hint')}: ${t(priorityLabelKey(itemPriority))}`}
+                                aria-label={`${t('tx_priority_toggle_hint')}: ${t(priorityLabelKey(itemPriority))}`}
                                 className={cn(
-                                  'shrink-0 rounded border px-1 py-0 text-[9px] leading-4 cursor-pointer transition-colors',
-                                  priorityBadgeClass(itemPriority),
+                                  'shrink-0 inline-flex items-center gap-0.5 cursor-pointer transition-all',
+                                  itemPriority === 'normal'
+                                    ? cn(
+                                        'rounded p-0.5 text-muted-foreground/65 hover:bg-accent hover:text-foreground',
+                                        item.status === 'transferring' ? 'opacity-0 group-hover/tx:opacity-100 focus-visible:opacity-100' : 'opacity-75 hover:opacity-100',
+                                      )
+                                    : cn('rounded border px-1 py-0 text-[9px] leading-4', priorityBadgeClass(itemPriority)),
                                 )}
                               >
-                                {t(priorityLabelKey(itemPriority))}
+                                {itemPriority === 'normal' ? (
+                                  <ArrowUpDown className="h-3 w-3" />
+                                ) : (
+                                  <>
+                                    {itemPriority === 'high' ? <ArrowUp className="h-2.5 w-2.5" /> : <ArrowDown className="h-2.5 w-2.5" />}
+                                    <span>{t(priorityLabelKey(itemPriority))}</span>
+                                  </>
+                                )}
                               </button>
                             )}
                           </div>
@@ -11005,9 +11257,31 @@ export function SftpPanel() {
           const ext = getFileExt(viewer.fileName)
           const isEditable = !isHexMode && (viewer.kind === 'text' || (viewer.kind === 'spreadsheet' && (ext === 'csv' || ext === 'tsv')))
           const isJson = !isHexMode && ext === 'json'
-          if (!isEditable && !isJson && !(isHexMode && viewer.serverId)) return null
+          const isMarkdown = ext === 'md' || ext === 'markdown'
+          const isHtml = HTML_EXT_SET.has(ext)
+          const isUniversalRender =
+            !isHexMode &&
+            !viewer.loading &&
+            !viewer.error &&
+            (viewer.kind === 'universal' ||
+              viewer.kind === 'docx' ||
+              viewer.kind === 'legacy_doc' ||
+              (viewer.kind === 'spreadsheet' && viewer.mode === 'preview') ||
+              viewer.kind === 'image' ||
+              viewer.kind === 'pdf' ||
+              viewer.kind === 'video' ||
+              viewer.kind === 'audio' ||
+              (viewer.mode !== 'edit' && !isMarkdown && !isHtml))
+          if (!isEditable && !isJson && !isUniversalRender && !(isHexMode && viewer.serverId)) return null
           return (
             <div className="flex flex-wrap items-center justify-end gap-1.5">
+              {/* 预览 / Hex 切换（置于顶部标题栏，消除独立多余工具条） */}
+              {isUniversalRender && (
+                <ViewerModeSwitch
+                  mode={viewerUniversalMode}
+                  onChange={setViewerUniversalMode}
+                />
+              )}
               {/* 编码选择（Notepad++ 式：手动切换重新打开）+ 换行符徽标 */}
               {isEditable && viewer.side === 'remote' && !viewer.loading && !viewer.error && (
                 <>
@@ -11150,6 +11424,7 @@ export function SftpPanel() {
               data={viewerHexSource.data}
               fileName={viewer.fileName}
               initialMode="hex"
+              hideModeSwitcher
               totalSize={viewerHexSource.totalSize}
               onLoadRange={viewerHexSource.onLoadRange}
               className="h-full"
@@ -11161,6 +11436,9 @@ export function SftpPanel() {
             <UniversalFileViewer
               data={viewer.rawBytes || viewer.mediaSrc}
               fileName={viewer.fileName}
+              mode={viewerUniversalMode}
+              onModeChange={setViewerUniversalMode}
+              hideModeSwitcher
               className="h-full"
               onError={(err) => setViewer(v => ({ ...v, error: err.message }))}
             />
@@ -11192,6 +11470,9 @@ export function SftpPanel() {
             <UniversalFileViewer
               data={viewer.content || viewer.rawBytes || viewer.mediaSrc}
               fileName={viewer.fileName}
+              mode={viewerUniversalMode}
+              onModeChange={setViewerUniversalMode}
+              hideModeSwitcher
               className="h-full"
               onError={(err) => setViewer(v => ({ ...v, error: err.message }))}
             />

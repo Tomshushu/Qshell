@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, memo } from 'react'
+import { useState, useMemo, useCallback, useEffect, useRef, memo } from 'react'
 import { ChevronDown, ChevronRight, Folder, FolderPlus, FolderTree, History, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import {
@@ -18,7 +18,17 @@ import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/i18n'
 import { playSound, SoundType } from '@/lib/sound'
 import { cn } from '@/lib/utils'
-import { SERVER_DRAG_MIME, collectSubtreeIds, buildGroupTree, buildGroupPathMap, HOST_GROUP_ID, type GroupTreeNode } from '@/lib/server-groups'
+import {
+  SERVER_DRAG_MIME,
+  collectSubtreeIds,
+  buildGroupTree,
+  buildGroupPathMap,
+  HOST_GROUP_ID,
+  loadCollapsedGroupIds,
+  saveCollapsedGroupIds,
+  collectAncestorGroupIds,
+  type GroupTreeNode,
+} from '@/lib/server-groups'
 import { GroupTreePicker } from '@/components/ui/group-tree-picker'
 import type { ServerGroup } from '@/types'
 
@@ -87,8 +97,57 @@ export const ServerGroupTree = memo(function ServerGroupTree({
   const { toast } = useToast()
   const { servers, serverGroups, addServerGroup, updateServerGroup, deleteServerGroup, updateServer } = useAppStore()
 
-  // 展开状态（默认全部展开；记录的是"被折叠"的分组 ID）
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set())
+  // 展开状态（默认全部展开；记录并持久化"被折叠"的分组 ID）
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => loadCollapsedGroupIds())
+  const treeScrollRef = useRef<HTMLDivElement>(null)
+  const didInitialScrollRef = useRef(false)
+
+  useEffect(() => {
+    saveCollapsedGroupIds(collapsedIds)
+  }, [collapsedIds])
+
+  // 若恢复选中的分组位于被折叠的父分组下，自动展开其祖先并确保该分组可见
+  useEffect(() => {
+    if (!selectedGroupId || selectedGroupId === 'favorites' || selectedGroupId === 'recent') return
+    if (serverGroups.length === 0) return
+    const ancestors = collectAncestorGroupIds(serverGroups, selectedGroupId)
+    if (ancestors.size > 0) {
+      setCollapsedIds((prev) => {
+        let changed = false
+        for (const aid of ancestors) {
+          if (prev.has(aid)) {
+            changed = true
+            break
+          }
+        }
+        if (!changed) return prev
+        const next = new Set(prev)
+        for (const aid of ancestors) next.delete(aid)
+        return next
+      })
+    }
+  }, [selectedGroupId, serverGroups])
+
+  // 启动恢复分组后仅首次将其滚动到可视区域内，避免后续手动点击触发多余滚动；
+  // 若其祖先刚从折叠态展开，等待子行真正挂载后再标记完成并滚动。
+  useEffect(() => {
+    if (didInitialScrollRef.current) return
+    if (!selectedGroupId) return
+    const isCustomGroup = selectedGroupId !== 'favorites' && selectedGroupId !== 'recent'
+    if (isCustomGroup && serverGroups.length === 0) return
+    if (isCustomGroup && !serverGroups.some((g) => g.id === selectedGroupId)) {
+      didInitialScrollRef.current = true
+      return
+    }
+    const container = treeScrollRef.current
+    if (!container) return
+    const row = Array.from(container.querySelectorAll<HTMLElement>('[data-group-id]')).find(
+      (el) => el.dataset.groupId === selectedGroupId,
+    )
+    if (!row) return
+    didInitialScrollRef.current = true
+    row.scrollIntoView?.({ block: 'nearest' })
+  }, [selectedGroupId, serverGroups, collapsedIds])
   // 行内编辑状态：{ mode: 'rename' | 'create', groupId, value }
   const [editing, setEditing] = useState<{ mode: 'rename' | 'create'; groupId: string | null; value: string } | null>(null)
   // 删除确认
@@ -328,6 +387,7 @@ export const ServerGroupTree = memo(function ServerGroupTree({
         <ContextMenu open={openMenuId === group.id} onOpenChange={(o) => setOpenMenuId(o ? group.id : null)}>
           <ContextMenuTrigger asChild>
             <div
+              data-group-id={group.id}
               className={cn(
                 'w-full flex items-center gap-1 h-6 pl-1 pr-1.5 rounded-md text-[11px] transition-colors duration-150 group/row cursor-pointer select-none',
                 isSelected
@@ -523,7 +583,7 @@ export const ServerGroupTree = memo(function ServerGroupTree({
       </div>
 
       {/* 分组树（含默认分组根项于底部，互相独立、单选生效）*/}
-      <div className="flex-1 min-h-0 overflow-y-auto px-1.5 pb-1">
+      <div ref={treeScrollRef} className="flex-1 min-h-0 overflow-y-auto px-1.5 pb-1">
         {tree.length > 0 ? (
           tree.map((node) => renderNode(node))
         ) : (

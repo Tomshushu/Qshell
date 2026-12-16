@@ -92,7 +92,7 @@ export function DeviceTypeFilterPopover({ value, onChange }: DeviceTypeFilterPop
           ref={panelRef}
           style={{ left: pos.left, top: pos.top, maxHeight: pos.maxHeight }}
           className={cn(
-            'fixed z-popup w-52 overflow-y-auto rounded-xl border border-slate-200/90 dark:border-white/15 bg-white/98 dark:bg-zinc-950/98 backdrop-blur-2xl shadow-xl p-1.5 space-y-0.5 animate-in fade-in-0 zoom-in-95 duration-150',
+            'fixed z-popup w-52 overflow-y-auto rounded-xl border border-border/60 bg-popover/98 text-popover-foreground backdrop-blur-2xl shadow-xl p-1.5 space-y-0.5 animate-in fade-in-0 zoom-in-95 duration-150',
             pos.placeBelow ? 'origin-top' : 'origin-bottom',
             isAnime && 'border-pink-300/60 shadow-[0_8px_28px_rgba(255,107,161,0.18)]',
           )}

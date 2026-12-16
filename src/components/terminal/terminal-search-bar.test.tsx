@@ -63,7 +63,32 @@ describe("TerminalSearchBar Dual-Focus & Enter Key Separation", () => {
 
     const input = screen.getByDisplayValue("error");
     expect(input).toBeDefined();
-    expect(screen.getByText("1/5")).toBeDefined();
+    expect(screen.getByText("第1项，共5项")).toBeDefined();
+  });
+
+  it("shows 无结果 when the search text is empty", () => {
+    render(
+      <I18nProvider>
+        <TerminalSearchBar
+          open={true}
+          searchText=""
+          onSearchTextChange={vi.fn()}
+          searchState={{ ...defaultSearchState, resultCount: 0 }}
+          searchRegex={false}
+          onToggleRegex={vi.fn()}
+          searchCaseSensitive={false}
+          onToggleCaseSensitive={vi.fn()}
+          searchWholeWord={false}
+          onToggleWholeWord={vi.fn()}
+          onKeyDown={vi.fn()}
+          onFindPrev={vi.fn()}
+          onFindNext={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText("无结果")).toBeDefined();
   });
 
   it("triggers onFindNext and prevents default/propagation on Enter key", () => {

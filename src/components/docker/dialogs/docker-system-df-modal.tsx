@@ -25,8 +25,8 @@ export function DockerSystemDfModal({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent showCloseButton={false} className="w-[90vw] max-w-2xl p-0 gap-0 overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border/60">
+      <DialogContent showCloseButton={false} className="w-[90vw] max-w-2xl max-h-[calc(100vh-2rem)] flex flex-col p-0 gap-0 overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between px-4 py-3 border-b border-border/60">
           <div className="flex items-center gap-2">
             <HardDrive className="h-4 w-4 text-primary" />
             <span className="font-medium text-sm">{t("dk_df_title")}</span>
@@ -38,7 +38,7 @@ export function DockerSystemDfModal({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-auto p-4">
+        <div className="flex-1 min-h-0 overflow-auto p-4">
           {dfModal.loading ? (
             <ListSkeleton rows={4} />
           ) : (
@@ -89,7 +89,7 @@ export function DockerSystemDfModal({
             </div>
           )}
         </div>
-        <div className="flex items-center justify-between px-4 py-3 border-t border-border/60">
+        <div className="flex shrink-0 items-center justify-between px-4 py-3 border-t border-border/60">
           <span className="text-[11px] text-muted-foreground">{t("dk_df_hint")}</span>
           <Button
             variant="destructive"

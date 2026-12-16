@@ -195,13 +195,13 @@ export function DockerContainerDetailModal({
               {tab.label}
             </button>
           ))}
-          <div className="ml-auto flex items-center gap-2 min-w-0 flex-shrink-0">
+          <div className="ml-auto flex items-center gap-2 min-w-0">
             {onDiagnose && parseContainerExitCode(modal.container.status, modal.container.state).isAbnormal && (
               <button
                 type="button"
                 data-testid="btn-diagnose-modal-container"
                 onClick={() => onDiagnose(modal.container)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 dark:text-rose-400 border border-rose-500/25 transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 select-none"
+                className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 dark:text-rose-400 border border-rose-500/25 transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 select-none"
                 title={t("dk_ai_diagnose_tooltip") || "AI 异常退出归因诊断"}
               >
                 <Sparkles className="h-3 w-3 animate-pulse text-rose-500" />
@@ -209,11 +209,11 @@ export function DockerContainerDetailModal({
               </button>
             )}
             <span
-              className="flex items-center gap-1.5 min-w-0 flex-shrink-0"
+              className="flex items-center gap-1.5 min-w-0"
               title={modal.container.name}
             >
               <Container className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-              <span className="text-[11px] text-muted-foreground truncate">
+              <span className="text-[11px] text-muted-foreground truncate max-w-[180px]">
                 {modal.container.name}
               </span>
             </span>
@@ -224,9 +224,9 @@ export function DockerContainerDetailModal({
         {modal.type === "logs" && (
           <>
             <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 gap-4 flex-wrap">
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <FileText className="h-4 w-4 text-primary" />
-                <span className="font-medium text-sm">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <FileText className="h-4 w-4 shrink-0 text-primary" />
+                <span className="min-w-0 truncate font-medium text-sm" title={`${t("dk_container_logs")} - ${modal.container.name}`}>
                   {t("dk_container_logs")} - {modal.container.name}
                 </span>
                 {logsLoading && (

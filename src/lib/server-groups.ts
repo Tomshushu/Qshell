@@ -158,16 +158,90 @@ export function resolveServerGroupDisplay(
   }
 }
 
-/**
- * 仅在混排视图（全部主机、收藏、最近、或存在子分组的父节点）中在卡片第二行弱化展示末级分组名；
- * 已经点进末级叶子分组时全屏属于同一分支，隐藏以保持卡片简洁。
- */
-export function shouldShowCardGroupBadge(
-  groups: readonly ServerGroup[],
-  selectedGroupId: string | null,
-): boolean {
-  if (!selectedGroupId || selectedGroupId === 'favorites' || selectedGroupId === 'recent') {
-    return true
+export const SELECTED_GROUP_STORAGE_KEY = 'qshell.dashboard.selectedGroupId'
+export const COLLAPSED_GROUPS_STORAGE_KEY = 'qshell.dashboard.collapsedGroupIds'
+
+/** 从 localStorage 读取上次退出时选中的服务器分组 ID */
+export function loadSavedSelectedGroupId(): string | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null
+  try {
+    const raw = localStorage.getItem(SELECTED_GROUP_STORAGE_KEY)
+    const trimmed = raw?.trim()
+    return trimmed ? trimmed : null
+  } catch {
+    return null
   }
-  return groups.some((g) => g.parentId === selectedGroupId)
+}
+
+/** 持久化当前选中的服务器分组 ID 到 localStorage */
+export function saveSelectedGroupId(groupId: string | null): void {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    const trimmed = groupId?.trim()
+    if (trimmed) {
+      localStorage.setItem(SELECTED_GROUP_STORAGE_KEY, trimmed)
+    } else {
+      localStorage.removeItem(SELECTED_GROUP_STORAGE_KEY)
+    }
+  } catch {
+    /* 忽略 localStorage 不可用 */
+  }
+}
+
+/** 从 localStorage 读取被折叠的分组 ID 集合 */
+export function loadCollapsedGroupIds(): Set<string> {
+  if (typeof window === 'undefined' || !window.localStorage) return new Set()
+  try {
+    const raw = localStorage.getItem(COLLAPSED_GROUPS_STORAGE_KEY)
+    if (!raw) return new Set()
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return new Set()
+    return new Set(parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0))
+  } catch {
+    return new Set()
+  }
+}
+
+/** 持久化被折叠的分组 ID 集合到 localStorage */
+export function saveCollapsedGroupIds(collapsedIds: ReadonlySet<string>): void {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    if (collapsedIds.size === 0) {
+      localStorage.removeItem(COLLAPSED_GROUPS_STORAGE_KEY)
+    } else {
+      localStorage.setItem(COLLAPSED_GROUPS_STORAGE_KEY, JSON.stringify(Array.from(collapsedIds)))
+    }
+  } catch {
+    /* 忽略 localStorage 不可用 */
+  }
+}
+
+/** 收集指定分组的所有祖先分组 ID（不含自身，带环保护） */
+export function collectAncestorGroupIds(groups: ServerGroup[], groupId: string | null): Set<string> {
+  const ancestors = new Set<string>()
+  if (!groupId || groupId === 'favorites' || groupId === 'recent') return ancestors
+  const byId = new Map(groups.map((g) => [g.id, g]))
+  let current = byId.get(groupId)?.parentId ?? null
+  while (current && !ancestors.has(current)) {
+    ancestors.add(current)
+    current = byId.get(current)?.parentId ?? null
+  }
+  return ancestors
+}
+
+/**
+ * 校验恢复的选中分组 ID：
+ * - 'favorites' / 'recent' 为内建根筛选，始终保留；
+ * - 分组列表尚未加载完成（!groupsLoaded 且 groups 为空）时暂留待校验；
+ * - 分组列表就绪后，若对应分组已被删除则安全回退到 null（全部）。
+ */
+export function resolveRestoredSelectedGroupId(
+  selectedGroupId: string | null,
+  groups: ServerGroup[],
+  groupsLoaded: boolean,
+): string | null {
+  if (!selectedGroupId) return null
+  if (selectedGroupId === 'favorites' || selectedGroupId === 'recent') return selectedGroupId
+  if (!groupsLoaded && groups.length === 0) return selectedGroupId
+  return groups.some((g) => g.id === selectedGroupId) ? selectedGroupId : null
 }

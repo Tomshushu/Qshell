@@ -1,8 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Upload,
   Download,
@@ -12,6 +11,8 @@ import {
   AlertTriangle,
   X,
   ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
   Trash2,
   Pause,
   Play,
@@ -20,13 +21,15 @@ import {
   Filter,
 } from 'lucide-react'
 import { sshService } from '@/services/ssh-service'
+import { toBaseServerId } from '@/components/sftp/sftp-utils'
 import {
   acquireTransferQueueListeners,
   useTransferQueueStore,
+  type UnifiedTransferDirection,
   type UnifiedTransferPriority,
+  type UnifiedTransferSource,
   type UnifiedTransferTask,
 } from '@/store/transfer-queue-store'
-import { QshellLoader } from '@/components/ui/qshell-loader'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n'
 
@@ -62,22 +65,51 @@ const NEXT_PRIORITY: Record<UnifiedTransferPriority, UnifiedTransferPriority> = 
   low: 'normal',
 }
 
+export function matchesWorkspaceTransferScope(
+  task: Pick<UnifiedTransferTask, 'source' | 'serverId' | 'direction'>,
+  scopeServerId?: string,
+): boolean {
+  if (!scopeServerId) return true
+  if (
+    task.source === 'sftp' ||
+    task.direction === 's2s' ||
+    task.serverId.startsWith('sftp:')
+  ) {
+    return false
+  }
+  if (!task.serverId) return false
+  if (task.serverId === scopeServerId) return true
+  if (task.serverId.startsWith('ws:') && scopeServerId.startsWith('ws:')) {
+    return false
+  }
+  return toBaseServerId(task.serverId) === toBaseServerId(scopeServerId)
+}
+
 /** 跨挂载周期记录已处理的新任务通知序号（-1 表示尚未初始化），避免面板卸载期间的通知丢失 */
 let lastHandledIncomingSeq = -1;
 
-export function TransferPanel() {
+export function TransferPanel({ serverId }: { serverId?: string } = {}) {
   const { t } = useTranslation()
   const tasks = useTransferQueueStore((s) => s.tasks)
   const incomingSeq = useTransferQueueStore((s) => s._incomingSeq)
   const incomingDirection = useTransferQueueStore((s) => s._incomingDirection)
+  const incomingSource = useTransferQueueStore((s) => s._incomingSource)
+  const incomingServerId = useTransferQueueStore((s) => s._incomingServerId)
+  const incomingNotices = useTransferQueueStore((s) => s._incomingNotices)
   const setPriority = useTransferQueueStore((s) => s.setPriority)
   const pauseTask = useTransferQueueStore((s) => s.pauseTask)
   const resumeTask = useTransferQueueStore((s) => s.resumeTask)
   const updateTask = useTransferQueueStore((s) => s.updateTask)
   const cancelTask = useTransferQueueStore((s) => s.cancelTask)
   const removeTask = useTransferQueueStore((s) => s.removeTask)
+  const removeTasks = useTransferQueueStore((s) => s.removeTasks)
   const clearCompleted = useTransferQueueStore((s) => s.clearCompleted)
   const clearAll = useTransferQueueStore((s) => s.clearAll)
+
+  const scopedTasks = useMemo(
+    () => tasks.filter((item) => matchesWorkspaceTransferScope(item, serverId)),
+    [tasks, serverId],
+  )
 
   const [isOpen, setIsOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<TabType>('upload')
@@ -85,13 +117,15 @@ export function TransferPanel() {
   // 用模块级变量记录已处理的 seq：TransferPanel 仅在文件面板打开时挂载，
   // 若用组件内 ref 初始化快照，挂载前产生的新任务通知会被吞掉。
   const handledIncomingSeqRef = useRef(lastHandledIncomingSeq)
+  const resumeEpochRef = useRef<Map<string, number>>(new Map())
 
   // 通过引用计数单例订阅后端传输进度与目录失败明细事件，避免多处重复入库
   useEffect(() => {
     return acquireTransferQueueListeners(sshService)
   }, [])
 
-  // 当收到新进传输任务时自动展开面板并聚焦对应标签页
+  // 当收到属于当前作用域的新进传输任务时自动展开面板并聚焦对应标签页
+  // 遍历同一帧批处理产生的所有新通知，避免尾部其它标签/SFTP 任务覆盖工作台弹出信号
   useEffect(() => {
     if (handledIncomingSeqRef.current < 0) {
       // 首次挂载：仅记录当前 seq，不因历史通知自动展开
@@ -99,18 +133,43 @@ export function TransferPanel() {
       lastHandledIncomingSeq = incomingSeq
       return
     }
-    if (incomingSeq > handledIncomingSeqRef.current) {
+    const prevSeq = handledIncomingSeqRef.current
+    if (incomingSeq > prevSeq) {
       handledIncomingSeqRef.current = incomingSeq
       lastHandledIncomingSeq = incomingSeq
-      setIsOpen(true)
-      if (incomingDirection) {
-        setActiveTab(incomingDirection)
+      if (!serverId) {
+        setIsOpen(true)
+        if (incomingDirection) {
+          setActiveTab(incomingDirection)
+        }
+        return
       }
+      const deltaNotices = incomingNotices.filter((n) => n.seq > prevSeq)
+      const candidates =
+        deltaNotices.length > 0
+          ? deltaNotices
+          : [
+              {
+                seq: incomingSeq,
+                direction: (incomingDirection ?? 'upload') as UnifiedTransferDirection,
+                source: (incomingSource ?? undefined) as UnifiedTransferSource | undefined,
+                serverId: incomingServerId ?? '',
+              },
+            ]
+      const matched = candidates
+        .slice()
+        .reverse()
+        .find((n) => matchesWorkspaceTransferScope(n, serverId))
+      if (!matched) {
+        return
+      }
+      setIsOpen(true)
+      setActiveTab(matched.direction)
     }
-  }, [incomingSeq, incomingDirection])
+  }, [incomingSeq, incomingDirection, incomingSource, incomingServerId, incomingNotices, serverId])
 
   // 进行中任务超过 2s 无进度事件时自动衰减速率至 0
-  const hasTransferringTasks = tasks.some((item) => item.status === 'transferring')
+  const hasTransferringTasks = scopedTasks.some((item) => item.status === 'transferring')
   useEffect(() => {
     if (!hasTransferringTasks) return
     const timer = window.setInterval(() => {
@@ -120,7 +179,7 @@ export function TransferPanel() {
   }, [hasTransferringTasks])
 
   // 仅当存在 scheduled 或 queued 任务时运行队列调度器定时器
-  const hasPendingSchedulerTasks = tasks.some(
+  const hasPendingSchedulerTasks = scopedTasks.some(
     (item) => item.status === 'scheduled' || item.status === 'queued',
   )
   useEffect(() => {
@@ -132,7 +191,7 @@ export function TransferPanel() {
   }, [hasPendingSchedulerTasks])
 
   // 面板展开且存在定时倒计时或进行中任务时每秒刷新展示时钟
-  const hasClockDrivenTasks = tasks.some(
+  const hasClockDrivenTasks = scopedTasks.some(
     (item) => item.status === 'scheduled' || item.status === 'transferring',
   )
   useEffect(() => {
@@ -152,6 +211,7 @@ export function TransferPanel() {
 
   const handlePause = useCallback(
     (task: UnifiedTransferTask) => {
+      resumeEpochRef.current.set(task.id, (resumeEpochRef.current.get(task.id) ?? 0) + 1)
       const store = useTransferQueueStore.getState()
       const liveTask = store.tasks.find((item) => item.id === task.id)
       const wasTransferring = (liveTask ?? task).status === 'transferring'
@@ -175,7 +235,7 @@ export function TransferPanel() {
           (task.direction === 'upload' || task.direction === 'download'),
       )
 
-      if (typeof task.startFn === 'function') {
+      if (!isSingleFileResumable && typeof task.startFn === 'function') {
         resumeTask(task.id)
         useTransferQueueStore.getState().tickScheduler()
         return
@@ -192,6 +252,8 @@ export function TransferPanel() {
       }
 
       const startResumeTransfer = () => {
+        const epoch = (resumeEpochRef.current.get(task.id) ?? 0) + 1
+        resumeEpochRef.current.set(task.id, epoch)
         updateTask(task.id, { status: 'transferring', error: undefined })
         if (typeof sshService.registerActiveTransfer === 'function') {
           try {
@@ -228,6 +290,7 @@ export function TransferPanel() {
               )
         return op
           .then((res) => {
+            if (resumeEpochRef.current.get(task.id) !== epoch) return
             if (typeof sshService.unregisterActiveTransfer === 'function') {
               try {
                 sshService.unregisterActiveTransfer(task.id)
@@ -236,23 +299,26 @@ export function TransferPanel() {
               }
             }
             if (res && typeof res === 'object' && 'success' in res && !res.success) {
-              const current = useTransferQueueStore
-                .getState()
-                .tasks.find((item) => item.id === task.id)
-              if (current && current.status === 'transferring') {
-                updateTask(task.id, {
-                  status: 'failed',
-                  error:
-                    ('error' in res && typeof res.error === 'string' && res.error) ||
-                    'Resume failed',
-                  speedBytesPerSec: 0,
-                  etaSeconds: undefined,
-                })
+              if (!('error' in res && typeof res.error === 'string' && res.error.includes('canceled'))) {
+                const current = useTransferQueueStore
+                  .getState()
+                  .tasks.find((item) => item.id === task.id)
+                if (current && current.status === 'transferring') {
+                  updateTask(task.id, {
+                    status: 'failed',
+                    error:
+                      ('error' in res && typeof res.error === 'string' && res.error) ||
+                      'Resume failed',
+                    speedBytesPerSec: 0,
+                    etaSeconds: undefined,
+                  })
+                }
               }
               useTransferQueueStore.getState().tickScheduler()
             }
           })
           .catch((err) => {
+            if (resumeEpochRef.current.get(task.id) !== epoch) return
             if (typeof sshService.unregisterActiveTransfer === 'function') {
               try {
                 sshService.unregisterActiveTransfer(task.id)
@@ -300,9 +366,29 @@ export function TransferPanel() {
     [resumeTask, updateTask, t],
   )
 
+  const handleClearCompleted = useCallback(() => {
+    if (!serverId) {
+      clearCompleted()
+      return
+    }
+    const targetIds = useTransferQueueStore
+      .getState()
+      .tasks.filter(
+        (item) =>
+          matchesWorkspaceTransferScope(item, serverId) &&
+          (item.status === 'completed' ||
+            item.status === 'partial' ||
+            item.status === 'skipped'),
+      )
+      .map((item) => item.id)
+    removeTasks(targetIds)
+  }, [clearCompleted, removeTasks, serverId])
+
   const handleClearAll = useCallback(() => {
-    const allTasks = useTransferQueueStore.getState().tasks
-    for (const item of allTasks) {
+    const targetTasks = useTransferQueueStore
+      .getState()
+      .tasks.filter((item) => matchesWorkspaceTransferScope(item, serverId))
+    for (const item of targetTasks) {
       if (item.status === 'transferring') {
         sshService.cancelTransfer(item.id).catch((err) => {
           console.warn('Failed to cancel active transfer during clearAll:', err)
@@ -319,14 +405,19 @@ export function TransferPanel() {
           .catch(() => {})
       }
     }
-    clearAll()
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('qshell:transfer-queue-cleared'))
+    if (!serverId) {
+      clearAll()
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('qshell:transfer-queue-cleared'))
+      }
+      return
     }
-  }, [clearAll])
+    removeTasks(targetTasks.map((item) => item.id))
+  }, [clearAll, removeTasks, serverId])
 
   const handleCancel = useCallback(
     (task: UnifiedTransferTask) => {
+      resumeEpochRef.current.set(task.id, (resumeEpochRef.current.get(task.id) ?? 0) + 1)
       const wasTransferring = task.status === 'transferring'
       cancelTask(task.id)
       if (wasTransferring) {
@@ -350,6 +441,7 @@ export function TransferPanel() {
 
   const handleRemove = useCallback(
     (task: UnifiedTransferTask) => {
+      resumeEpochRef.current.set(task.id, (resumeEpochRef.current.get(task.id) ?? 0) + 1)
       if (
         (task.status === 'failed' || task.status === 'paused') &&
         task.tmpPath &&
@@ -379,10 +471,10 @@ export function TransferPanel() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [isOpen])
 
-  // 按方向分组
-  const uploadTasks = tasks.filter((item) => item.direction === 'upload')
-  const downloadTasks = tasks.filter((item) => item.direction === 'download')
-  const s2sTasks = tasks.filter((item) => item.direction === 's2s')
+  // 按方向分组（仅展示当前作用域任务）
+  const uploadTasks = scopedTasks.filter((item) => item.direction === 'upload')
+  const downloadTasks = scopedTasks.filter((item) => item.direction === 'download')
+  const s2sTasks = scopedTasks.filter((item) => item.direction === 's2s')
   const currentTabTasks =
     activeTab === 'upload'
       ? uploadTasks
@@ -394,7 +486,7 @@ export function TransferPanel() {
   const downloadActiveCount = downloadTasks.filter((item) => item.status === 'transferring').length
   const s2sActiveCount = s2sTasks.filter((item) => item.status === 'transferring').length
   const activeCount = uploadActiveCount + downloadActiveCount + s2sActiveCount
-  const pendingCount = tasks.filter(
+  const pendingCount = scopedTasks.filter(
     (item) => item.status === 'queued' || item.status === 'scheduled',
   ).length
   const badgeCount = activeCount > 0 ? activeCount : pendingCount
@@ -470,7 +562,7 @@ export function TransferPanel() {
 
       {/* 面板 */}
       {isOpen && (
-        <Card className="theme-floating-panel absolute top-full right-0 mt-1 z-popup w-96 max-w-[calc(100vw-1rem)] border-border/60 h-[min(520px,calc(100vh-76px))] flex flex-col bg-popover/98 backdrop-blur-xl shadow-2xl">
+        <Card className="theme-floating-panel absolute top-full right-0 mt-1 z-popup w-96 max-w-[calc(100vw-1rem)] border-border/60 max-h-[min(360px,calc(100vh-96px))] flex flex-col bg-popover/98 backdrop-blur-xl shadow-2xl">
           {/* Tab 切换：upload / download / s2s */}
           <div className="flex border-b flex-shrink-0" role="tablist">
             <TabButton
@@ -542,7 +634,7 @@ export function TransferPanel() {
                   {formatRate(totalRate)}
                 </span>
               )}
-              {tasks.some(
+              {scopedTasks.some(
                 (item) =>
                   item.status === 'completed' ||
                   item.status === 'partial' ||
@@ -553,12 +645,12 @@ export function TransferPanel() {
                   variant="ghost"
                   size="sm"
                   className="h-6 px-2 text-[11px]"
-                  onClick={clearCompleted}
+                  onClick={handleClearCompleted}
                 >
                   {t('tx_clear_done')}
                 </Button>
               )}
-              {tasks.length > 0 && (
+              {scopedTasks.length > 0 && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -575,21 +667,21 @@ export function TransferPanel() {
           </div>
 
           {/* 传输列表 */}
-          <ScrollArea className="flex-1 min-h-0">
+          <div className="flex-auto min-h-0 max-h-[min(290px,calc(100vh-168px))] overflow-y-auto">
             {currentTabTasks.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+              <div className="flex flex-col items-center justify-center py-7 text-muted-foreground">
                 {activeTab === 'upload' ? (
-                  <Upload className="h-10 w-10 mb-2 opacity-20" />
+                  <Upload className="h-8 w-8 mb-2 opacity-20" />
                 ) : activeTab === 'download' ? (
-                  <Download className="h-10 w-10 mb-2 opacity-20" />
+                  <Download className="h-8 w-8 mb-2 opacity-20" />
                 ) : (
-                  <ArrowLeftRight className="h-10 w-10 mb-2 opacity-20" />
+                  <ArrowLeftRight className="h-8 w-8 mb-2 opacity-20" />
                 )}
                 <p className="text-sm">{emptyHintTitle}</p>
                 <p className="text-[11px] mt-1 opacity-70">{emptyHintDesc}</p>
               </div>
             ) : (
-              <div className="p-1.5 space-y-1">
+              <div className="p-1 space-y-0.5">
                 {currentTabTasks.map((task) => (
                   <TransferRow
                     key={task.id}
@@ -604,7 +696,7 @@ export function TransferPanel() {
                 ))}
               </div>
             )}
-          </ScrollArea>
+          </div>
         </Card>
       )}
     </div>
@@ -655,9 +747,11 @@ function TabButton({
 
 function PriorityBadge({
   priority,
+  isActive,
   onClick,
 }: {
   priority: UnifiedTransferPriority
+  isActive: boolean
   onClick: () => void
 }) {
   const { t } = useTranslation()
@@ -667,24 +761,49 @@ function PriorityBadge({
       : priority === 'low'
         ? t('tx_priority_low')
         : t('tx_priority_normal')
+  const hint = `${t('tx_priority_toggle_hint')}: ${label}`
+
+  // 默认普通优先级（normal）不展示易与“进行中”混淆的单字“中”，
+  // 改为轻量优先级调节图标（传输中默认隐藏、悬停显现；排队/定时间接可见），
+  // 仅在手动调整为“高/低”优先级时展示带方向箭头的文字徽章。
+  if (priority === 'normal') {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        title={hint}
+        aria-label={hint}
+        className={cn(
+          'p-0.5 rounded hover:bg-accent text-muted-foreground/65 hover:text-foreground transition-opacity cursor-pointer flex-shrink-0',
+          isActive
+            ? 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+            : 'opacity-75 hover:opacity-100',
+        )}
+      >
+        <ArrowUpDown className="h-3 w-3" />
+      </button>
+    )
+  }
 
   return (
     <button
       type="button"
       onClick={onClick}
-      title={t('tx_priority_toggle_hint')}
-      aria-label={`${t('tx_priority_toggle_hint')}: ${label}`}
+      title={hint}
+      aria-label={hint}
       className={cn(
-        'px-1.5 py-0.5 rounded text-[9px] font-semibold border transition-colors cursor-pointer flex-shrink-0',
-        priority === 'high' &&
-          'bg-rose-500/15 text-rose-500 border-rose-500/30 hover:bg-rose-500/25',
-        priority === 'normal' &&
-          'bg-primary/10 text-primary border-primary/25 hover:bg-primary/20',
-        priority === 'low' &&
-          'bg-muted text-muted-foreground border-border/60 hover:bg-accent',
+        'inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-semibold border transition-colors cursor-pointer flex-shrink-0',
+        priority === 'high'
+          ? 'bg-rose-500/15 text-rose-500 border-rose-500/30 hover:bg-rose-500/25'
+          : 'bg-muted text-muted-foreground border-border/60 hover:bg-accent',
       )}
     >
-      {label}
+      {priority === 'high' ? (
+        <ArrowUp className="h-2.5 w-2.5" />
+      ) : (
+        <ArrowDown className="h-2.5 w-2.5" />
+      )}
+      <span>{label}</span>
     </button>
   )
 }
@@ -748,17 +867,17 @@ function TransferRow({
   const canCancel = isActive || isQueued || isScheduled || isPaused
 
   const renderLeadingIcon = () => {
-    if (isCompleted) return <CheckCircle2 className="h-4 w-4 text-success" />
-    if (isPartial) return <AlertTriangle className="h-4 w-4 text-amber-500" />
-    if (isSkipped) return <Ban className="h-4 w-4 text-muted-foreground" />
-    if (isFailed) return <XCircle className="h-4 w-4 text-destructive" />
-    if (isCanceled) return <XCircle className="h-4 w-4 text-amber-500" />
-    if (isPaused) return <Pause className="h-4 w-4 text-blue-500" />
-    if (isScheduled) return <Clock className="h-4 w-4 text-amber-500" />
-    if (isQueued) return <Clock className="h-4 w-4 text-muted-foreground" />
-    if (task.direction === 'upload') return <Upload className="h-4 w-4 text-primary" />
-    if (task.direction === 'download') return <Download className="h-4 w-4 text-primary" />
-    return <ArrowLeftRight className="h-4 w-4 text-purple-500" />
+    if (isCompleted) return <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+    if (isPartial) return <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+    if (isSkipped) return <Ban className="h-3.5 w-3.5 text-muted-foreground" />
+    if (isFailed) return <XCircle className="h-3.5 w-3.5 text-destructive" />
+    if (isCanceled) return <XCircle className="h-3.5 w-3.5 text-amber-500" />
+    if (isPaused) return <Pause className="h-3.5 w-3.5 text-blue-500" />
+    if (isScheduled) return <Clock className="h-3.5 w-3.5 text-amber-500" />
+    if (isQueued) return <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+    if (task.direction === 'upload') return <Upload className="h-3.5 w-3.5 text-primary animate-pulse" />
+    if (task.direction === 'download') return <Download className="h-3.5 w-3.5 text-primary animate-pulse" />
+    return <ArrowLeftRight className="h-3.5 w-3.5 text-purple-500 animate-pulse" />
   }
 
   const statusText = (() => {
@@ -778,28 +897,52 @@ function TransferRow({
     return `${displayPercent}%`
   })()
 
+  const isCompactTerminal =
+    (isCompleted || isSkipped) && !task.error && !task.filterSummary
+
+  const sizeSummary = isFileCount ? (
+    <>
+      <span className="text-foreground font-medium">{task.transferredBytes}</span>
+      /{task.totalBytes} {t('tx_files')}
+    </>
+  ) : (
+    <>
+      <span className="text-foreground font-medium">{formatSize(task.transferredBytes)}</span>
+      /{formatSize(task.totalBytes)}
+    </>
+  )
+
   return (
     <div
       className={cn(
-        'rounded-md px-2.5 py-2 transition-colors group relative border border-transparent',
+        'rounded-md px-2 py-1.5 transition-colors group relative border border-transparent',
         isActive && 'bg-primary/5 border-primary/15',
         isScheduled && 'bg-amber-500/5 border-amber-500/15',
         isPaused && 'bg-blue-500/5 border-blue-500/15',
         isPartial && 'bg-amber-500/5 border-amber-500/20',
-        (isCompleted || isSkipped) && 'opacity-75',
+        (isCompleted || isSkipped) && 'opacity-80 hover:opacity-100 hover:bg-muted/40 py-1',
         isFailed && 'bg-red-500/5 border-red-500/15',
         isCanceled && 'bg-amber-500/5',
       )}
     >
-      {/* 第 1 行：图标 + 文件名 + 优先级徽章 + 动作按钮 */}
-      <div className="flex items-center gap-1.5 mb-1">
+      {/* 第 1 行：图标 + 文件名 + 优先级徽章 / 紧凑完成态信息 + 动作按钮 */}
+      <div className="flex items-center gap-1.5">
         <div className="flex-shrink-0">{renderLeadingIcon()}</div>
         <span
-          className="text-xs truncate flex-1 leading-tight font-medium"
+          className="text-xs truncate flex-1 min-w-0 leading-tight font-medium"
           title={task.fileName}
         >
           {task.fileName}
         </span>
+
+        {isCompactTerminal && (
+          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground tabular-nums flex-shrink-0">
+            <span>{sizeSummary}</span>
+            <span className={cn('font-semibold', isCompleted ? 'text-success' : 'text-muted-foreground')}>
+              {statusText}
+            </span>
+          </div>
+        )}
 
         {isPartial && (
           <Badge
@@ -813,14 +956,9 @@ function TransferRow({
         {showPriorityBadge && (
           <PriorityBadge
             priority={task.priority}
+            isActive={isActive}
             onClick={() => onCyclePriority(task)}
           />
-        )}
-
-        {isActive && (
-          <div className="flex-shrink-0">
-            <QshellLoader size="xs" />
-          </div>
         )}
 
         <div className="flex items-center gap-0.5 flex-shrink-0">
@@ -874,7 +1012,7 @@ function TransferRow({
       {/* 过滤规则摘要提示（如有） */}
       {task.filterSummary && (
         <div
-          className="flex items-center gap-1 text-[10px] text-muted-foreground mb-1 truncate"
+          className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5 truncate"
           title={task.filterSummary}
         >
           <Filter className="h-2.5 w-2.5 flex-shrink-0 opacity-70" />
@@ -884,66 +1022,58 @@ function TransferRow({
         </div>
       )}
 
-      {/* 第 2 行：进度条 */}
-      <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden mb-1.5">
-        <div
-          className={cn(
-            'h-full rounded-full transition-all duration-300',
-            isFailed && 'bg-red-500',
-            isCompleted && 'bg-green-500',
-            isActive && 'bg-primary',
-            isPaused && 'bg-blue-500',
-            (isPartial || isCanceled || isScheduled) && 'bg-amber-500',
-            (isQueued || isSkipped) && 'bg-muted-foreground/40',
-          )}
-          style={{ width: `${displayPercent}%` }}
-        />
-      </div>
+      {!isCompactTerminal && (
+        <>
+          {/* 第 2 行：进度条 */}
+          <div className="w-full h-1 bg-muted rounded-full overflow-hidden my-1">
+            <div
+              className={cn(
+                'h-full rounded-full transition-all duration-300',
+                isFailed && 'bg-red-500',
+                isCompleted && 'bg-green-500',
+                isActive && 'bg-primary',
+                isPaused && 'bg-blue-500',
+                (isPartial || isCanceled || isScheduled) && 'bg-amber-500',
+                (isQueued || isSkipped) && 'bg-muted-foreground/40',
+              )}
+              style={{ width: `${displayPercent}%` }}
+            />
+          </div>
 
-      {/* 第 3 行：统计信息 */}
-      <div className="flex items-center justify-between text-[10px] text-muted-foreground tabular-nums gap-2">
-        <span>
-          {isFileCount ? (
-            <>
-              <span className="text-foreground font-medium">{task.transferredBytes}</span>
-              /{task.totalBytes} {t('tx_files')}
-            </>
-          ) : (
-            <>
-              <span className="text-foreground font-medium">{formatSize(task.transferredBytes)}</span>
-              /{formatSize(task.totalBytes)}
-            </>
-          )}
-        </span>
+          {/* 第 3 行：统计信息 */}
+          <div className="flex items-center justify-between text-[10px] leading-none text-muted-foreground tabular-nums gap-2">
+            <span>{sizeSummary}</span>
 
-        {isActive && (
-          <span className="flex items-center gap-2">
-            {task.speedBytesPerSec > 0 && (
-              <span className="text-primary font-medium">{formatRate(task.speedBytesPerSec)}</span>
-            )}
-            {elapsedMs > 0 && <span>{formatTime(elapsedMs)}</span>}
-            {task.etaSeconds !== undefined && task.etaSeconds > 0 && task.etaSeconds < 3600 && (
-              <span className="opacity-70">
-                {t('tx_remaining')} {formatTime(task.etaSeconds * 1000)}
+            {isActive && (
+              <span className="flex items-center gap-1.5">
+                {task.speedBytesPerSec > 0 && (
+                  <span className="text-primary font-medium">{formatRate(task.speedBytesPerSec)}</span>
+                )}
+                {elapsedMs > 0 && <span>{formatTime(elapsedMs)}</span>}
+                {task.etaSeconds !== undefined && task.etaSeconds > 0 && task.etaSeconds < 3600 && (
+                  <span className="opacity-70">
+                    {t('tx_remaining')} {formatTime(task.etaSeconds * 1000)}
+                  </span>
+                )}
               </span>
             )}
-          </span>
-        )}
 
-        <span
-          className={cn(
-            'font-bold flex-shrink-0',
-            isActive && 'text-primary',
-            isCompleted && 'text-success',
-            isFailed && 'text-destructive',
-            (isPartial || isCanceled || isScheduled) && 'text-amber-500',
-            isPaused && 'text-blue-500',
-            (isQueued || isSkipped) && 'text-muted-foreground',
-          )}
-        >
-          {statusText}
-        </span>
-      </div>
+            <span
+              className={cn(
+                'font-bold flex-shrink-0',
+                isActive && 'text-primary',
+                isCompleted && 'text-success',
+                isFailed && 'text-destructive',
+                (isPartial || isCanceled || isScheduled) && 'text-amber-500',
+                isPaused && 'text-blue-500',
+                (isQueued || isSkipped) && 'text-muted-foreground',
+              )}
+            >
+              {statusText}
+            </span>
+          </div>
+        </>
+      )}
 
       {task.error && (
         <div

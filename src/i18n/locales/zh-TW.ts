@@ -2354,4 +2354,9 @@ export default {
     auto_macro_name: '宏名稱',
     auto_macros_empty: '暫无通用宏序列',
     auto_macro_steps: '步',
+    shortcut_scope_global: '全域',
+    tm_search_result_position: '第{index}項，共{count}項',
+    tm_search_no_results: '無結果',
+    ai_select_model_placeholder: '從已拉取清單中選擇模型...',
+    ai_switch_model: '切換模型',
 };

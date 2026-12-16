@@ -27,6 +27,10 @@ interface SelectPopoverProps {
   /** 是否启用搜索过滤（默认 false；若 options 数量很多可开启） */
   searchable?: boolean
   searchPlaceholder?: string
+  /** 弹层相对触发器水平对齐方式，默认 start（左对齐）；贴右边缘时用 end（右对齐） */
+  align?: 'start' | 'center' | 'end'
+  /** 强制暗色弹层：用于身处浅色全局主题、但宿主面板为深色（如深色终端）时，让弹层跟随宿主深色 */
+  forceDark?: boolean
 }
 
 /**
@@ -51,6 +55,8 @@ export function SelectPopover({
   ariaLabel,
   searchable = false,
   searchPlaceholder = '搜索...',
+  align = 'start',
+  forceDark = false,
 }: SelectPopoverProps) {
   const [open, setOpen] = useState(false)
   const [filterText, setFilterText] = useState('')
@@ -142,7 +148,7 @@ export function SelectPopover({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          align="start"
+          align={align}
           sideOffset={4}
           onOpenAutoFocus={(e) => {
             if (!searchable) {
@@ -151,6 +157,7 @@ export function SelectPopover({
           }}
           className={cn(
             'z-popup rounded-xl border border-slate-200/90 dark:border-white/15 bg-popover shadow-xl p-1 flex flex-col',
+            forceDark && 'dark text-popover-foreground',
             panelClassName ?? 'w-52',
           )}
         >

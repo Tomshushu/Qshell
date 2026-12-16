@@ -585,6 +585,10 @@ export interface TransferProgressData {
   /** 临时文件路径（仅首个进度事件携带，用于断点续传）
    * 上传=远程临时文件路径；下载=本地临时文件路径 */
   tmpPath?: string;
+  /** 可选：后端随初始进度下发的服务器与路径元数据（保证跨模块断点续传信息完整） */
+  serverId?: string;
+  localPath?: string;
+  remotePath?: string;
   /** 失败原因（仅 done=false 的失败结束事件携带，前端用于将传输记录置为失败） */
   error?: string;
   /** 阶段标识：
@@ -1803,6 +1807,8 @@ export interface BackendAdapter {
       since: string | undefined,
       requestId: string,
     ) => Promise<null>;
+    /** 主动取消正在运行的容器日志流，立即关闭远端通道 */
+    logsStop: (requestId: string) => Promise<{ success: boolean }>;
     /** 列出容器内目录内容（docker exec ls -la） */
     containerFileList: (
       serverId: string,

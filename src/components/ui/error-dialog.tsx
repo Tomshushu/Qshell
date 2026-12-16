@@ -45,7 +45,7 @@ export function ErrorDialog({
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <div className="flex items-start gap-3.5 pr-4">
+        <div className="flex min-w-0 max-w-full items-start gap-3.5 pr-4">
           <div className="shrink-0 flex items-center justify-center h-10 w-10 rounded-xl border border-destructive/20 bg-destructive/10 text-destructive">
             <XCircle className="h-5 w-5" />
           </div>
@@ -55,13 +55,13 @@ export function ErrorDialog({
                 {title ?? t('ed_default_title')}
               </DialogTitle>
             </DialogHeader>
-            <DialogDescription className="mt-2 max-h-[40vh] overflow-y-auto rounded-lg border border-destructive/15 bg-destructive/5 px-3 py-2.5 text-xs leading-relaxed text-foreground/80 break-words whitespace-pre-wrap">
+            <DialogDescription className="mt-2 max-h-[40vh] overflow-y-auto overflow-x-hidden rounded-lg border border-destructive/15 bg-destructive/5 px-3 py-2.5 text-xs leading-relaxed text-foreground/80 break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
               {friendlyMessage}
             </DialogDescription>
           </div>
         </div>
 
-        <DialogFooter className="flex justify-end pt-2 sm:justify-end">
+        <DialogFooter className="flex min-w-0 max-w-full flex-wrap justify-end pt-2 sm:justify-end">
           <Button
             onClick={onClose}
             size="sm"

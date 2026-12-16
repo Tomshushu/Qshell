@@ -576,11 +576,20 @@ pub async fn telnet_create_shell(
                             // 发送协商响应
                             let resp = iac_parser.take_response();
                             if !resp.is_empty() {
-                                if let Err(e) = writer.write_all(&resp).await {
-                                    #[cfg(debug_assertions)]
-                                    eprintln!("[Telnet] {} write resp error: {}", sid, e);
-                                    exit_err = Some(format!("write error: {}", e));
-                                    break 'outer;
+                                match timeout(Duration::from_secs(10), writer.write_all(&resp)).await {
+                                    Ok(Ok(())) => {}
+                                    Ok(Err(e)) => {
+                                        #[cfg(debug_assertions)]
+                                        eprintln!("[Telnet] {} write resp error: {}", sid, e);
+                                        exit_err = Some(format!("write error: {}", e));
+                                        break 'outer;
+                                    }
+                                    Err(_) => {
+                                        #[cfg(debug_assertions)]
+                                        eprintln!("[Telnet] {} write resp timeout", sid);
+                                        exit_err = Some("write timeout".to_string());
+                                        break 'outer;
+                                    }
                                 }
                             }
 
@@ -602,7 +611,7 @@ pub async fn telnet_create_shell(
                                     if !username_sent && is_username_prompt(&prompt_buffer) {
                                         if let Some(username) = login_username.as_deref() {
                                             if let Ok(data) = encode_user_data(&terminal_codec, &format!("{}\r\n", username)) {
-                                                if writer.write_all(&data).await.is_ok() {
+                                                if matches!(timeout(Duration::from_secs(10), writer.write_all(&data)).await, Ok(Ok(()))) {
                                                     username_sent = true;
                                                     prompt_buffer.clear();
                                                 }
@@ -611,7 +620,7 @@ pub async fn telnet_create_shell(
                                     } else if !password_sent && is_password_prompt(&prompt_buffer) {
                                         if let Some(password) = login_password.as_deref() {
                                             if let Ok(data) = encode_user_data(&terminal_codec, &format!("{}\r\n", password)) {
-                                                if writer.write_all(&data).await.is_ok() {
+                                                if matches!(timeout(Duration::from_secs(10), writer.write_all(&data)).await, Ok(Ok(()))) {
                                                     password_sent = true;
                                                     prompt_buffer.clear();
                                                 }
@@ -682,7 +691,7 @@ pub async fn telnet_create_shell(
                     }
                     Some(TelnetCmd::Resize { cols, rows }) => {
                         let naws = build_naws_subnegotiation(cols, rows);
-                        let _ = writer.write_all(&naws).await;
+                        let _ = timeout(Duration::from_secs(3), writer.write_all(&naws)).await;
                     }
                     Some(TelnetCmd::Close) | None => break,
                 },
@@ -702,8 +711,8 @@ pub async fn telnet_create_shell(
                 }
             }
         }
-        // 退出前关闭 writer
-        let _ = writer.shutdown().await;
+        // 退出前关闭 writer（带超时保护，防止对端半开连接阻塞关闭任务）
+        let _ = timeout(Duration::from_secs(3), writer.shutdown()).await;
 
         // 清理 session
         sessions().lock().await.remove(&sid);

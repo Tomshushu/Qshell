@@ -1,4 +1,4 @@
-import { Trash2, Loader2 } from "lucide-react"
+import { Trash2, Loader2, AlertTriangle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
   Dialog,
@@ -18,6 +18,7 @@ export interface SftpDeleteDialogProps {
   deleteMultiPaths: string[] | null
   deletePending: boolean
   deleteProgress: DeleteProgressState | null
+  warningText?: string
   onClose: () => void
   onConfirm: () => void
   t: (key: string) => string
@@ -29,6 +30,7 @@ export function SftpDeleteDialog({
   deleteMultiPaths,
   deletePending,
   deleteProgress,
+  warningText,
   onClose,
   onConfirm,
   t,
@@ -48,7 +50,7 @@ export function SftpDeleteDialog({
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <div className="flex items-start gap-3.5 pr-4">
+        <div className="flex min-w-0 max-w-full items-start gap-3.5 pr-4">
           <div
             className={cn(
               "shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border transition-colors",
@@ -68,7 +70,7 @@ export function SftpDeleteDialog({
                   ? t("sftp_deleting_title")
                   : t("sftp_delete_confirm_title")}
               </DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground leading-relaxed break-words">
+              <DialogDescription className="max-h-[40vh] overflow-y-auto overflow-x-hidden text-sm text-muted-foreground leading-relaxed break-words [overflow-wrap:anywhere]">
                 {deletePending
                   ? t("sftp_deleting_desc")
                   : deleteMultiPaths && deleteMultiPaths.length > 0
@@ -104,7 +106,7 @@ export function SftpDeleteDialog({
                   </span>
                 </div>
                 <div
-                  className="break-all font-mono text-[11px] text-muted-foreground truncate"
+                  className="font-mono text-[11px] text-muted-foreground truncate"
                   title={deleteProgress?.path}
                 >
                   {deleteProgress?.path || t("sftp_deleting_preparing")}
@@ -127,13 +129,20 @@ export function SftpDeleteDialog({
               ))}
             </div>
           ) : (
-            <div className="rounded-lg border border-border/50 bg-muted/25 px-3 py-2 text-xs font-mono text-muted-foreground break-all">
+            <div className="max-h-28 overflow-y-auto rounded-lg border border-border/50 bg-muted/25 px-3 py-2 text-xs font-mono text-muted-foreground break-all [overflow-wrap:anywhere]">
               {deleteTarget?.path}
             </div>
           )}
         </div>
 
-        <DialogFooter className="flex items-center justify-end gap-2.5 pt-2 sm:justify-end">
+        {!deletePending && warningText && (
+          <div className="flex min-w-0 max-w-full items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive break-words [overflow-wrap:anywhere]">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 flex-1">{warningText}</span>
+          </div>
+        )}
+
+        <DialogFooter className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2.5 pt-2 sm:justify-end">
           {!deletePending && (
             <>
               <Button

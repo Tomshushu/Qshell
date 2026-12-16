@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useAppStore } from './index'
+import * as aliasMap from '@/lib/command-intelligence/alias-map'
 import type { Server, WorkspaceTab } from '@/types'
 
 /**
@@ -304,6 +305,28 @@ describe('workspace-slice', () => {
       state().clearSftpPendingOpenServers()
       expect(state().sftpPendingOpenServerIds).toEqual([])
       expect(state().sftpPendingOpenTargetDirs).toEqual({})
+    })
+  })
+
+  describe('closeTab cleanup', () => {
+    it('clears ws-scoped alias cache, connectedServers, serverStates, and manualDisconnect on close', () => {
+      const clearAliasSpy = vi.spyOn(aliasMap, 'clearUserAliases')
+      const tabId = 'tab-close-1'
+      const wsConnId = `ws:ssh-1:${tabId}`
+      useAppStore.setState({
+        servers: [makeServer('ssh-1')],
+        tabs: [makeTab({ id: tabId, serverId: 'ssh-1' })],
+        activeTabId: tabId,
+        connectedServers: { [wsConnId]: true },
+        manualDisconnect: { [wsConnId]: true },
+      })
+
+      state().closeTab(tabId)
+
+      expect(clearAliasSpy).toHaveBeenCalledWith(wsConnId)
+      expect(state().connectedServers[wsConnId]).toBeUndefined()
+      expect(state().manualDisconnect[wsConnId]).toBeUndefined()
+      clearAliasSpy.mockRestore()
     })
   })
 })

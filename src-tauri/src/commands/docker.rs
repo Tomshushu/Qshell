@@ -1642,9 +1642,79 @@ pub async fn docker_compose_action_stream(
 ///
 /// 复用 ComposeStreamEvent / docker:compose-output 事件通道（前端按 requestId 过滤，
 /// requestId 约定 `logs-` 前缀与 compose 流隔离）。
+struct ActiveDockerLogStream {
+    server_id: String,
+    cancel_tx: tokio::sync::watch::Sender<bool>,
+    disconnected: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+static DOCKER_LOG_STREAMS: std::sync::OnceLock<
+    std::sync::Mutex<std::collections::HashMap<String, ActiveDockerLogStream>>,
+> = std::sync::OnceLock::new();
+
+fn docker_log_streams() -> &'static std::sync::Mutex<std::collections::HashMap<String, ActiveDockerLogStream>> {
+    DOCKER_LOG_STREAMS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+struct DockerLogStreamGuard {
+    request_id: String,
+    cancel_tx: tokio::sync::watch::Sender<bool>,
+}
+
+impl Drop for DockerLogStreamGuard {
+    fn drop(&mut self) {
+        let mut map = docker_log_streams()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if map
+            .get(&self.request_id)
+            .is_some_and(|entry| entry.cancel_tx.same_channel(&self.cancel_tx))
+        {
+            map.remove(&self.request_id);
+        }
+    }
+}
+
+/// 主动停止运行中的容器实时日志流，立即关闭远端 `docker logs -f` 通道。
+#[tauri::command]
+pub async fn docker_logs_stop(request_id: String) -> Result<crate::commands::OperationResult, String> {
+    if let Some(entry) = docker_log_streams()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&request_id)
+    {
+        let _ = entry.cancel_tx.send(true);
+    }
+    Ok(crate::commands::OperationResult::ok())
+}
+
+/// 在断开 SSH 连接或连接意外中断时取消关联服务器的容器日志流。
+pub fn cancel_docker_log_streams_for_server(server_id: &str) {
+    let is_scoped = server_id.starts_with("ws:") || server_id.starts_with("sftp:");
+    let mut map = docker_log_streams()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let matched: Vec<String> = map
+        .iter()
+        .filter(|(_, entry)| {
+            entry.server_id == server_id
+                || (!is_scoped && crate::commands::extract_base_server_id(&entry.server_id) == server_id)
+        })
+        .map(|(k, _)| k.clone())
+        .collect();
+    for key in matched {
+        if let Some(entry) = map.remove(&key) {
+            entry
+                .disconnected
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+            let _ = entry.cancel_tx.send(true);
+        }
+    }
+}
+
 /// 设计为"有界跟随"：单次连接最长 120s，结束时发 done；前端收到 done 后携带
 /// `--since <上次最后时间戳>` 自动重连，实现无缝续流且不产生重复行。
-/// 模态框关闭后前端不再重连，远端进程最多存活 120s 自然结束。
+/// 模态框关闭或切换容器时前端会调用 `docker_logs_stop` 立即取消远端通道。
 #[tauri::command]
 pub async fn docker_logs_stream(
     app: AppHandle,
@@ -1680,10 +1750,32 @@ pub async fn docker_logs_stream(
         since_clause, tail, escaped
     );
 
+    let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
+    let disconnected_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    {
+        let mut map = docker_log_streams()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(prev) = map.insert(
+            request_id.clone(),
+            ActiveDockerLogStream {
+                server_id: server_id.clone(),
+                cancel_tx: cancel_tx.clone(),
+                disconnected: disconnected_flag.clone(),
+            },
+        ) {
+            let _ = prev.cancel_tx.send(true);
+        }
+    }
+    let _guard = DockerLogStreamGuard {
+        request_id: request_id.clone(),
+        cancel_tx,
+    };
+
     let app_for_chunk = app.clone();
     let req_for_chunk = request_id.clone();
     let result = crate::ssh::manager::SshManager::global()
-        .execute_streaming(&server_id, &cmd, 120, move |chunk| {
+        .execute_streaming_cancelable(&server_id, &cmd, 120, Some(cancel_rx), move |chunk| {
             let _ = app_for_chunk.emit(
                 "docker:compose-output",
                 ComposeStreamEvent {
@@ -1697,7 +1789,9 @@ pub async fn docker_logs_stream(
         })
         .await;
 
+    let was_disconnected = disconnected_flag.load(std::sync::atomic::Ordering::Relaxed);
     let (exit_code, err_msg) = match &result {
+        Ok(_out) if was_disconnected => (None, Some("SSH connection lost".to_string())),
         Ok(out) => (Some(out.exit_code), None),
         Err(e) => (None, Some(e.to_string())),
     };
@@ -2472,4 +2566,87 @@ pub async fn docker_compose_import_scan(
         });
     }
     Ok(serde_json::to_string(&previews).unwrap_or_else(|_| "[]".to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn docker_logs_stop_cancels_matching_request_id() {
+        let (tx, rx) = tokio::sync::watch::channel(false);
+        let req_id = "test-docker-log-stop-1".to_string();
+        {
+            let mut map = docker_log_streams()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            map.insert(
+                req_id.clone(),
+                ActiveDockerLogStream {
+                    server_id: "srv-test-1".to_string(),
+                    cancel_tx: tx,
+                    disconnected: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                },
+            );
+        }
+
+        let res = docker_logs_stop(req_id.clone()).await.unwrap();
+        assert!(res.success);
+        assert!(*rx.borrow());
+        let map = docker_log_streams()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        assert!(!map.contains_key(&req_id));
+    }
+
+    #[test]
+    fn cancel_docker_log_streams_respects_scoped_vs_base_server_id() {
+        let (tx_ws1, rx_ws1) = tokio::sync::watch::channel(false);
+        let (tx_ws2, rx_ws2) = tokio::sync::watch::channel(false);
+        let (tx_base, rx_base) = tokio::sync::watch::channel(false);
+        let r1 = "test-docker-scope-ws1".to_string();
+        let r2 = "test-docker-scope-ws2".to_string();
+        let r3 = "test-docker-scope-base".to_string();
+
+        {
+            let mut map = docker_log_streams()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            map.insert(
+                r1.clone(),
+                ActiveDockerLogStream {
+                    server_id: "ws:srv-scope:tab1".to_string(),
+                    cancel_tx: tx_ws1,
+                    disconnected: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                },
+            );
+            map.insert(
+                r2.clone(),
+                ActiveDockerLogStream {
+                    server_id: "ws:srv-scope:tab2".to_string(),
+                    cancel_tx: tx_ws2,
+                    disconnected: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                },
+            );
+            map.insert(
+                r3.clone(),
+                ActiveDockerLogStream {
+                    server_id: "srv-scope".to_string(),
+                    cancel_tx: tx_base,
+                    disconnected: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                },
+            );
+        }
+
+        // Closing scoped tab1 must only cancel ws:srv-scope:tab1
+        cancel_docker_log_streams_for_server("ws:srv-scope:tab1");
+        assert!(*rx_ws1.borrow());
+        assert!(!*rx_ws2.borrow());
+        assert!(!*rx_base.borrow());
+
+        // Closing base server srv-scope cancels both remaining base & child streams
+        cancel_docker_log_streams_for_server("srv-scope");
+        assert!(*rx_ws2.borrow());
+        assert!(*rx_base.borrow());
+    }
 }

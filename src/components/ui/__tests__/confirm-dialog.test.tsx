@@ -188,4 +188,39 @@ describe('ConfirmDialog', () => {
     expect(input.parentElement?.className).toContain('overflow-visible')
     expect(input.parentElement?.className).not.toContain('overflow-hidden')
   })
+
+  it('constrains long unbroken filenames inside the dialog grid so footer buttons stay visible', () => {
+    const longBatchDesc = [
+      '"SystemPrivateConfig.config.bak.20261214161058"',
+      '"SystemPrivateConfig.config.bak.20261215093328"',
+      '"SystemPrivateConfig.config.bak.20261215145019"',
+    ].join('、') + ' 等共 7 个文件'
+
+    render(
+      <ConfirmDialog
+        open={true}
+        variant="destructive"
+        title="确认删除"
+        description={longBatchDesc}
+        confirmText="删除"
+        cancelText="取消"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+
+    const dialog = screen.getByRole('dialog')
+    const desc = screen.getByText(longBatchDesc)
+    const headerWrapper = desc.closest('.flex')
+    const cancelBtn = screen.getByRole('button', { name: '取消' })
+    const deleteBtn = screen.getByRole('button', { name: '删除' })
+
+    expect(dialog.className).toContain('grid-cols-[minmax(0,1fr)]')
+    expect(dialog.className).toContain('max-w-[420px]')
+    expect(headerWrapper?.className).toContain('min-w-0')
+    expect(desc.className).toContain('[overflow-wrap:anywhere]')
+    expect(desc.className).toContain('overflow-x-hidden')
+    expect(cancelBtn).toBeInTheDocument()
+    expect(deleteBtn).toBeInTheDocument()
+  })
 })

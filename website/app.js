@@ -1,4 +1,4 @@
-const DEFAULT_VERSION = '1.0.26'
+const DEFAULT_VERSION = '1.0.27'
 let currentVersion = DEFAULT_VERSION
 let latestReleaseAssetNames = null
 let currentLang = 'en'
@@ -9,6 +9,7 @@ let autoCycleTimer = null
 const I18N = {
   zh: {
     page_title: 'Qshell — 极致轻量的 Rust 桌面终端与全栈运维工作台',
+    nav_screens: '真实界面',
     nav_demo: '交互演示',
     nav_features: '核心工程',
     nav_protocols: '协议矩阵',
@@ -19,7 +20,7 @@ const I18N = {
     hero_title_1: '轻到像命令行，',
     hero_title_2: '强到全栈运维工作台。',
     hero_subtitle:
-      '拒绝 Electron 式臃肿与云端捆绑。将多协议终端、0ms 本地马尔可夫命令预测、SFTP 原生文档预览与零知识端到端加密同步，浓缩进一个毫秒级启动的桌面引擎。',
+      'AI 运维助手按标签页独立工作，50 套终端主题与 9 种界面风格随时切换。多协议终端、0ms 本地命令预测、SFTP 原生预览与零知识 E2EE 同步，全部装进一个毫秒级 Rust 桌面引擎。',
     hero_cta_default: '下载桌面端',
     hero_cta_win: '下载 Windows 安装包',
     hero_cta_mac: '下载 macOS (.dmg)',
@@ -29,7 +30,41 @@ const I18N = {
     stat_ram: '闲置内存占用',
     stat_markov: '本地马尔可夫推断',
     stat_protocols: '原生支持运维协议',
+    stat_themes: '预设终端主题',
+    stat_styles: '可切换界面风格',
     stat_crypto: 'Vault 与云漫游加密',
+    screens_eyebrow: 'REAL PRODUCT INTERFACE',
+    screens_title: '这就是 Qshell 的真实界面，不是想象出来的效果图',
+    screens_desc: '直接打开真实工作台：首页仪表盘、终端主题、无限分屏、SSH 通道监控、连接对话框，以及 AI 运维助手。',
+    screen_dashboard: '首页仪表盘',
+    screen_terminal_theme: '终端主题',
+    screen_split: '多路分屏',
+    screen_monitor: '系统监控',
+    screen_connection: '新建连接',
+    screen_ai: 'AI 运维',
+    screen_window_title: 'Qshell · 真实工作台',
+    screen_window_hint: '来自桌面客户端的真实截图',
+    screen_dashboard_caption: '首页仪表盘 · 分组服务器卡片、一键连接、标签筛选与搜索。',
+    screen_terminal_theme_caption: '终端主题弹窗 · 50 套内置预设、自定义配色、背景媒体与透明度。',
+    screen_split_caption: '递归分屏 · 每个窗格保留独立终端会话与主题。',
+    screen_monitor_caption: 'SSH 通道监控 · 通过 SSH 采集 CPU、内存、磁盘 IO、网络与进程排行。',
+    screen_connection_caption: '连接对话框 · SSH、Windows、网络设备、BMC、串口与本地 Shell 统一入口。',
+    screen_ai_caption: 'AI 助手场景：基于真实终端截图还原，面板样式与当前应用保持一致。',
+    ai_replica_title: 'AI 运维助手',
+    ai_replica_scope: 'PROD-GATEWAY-01',
+    ai_replica_mode: 'Agent',
+    ai_replica_q: 'CPU 一直 100%，帮我看看是哪个进程。',
+    ai_replica_tool: '只读探测 · ps aux --sort=-%cpu',
+    ai_replica_tool_note: 'DLP 脱敏 · 当前标签页作用域',
+    ai_replica_a: '定位到 java 进程占用 96.4% CPU。建议先确认是否异常批处理任务，再决定是否重启服务。',
+    ai_replica_chip1: '按标签页独立',
+    ai_replica_chip2: 'MCP 插件',
+    ai_replica_chip3: '执行审批',
+    ai_replica_input: '继续排查这个 java 进程…',
+    style_lab_eyebrow: 'LOOK & FEEL ENGINE',
+    style_lab_title: '9 种界面风格 · 50 套终端主题，随时切换',
+    style_lab_desc: '点击下方色板体验 Qshell 界面风格引擎注册的真实主色；终端主题支持按窗格独立切换。',
+    style_lab_preview: '当前风格',
     wb_eyebrow: 'INTERACTIVE WORKBENCH',
     wb_title: '把真实工作流搬进浏览器里试玩',
     wb_desc:
@@ -57,10 +92,14 @@ const I18N = {
     f3_desc: '严格限制并发 WebGL 上下文配额并按 LRU 回收后台标签；应用退出与崩溃兜底回收临时证书、子进程树与 Blob URL。',
     f4_title: '现代 SFTP 与原生文档直览',
     f4_desc: '双栏胶囊面包屑导航、高并发目录树传输与断点续传，无需本地安装 Office 或阅读器即可直接预览 docx/xlsx/pptx/pdf。',
-    f5_title: '免 Agent 深度系统监控',
-    f5_desc: '复用已有 SSH 通道零侵入采集 CPU、内存、磁盘 IO 与网络吞吐；内置 Systemd 服务管理、进程树与 Docker 容器编排。',
+    f5_title: '基于 SSH 通道的深度系统监控',
+    f5_desc: '通过已有 SSH 通道采集 CPU、内存、磁盘 IO 与网络吞吐；内置 Systemd 服务管理、进程树与 Docker 容器编排。',
     f6_title: '可扩展 MCP 运维插件中枢',
     f6_desc: '开箱内置 Docker / JVM / K8s / Nginx / Linux 排障能力，并支持接入任意标准 Stdio / HTTP MCP Server，配合 DLP 出向脱敏。',
+    f7_title: 'AI 运维助手 · 按标签页隔离',
+    f7_desc: '用自然语言发起诊断、查看建议的只读命令，并让首页与每个终端标签页的助手窗口互不干扰。',
+    f8_title: '50 套终端主题 · 9 种界面风格',
+    f8_desc: '终端配色、背景媒体与应用级设计语言均可实时切换，从 Apple、Nord 到 Cyberpunk 与 Retro CRT。',
     proto_eyebrow: 'FULL-STACK PROTOCOL HUB',
     proto_title: '从云主机到机房带外口，一个工作台收齐',
     proto_ssh: 'SSH / ProxyJump / 隧道',
@@ -94,6 +133,7 @@ const I18N = {
   },
   en: {
     page_title: 'Qshell — Lightweight Rust Desktop Terminal & Full-Stack Ops Workbench',
+    nav_screens: 'Real UI',
     nav_demo: 'Demo',
     nav_features: 'Engineering',
     nav_protocols: 'Protocols',
@@ -104,7 +144,7 @@ const I18N = {
     hero_title_1: 'Light like a CLI.',
     hero_title_2: 'Built like an ops command center.',
     hero_subtitle:
-      'Zero Electron bloat, zero cloud lock-in. Multi-protocol terminals, 0ms offline Markov command prediction, native SFTP document preview, and zero-knowledge E2EE sync inside a sub-second Rust desktop engine.',
+      'AI ops assistant with per-tab isolation, 50 terminal themes, and 9 switchable UI styles — inside a Rust-native multi-protocol workbench with 0ms offline prediction, native SFTP preview, and zero-knowledge E2EE sync.',
     hero_cta_default: 'Download Desktop',
     hero_cta_win: 'Download for Windows',
     hero_cta_mac: 'Download for macOS',
@@ -114,7 +154,41 @@ const I18N = {
     stat_ram: 'Idle Memory',
     stat_markov: 'Local Markov Predict',
     stat_protocols: 'Native Protocols',
+    stat_themes: 'Terminal Themes',
+    stat_styles: 'UI Styles',
     stat_crypto: 'Encrypted Vault & Sync',
+    screens_eyebrow: 'REAL PRODUCT INTERFACE',
+    screens_title: 'This is Qshell — not an imagined mockup',
+    screens_desc: 'Open the real workbench: dashboard, terminal themes, unlimited split panes, SSH-based monitoring, connection dialog, and the AI ops assistant.',
+    screen_dashboard: 'Dashboard',
+    screen_terminal_theme: 'Terminal Themes',
+    screen_split: 'Split Panes',
+    screen_monitor: 'Monitoring',
+    screen_connection: 'New Connection',
+    screen_ai: 'AI Ops',
+    screen_window_title: 'Qshell · Real Workbench',
+    screen_window_hint: 'Screenshot from the desktop app',
+    screen_dashboard_caption: 'Home dashboard · grouped server cards, one-click connect, tags and search.',
+    screen_terminal_theme_caption: 'Terminal theme dialog · 50 built-in presets, custom colors, background media and opacity.',
+    screen_split_caption: 'Recursive split panes · independent terminals keep their own sessions and themes.',
+    screen_monitor_caption: 'SSH telemetry · CPU, memory, disk I/O, network and process ranking over SSH.',
+    screen_connection_caption: 'Connection dialog · SSH, Windows, network devices, BMC, serial and local shell in one flow.',
+    screen_ai_caption: 'AI assistant scene rebuilt on a real terminal screenshot; the assistant panel follows the current app UI.',
+    ai_replica_title: 'AI Ops Assistant',
+    ai_replica_scope: 'PROD-GATEWAY-01',
+    ai_replica_mode: 'Agent',
+    ai_replica_q: 'CPU has been at 100%. Which process is responsible?',
+    ai_replica_tool: 'Read-only probe · ps aux --sort=-%cpu',
+    ai_replica_tool_note: 'DLP sanitized · current tab scope',
+    ai_replica_a: 'A java process is using 96.4% CPU. Check whether it is an unexpected batch job before restarting the service.',
+    ai_replica_chip1: 'Per-tab isolation',
+    ai_replica_chip2: 'MCP plugins',
+    ai_replica_chip3: 'Execution approval',
+    ai_replica_input: 'Keep investigating this java process…',
+    style_lab_eyebrow: 'LOOK & FEEL ENGINE',
+    style_lab_title: '9 interface styles. 50 terminal themes. Live switchable.',
+    style_lab_desc: "Click a palette token below — these are the real accent colors registered in Qshell's UI style engine. Terminal themes are switchable per pane.",
+    style_lab_preview: 'Selected style',
     wb_eyebrow: 'INTERACTIVE WORKBENCH',
     wb_title: 'Try the workflow right in your browser',
     wb_desc:
@@ -143,10 +217,14 @@ const I18N = {
     f3_desc: 'Enforces active WebGL context quotas with LRU fallback to DOM; cleans up child process trees, Blob URLs, and temp certs on exit/crash.',
     f4_title: 'Modern SFTP & Native Doc Viewer',
     f4_desc: 'Capsule breadcrumbs, high-concurrency directory transfers, and instant built-in previews for docx, xlsx, pptx, pdf, and source files.',
-    f5_title: 'Agentless Telemetry & Control',
+    f5_title: 'SSH Telemetry & Control',
     f5_desc: 'Streams CPU, memory, disk I/O, and network over standard SSH alongside integrated Systemd, process tree, and Docker controls.',
     f6_title: 'Extensible MCP Plugin Hub',
     f6_desc: 'Ships with Docker, JVM, K8s, Nginx, and Linux diagnostics plus standard Stdio/HTTP MCP servers gated by DLP sanitization.',
+    f7_title: 'AI Ops Assistant, Isolated Per Tab',
+    f7_desc: 'Ask diagnostics in natural language, inspect suggested read-only commands, and keep each dashboard or terminal tab’s assistant window independent.',
+    f8_title: '50 Terminal Themes · 9 UI Styles',
+    f8_desc: 'Switch terminal palettes, background media and app-wide design languages on the fly — from Apple and Nord to Cyberpunk and Retro CRT.',
     proto_eyebrow: 'FULL-STACK PROTOCOL HUB',
     proto_title: 'From cloud VMs to out-of-band racks in one window',
     proto_ssh: 'SSH / ProxyJump / Tunnels',
@@ -358,6 +436,41 @@ async function fetchLatestReleaseVersion() {
   }
 }
 
+/* Real UI Screens */
+const SCREEN_ORDER = ['dashboard', 'terminal-theme', 'split', 'monitor', 'connection', 'ai']
+let activeScreen = 'dashboard'
+
+function setActiveScreen(screen) {
+  if (!SCREEN_ORDER.includes(screen)) return
+  activeScreen = screen
+
+  document.querySelectorAll('.screen-tab').forEach((tab) => {
+    const active = tab.getAttribute('data-screen') === screen
+    tab.classList.toggle('is-active', active)
+    tab.setAttribute('aria-selected', active ? 'true' : 'false')
+  })
+
+  document.querySelectorAll('.screen-panel').forEach((panel) => {
+    panel.classList.toggle('is-active', panel.getAttribute('data-screen-panel') === screen)
+  })
+}
+
+function setActiveStyle(button) {
+  if (!button) return
+  const color = button.getAttribute('data-color') || '#38bdf8'
+  const name = button.getAttribute('data-name') || 'Ubuntu'
+  document.querySelectorAll('.style-swatch').forEach((swatch) => {
+    swatch.classList.toggle('is-active', swatch === button)
+    swatch.setAttribute('aria-pressed', swatch === button ? 'true' : 'false')
+  })
+  const preview = document.getElementById('style-preview')
+  const previewName = document.getElementById('style-preview-name')
+  const previewDot = document.getElementById('style-preview-dot')
+  if (preview) preview.style.setProperty('--style-accent', color)
+  if (previewName) previewName.textContent = name
+  if (previewDot) previewDot.style.background = color
+}
+
 /* Scene Switching */
 const SCENE_ORDER = ['markov', 'split', 'sftp', 'e2ee']
 
@@ -454,7 +567,7 @@ const LOG_POOL = [
   ['info', 'systemd[1]: Started qshell-edge-gateway.service'],
   ['ok', 'ssh-transport: multiplexer channel #4 ready (11.2ms)'],
   ['info', 'sftp-pool: concurrent chunk transfer active (4 workers)'],
-  ['ok', 'metrics-probe: agentless telemetry sampled cleanly'],
+  ['ok', 'metrics-probe: SSH telemetry sampled cleanly'],
   ['info', 'osc7-tracker: cwd updated -> /var/log/nginx'],
   ['ok', 'webgl-guard: 3/8 GPU slots active, background tabs on DOM'],
 ]
@@ -525,6 +638,30 @@ function getPaletteActions() {
   const os = detectUserOS()
   const zh = currentLang === 'zh'
   return [
+    {
+      label: zh ? '查看真实应用界面（首页 / 主题 / 分屏）' : 'Open real UI gallery (dashboard / themes / split)',
+      hint: '#screens',
+      run: () => {
+        setActiveScreen('dashboard')
+        document.getElementById('screens')?.scrollIntoView({ behavior: 'smooth' })
+      },
+    },
+    {
+      label: zh ? '查看 AI 运维助手场景' : 'Open AI ops assistant scene',
+      hint: 'AI',
+      run: () => {
+        setActiveScreen('ai')
+        document.getElementById('screens')?.scrollIntoView({ behavior: 'smooth' })
+      },
+    },
+    {
+      label: zh ? '查看终端主题与界面风格' : 'Open terminal themes & UI styles',
+      hint: 'look & feel',
+      run: () => {
+        setActiveScreen('terminal-theme')
+        document.getElementById('screens')?.scrollIntoView({ behavior: 'smooth' })
+      },
+    },
     {
       label: zh ? `下载当前系统安装包 (${os})` : `Download installer (${os})`,
       hint: 'Enter',
@@ -651,6 +788,21 @@ document.addEventListener('DOMContentLoaded', () => {
   for (let i = 0; i < 6; i += 1) tickTelemetry()
   setInterval(tickTelemetry, 2200)
   setInterval(tickCipherSample, 1800)
+
+  // Real UI screen tabs
+  document.querySelectorAll('.screen-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const screen = tab.getAttribute('data-screen')
+      if (screen) setActiveScreen(screen)
+    })
+  })
+
+  // UI style palette
+  document.querySelectorAll('.style-swatch').forEach((swatch) => {
+    swatch.addEventListener('click', () => setActiveStyle(swatch))
+  })
+  const initialStyle = document.querySelector('.style-swatch.is-active')
+  if (initialStyle) setActiveStyle(initialStyle)
 
   // Scene tabs
   document.querySelectorAll('.scene-tab').forEach((tab) => {

@@ -138,6 +138,12 @@ pub async fn logs_start_tail(
     }
 }
 
+/// 当 tail 流自然结束、断线或窗口关闭时，同步清理全局注册表中的映射。
+pub async fn remove_tail_session_by_id(session_id: &str) {
+    let mut sessions = tail_sessions().lock().await;
+    sessions.retain(|_, sid| sid != session_id);
+}
+
 /// 停止 `tail -f` 实时日志流
 #[tauri::command]
 pub async fn logs_stop_tail(

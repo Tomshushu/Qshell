@@ -7,7 +7,14 @@ import {
   buildGroupTree,
   buildGroupPathMap,
   resolveServerGroupDisplay,
-  shouldShowCardGroupBadge,
+  SELECTED_GROUP_STORAGE_KEY,
+  COLLAPSED_GROUPS_STORAGE_KEY,
+  loadSavedSelectedGroupId,
+  saveSelectedGroupId,
+  loadCollapsedGroupIds,
+  saveCollapsedGroupIds,
+  collectAncestorGroupIds,
+  resolveRestoredSelectedGroupId,
 } from './server-groups'
 import type { ServerGroup } from '@/types'
 
@@ -193,18 +200,58 @@ describe('server-groups utility', () => {
     })
   })
 
-  describe('shouldShowCardGroupBadge', () => {
-    it('shows badge in all/favorites/recent scopes and parent groups with children, hides in leaf groups', () => {
+  describe('group persistence and restore helpers', () => {
+    it('saves, loads, and clears selected group id safely', () => {
+      localStorage.removeItem(SELECTED_GROUP_STORAGE_KEY)
+      expect(loadSavedSelectedGroupId()).toBeNull()
+
+      saveSelectedGroupId('favorites')
+      expect(loadSavedSelectedGroupId()).toBe('favorites')
+
+      saveSelectedGroupId('grp-prod')
+      expect(loadSavedSelectedGroupId()).toBe('grp-prod')
+
+      saveSelectedGroupId(null)
+      expect(loadSavedSelectedGroupId()).toBeNull()
+    })
+
+    it('saves and loads collapsed group ids while ignoring malformed JSON', () => {
+      localStorage.removeItem(COLLAPSED_GROUPS_STORAGE_KEY)
+      expect(Array.from(loadCollapsedGroupIds())).toEqual([])
+
+      saveCollapsedGroupIds(new Set(['g1', 'g2']))
+      expect(Array.from(loadCollapsedGroupIds()).sort()).toEqual(['g1', 'g2'])
+
+      localStorage.setItem(COLLAPSED_GROUPS_STORAGE_KEY, '{bad json')
+      expect(Array.from(loadCollapsedGroupIds())).toEqual([])
+
+      saveCollapsedGroupIds(new Set())
+      expect(localStorage.getItem(COLLAPSED_GROUPS_STORAGE_KEY)).toBeNull()
+    })
+
+    it('collects ancestor group ids cleanly and guards against cycles', () => {
       const groups = [
-        makeGroup('parent', 'Company'),
-        makeGroup('leaf', 'Prod', 'parent'),
+        makeGroup('root', 'Root'),
+        makeGroup('prod', 'Prod', 'root'),
+        makeGroup('web', 'Web', 'prod'),
+        makeGroup('c1', 'C1', 'c2'),
+        makeGroup('c2', 'C2', 'c1'),
       ]
 
-      expect(shouldShowCardGroupBadge(groups, null)).toBe(true)
-      expect(shouldShowCardGroupBadge(groups, 'favorites')).toBe(true)
-      expect(shouldShowCardGroupBadge(groups, 'recent')).toBe(true)
-      expect(shouldShowCardGroupBadge(groups, 'parent')).toBe(true)
-      expect(shouldShowCardGroupBadge(groups, 'leaf')).toBe(false)
+      expect(Array.from(collectAncestorGroupIds(groups, 'web')).sort()).toEqual(['prod', 'root'])
+      expect(Array.from(collectAncestorGroupIds(groups, 'favorites'))).toEqual([])
+      expect(collectAncestorGroupIds(groups, 'c1').has('c2')).toBe(true)
+    })
+
+    it('preserves restored custom group while loading and falls back to null if missing once loaded', () => {
+      const groups = [makeGroup(HOST_GROUP_ID, HOST_GROUP_NAME), makeGroup('grp-prod', 'Prod', HOST_GROUP_ID)]
+
+      expect(resolveRestoredSelectedGroupId('favorites', [], false)).toBe('favorites')
+      expect(resolveRestoredSelectedGroupId('recent', [], true)).toBe('recent')
+      expect(resolveRestoredSelectedGroupId('grp-prod', [], false)).toBe('grp-prod')
+      expect(resolveRestoredSelectedGroupId('grp-prod', groups, true)).toBe('grp-prod')
+      expect(resolveRestoredSelectedGroupId('deleted-grp', groups, true)).toBeNull()
     })
   })
+
 })

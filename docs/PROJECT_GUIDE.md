@@ -1,7 +1,7 @@
 # Qshell 项目总览与开发指南
 
 > 目标读者：第一次接触本仓库的开发者。读完本文应能完成环境搭建、理解整体架构、知道改代码要遵守哪些约定、去哪里找对应模块。
-> 配套文档：[`RELEASE_GUIDE.md`](../RELEASE_GUIDE.md)（发版流程）、[`SFTP_AND_FILE_TRANSFER_BACKEND_ARCHITECTURE.md`](./SFTP_AND_FILE_TRANSFER_BACKEND_ARCHITECTURE.md)（SFTP 与文件传输后端架构）。
+> 配套文档：[`RELEASE_GUIDE.md`](../RELEASE_GUIDE.md)（发版流程）、[`SFTP_AND_FILE_TRANSFER_BACKEND_ARCHITECTURE.md`](./SFTP_AND_FILE_TRANSFER_BACKEND_ARCHITECTURE.md)（SFTP 与文件传输后端架构）、[`MOBILE_ROADMAP.md`](./MOBILE_ROADMAP.md)（移动端与后续演进计划）。
 
 ---
 
@@ -139,3 +139,7 @@ src-tauri/src/
 ## 8. 发版
 
 见 [`RELEASE_GUIDE.md`](../RELEASE_GUIDE.md)。要点：版本号同步更新 `package.json` / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml`、GitHub/Gitee 双源发布、CI 自动同步 `latest.json`；`@tauri-apps/api` 版本升级需同步 `tauri.conf.json`。
+
+## 9. 后续演进计划 (Roadmap)
+
+见 [`MOBILE_ROADMAP.md`](./MOBILE_ROADMAP.md)：涵盖 **Android / iOS 精简运维客户端计划**（能力裁剪边界、同仓/分仓同步契约、后端 `#[cfg(desktop)]` 隔离、移动端触屏 UI 与终端虚拟键盘栏）、**HarmonyOS NEXT 观察状态**，以及 **Linux ARM64 / macOS 公证 / 元数据优化** 等桌面端后续项。

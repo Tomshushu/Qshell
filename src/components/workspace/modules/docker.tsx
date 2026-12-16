@@ -282,6 +282,7 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
 
   // 日志流式跟随 refs（logs -f，替代旧 3 秒轮询）
   const logsUnsubRef = useRef<(() => void) | null>(null)
+  const logsActiveRequestIdRef = useRef<string | null>(null)
   // 流接收缓冲：chunk 可能在行中间截断，攒够完整行再追加
   const logsLineBufRef = useRef('')
   // 日志事件可能以几十 KB 的频率到达；逐 chunk setState 会反复复制 2MB 字符串并触发
@@ -1820,9 +1821,14 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
     }
     logFailCountRef.current = 0
     setLogsPollingFailed(false)
-    // 旧流订阅立即作废（防与新容器的流串数据）
+    // 旧流订阅立即作废并主动停止远端通道（防与新容器的流串数据/残留 channel）
     logsUnsubRef.current?.()
     logsUnsubRef.current = null
+    if (logsActiveRequestIdRef.current) {
+      const prevReqId = logsActiveRequestIdRef.current
+      logsActiveRequestIdRef.current = null
+      void sshService.dockerLogsStop(prevReqId).catch(() => {})
+    }
 
     let initialFailed = false
     try {
@@ -1885,6 +1891,9 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
         }
         if (e.done) {
           unsub()
+          if (logsActiveRequestIdRef.current === requestId) {
+            logsActiveRequestIdRef.current = null
+          }
           if (daemonError || (!gotData && (e.error || (e.exitCode != null && e.exitCode !== 0)))) {
             // 容器被删 / 连接失败：计入连续失败，达阈值停止跟随并提示
             if (!fail()) return
@@ -1900,7 +1909,11 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
         // 订阅就绪前模态框已关闭/替换：直接断开
         if (logsModalSeqRef.current !== seq || closed) { u(); return }
         logsUnsubRef.current = u
+        logsActiveRequestIdRef.current = requestId
         sshService.dockerLogsStream(serverId, container.id, 0, since, requestId).catch((err) => {
+          if (logsActiveRequestIdRef.current === requestId) {
+            logsActiveRequestIdRef.current = null
+          }
           if (logsModalSeqRef.current !== seq) return
           devWarn('[logsStream] 启动失败:', err)
           if (fail()) setTimeout(follow, 1000)
@@ -2182,9 +2195,14 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
   const switchDetailTab = useCallback((tab: 'logs' | 'stats' | 'inspect' | 'files') => {
     if (!modal || modal.type === tab) return
     const container = modal.container
-    // 清理日志流与监控轮询（序号自增使在途回调被丢弃）
+    // 清理日志流与监控轮询（序号自增使在途回调被丢弃，同时通知后端关闭远端流）
     logsUnsubRef.current?.()
     logsUnsubRef.current = null
+    if (logsActiveRequestIdRef.current) {
+      const prevReqId = logsActiveRequestIdRef.current
+      logsActiveRequestIdRef.current = null
+      void sshService.dockerLogsStop(prevReqId).catch(() => {})
+    }
     logsModalSeqRef.current++
     statsModalSeqRef.current++
     if (statsPollRef.current) {
@@ -2205,9 +2223,14 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
     // 自增序号作废两个模态框的在途请求（其响应回调会因序号不匹配被丢弃）
     logsModalSeqRef.current++
     statsModalSeqRef.current++
-    // 日志跟随流断开（远端进程最多存活 120s 有界自然结束）
+    // 日志跟随流断开并主动通知后端关闭远端 SSH 通道
     logsUnsubRef.current?.()
     logsUnsubRef.current = null
+    if (logsActiveRequestIdRef.current) {
+      const prevReqId = logsActiveRequestIdRef.current
+      logsActiveRequestIdRef.current = null
+      void sshService.dockerLogsStop(prevReqId).catch(() => {})
+    }
     logsPendingDisplayRef.current = ''
     if (logsDisplayFrameRef.current !== null) {
       cancelAnimationFrame(logsDisplayFrameRef.current)
@@ -2233,6 +2256,11 @@ export function DockerModule({ serverId, initialView, initialSearchQuery }: Dock
   useEffect(() => {
     return () => {
       logsUnsubRef.current?.()
+      if (logsActiveRequestIdRef.current) {
+        const prevReqId = logsActiveRequestIdRef.current
+        logsActiveRequestIdRef.current = null
+        void sshService.dockerLogsStop(prevReqId).catch(() => {})
+      }
       if (statsPollRef.current) clearInterval(statsPollRef.current)
       deployUnsubRef.current?.()
     }

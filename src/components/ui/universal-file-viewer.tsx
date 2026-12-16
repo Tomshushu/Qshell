@@ -19,12 +19,14 @@ import {
 import '@open-file-viewer/core/style.css'
 import pdfWorkerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import pdfLegacyWorkerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
-import { Binary, Eye } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
-  BINARY_EXT_SET,
+  resolveUniversalViewerMode,
+  ViewerModeSwitch,
+  type UniversalViewerMode,
+} from '@/components/ui/viewer-mode-switch'
+import {
   isLogFileName,
-  isUniversalPreviewSupported,
   TEXT_EXT_SET,
 } from '@/components/workspace/modules/local-file-picker-utils'
 import { LogViewer } from '@/components/ui/log-viewer'
@@ -58,6 +60,10 @@ export interface UniversalFileViewerProps {
   onLoadRange?: (offset: number, len: number) => Promise<Uint8Array>
   /** 是否隐藏顶部 预览 / Hex 切换栏 */
   hideModeSwitcher?: boolean
+  /** 受控预览模式（供外层弹框把 预览 / Hex 放到标题栏时传入） */
+  mode?: UniversalViewerMode
+  /** 受控预览模式切换回调 */
+  onModeChange?: (mode: UniversalViewerMode) => void
 }
 
 /** 根据文件名推断 MIME 类型，帮助 Blob 解析 */
@@ -130,6 +136,8 @@ export function UniversalFileViewer({
   totalSize,
   onLoadRange,
   hideModeSwitcher = false,
+  mode,
+  onModeChange,
 }: UniversalFileViewerProps) {
   const { t } = useTranslation()
   // 暗黑/明亮主题精准同步：优先继承应用全局主题，确保工具栏与视口背景随系统或设置实时响应
@@ -167,26 +175,31 @@ export function UniversalFileViewer({
   const ext = fileName.split('.').pop()?.toLowerCase() || ''
   const isText = isLog || TEXT_EXT_SET.has(ext)
   const shouldVirtualizeText = isLog || (isText && dataSize > 500 * 1024)
-  const isBinaryInput = data instanceof Uint8Array || data instanceof ArrayBuffer
 
-  const defaultMode: 'preview' | 'hex' = useMemo(() => {
-    if (hasChunkedSource) return 'hex'
-    if (initialMode === 'hex') return 'hex'
-    if (initialMode === 'preview') return 'preview'
-    if (!isText && !isUniversalPreviewSupported(fileName) && (isBinaryInput || BINARY_EXT_SET.has(ext))) {
-      return 'hex'
-    }
-    return 'preview'
-  }, [hasChunkedSource, initialMode, isText, fileName, isBinaryInput, ext])
+  const defaultMode: UniversalViewerMode = useMemo(
+    () =>
+      resolveUniversalViewerMode({
+        fileName,
+        data,
+        initialMode,
+        hasChunkedSource,
+      }),
+    [fileName, data, initialMode, hasChunkedSource],
+  )
 
-  const [modeOverride, setModeOverride] = useState<'preview' | 'hex' | null>(null)
+  const [modeOverride, setModeOverride] = useState<UniversalViewerMode | null>(null)
   useEffect(() => {
     setModeOverride(null)
   }, [fileName, initialMode, onLoadRange, totalSize])
 
-  const activeMode: 'preview' | 'hex' = hasChunkedSource
+  const activeMode: UniversalViewerMode = hasChunkedSource
     ? 'hex'
-    : (modeOverride ?? defaultMode)
+    : (mode ?? modeOverride ?? defaultMode)
+
+  const handleModeChange = (nextMode: UniversalViewerMode) => {
+    setModeOverride(nextMode)
+    onModeChange?.(nextMode)
+  }
 
   // 仅在切换至 Hex 模式时按需编码字符串数据，避免常规预览产生额外内存拷贝
   const hexDirectOrEncoded = useMemo<Uint8Array | ArrayBuffer | null>(() => {
@@ -378,40 +391,7 @@ export function UniversalFileViewer({
               </span>
             )}
           </div>
-          <div
-            className="inline-flex items-center rounded-md border border-border/60 bg-background p-0.5 shrink-0"
-            role="group"
-            aria-label={t('viewer_preview_mode_switch')}
-          >
-            <button
-              type="button"
-              onClick={() => setModeOverride('preview')}
-              aria-pressed={activeMode === 'preview'}
-              className={cn(
-                'inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium transition-colors cursor-pointer',
-                activeMode === 'preview'
-                  ? 'bg-primary text-primary-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Eye className="h-3 w-3" />
-              <span>{t('viewer_preview')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setModeOverride('hex')}
-              aria-pressed={activeMode === 'hex'}
-              className={cn(
-                'inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium transition-colors cursor-pointer',
-                activeMode === 'hex'
-                  ? 'bg-primary text-primary-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Binary className="h-3 w-3" />
-              <span>Hex</span>
-            </button>
-          </div>
+          <ViewerModeSwitch mode={activeMode} onChange={handleModeChange} />
         </div>
       )}
 

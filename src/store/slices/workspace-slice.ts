@@ -40,6 +40,43 @@ import type { AppState, WorkspaceSlice } from "../types";
 
 const savedSession = loadWorkspaceSession();
 
+/**
+ * 统一清理已关闭标签的工作区级缓存与连接状态：
+ * TerminalModule 以 `ws:${serverId}:${tabId}` 为缓存键，因此必须同时清理带前缀的连接键与原始 serverId。
+ */
+function cleanupClosedTabsState(
+  closingTabs: WorkspaceTab[],
+  remainingTabs: WorkspaceTab[],
+  state: Pick<AppState, "connectedServers" | "serverStates" | "manualDisconnect">,
+) {
+  const nextConnected = { ...state.connectedServers };
+  const nextServerStates = { ...state.serverStates };
+  const nextManualDisconnect = { ...state.manualDisconnect };
+
+  for (const t of closingTabs) {
+    if (t.serverId && t.serverId !== "sftp") {
+      const wsConnId = `ws:${t.serverId}:${t.id}`;
+      clearRemotePathCache(wsConnId);
+      clearDynamicCache(wsConnId);
+      clearUserAliases(wsConnId);
+      delete nextConnected[wsConnId];
+      delete nextServerStates[wsConnId];
+      delete nextManualDisconnect[wsConnId];
+    }
+    if (t.serverId && !remainingTabs.some((nt) => nt.serverId === t.serverId)) {
+      clearRemotePathCache(t.serverId);
+      clearDynamicCache(t.serverId);
+      clearUserAliases(t.serverId);
+    }
+  }
+
+  return {
+    connectedServers: nextConnected,
+    serverStates: nextServerStates,
+    manualDisconnect: nextManualDisconnect,
+  };
+}
+
 export const createWorkspaceSlice: StateCreator<
   AppState,
   [],
@@ -492,15 +529,6 @@ export const createWorkspaceSlice: StateCreator<
         const wsConnId = `ws:${tabToClose.serverId}:${tabId}`;
         void sshService.disconnect(wsConnId).catch(() => {});
       }
-      if (
-        tabToClose?.serverId &&
-        !state.tabs.some((t) => t.id !== tabId && t.serverId === tabToClose.serverId)
-      ) {
-        clearRemotePathCache(tabToClose.serverId);
-        clearDynamicCache(tabToClose.serverId);
-        clearUserAliases(tabToClose.serverId);
-      }
-
       const newTabs = state.tabs.filter((t) => t.id !== tabId);
       let newActiveId = state.activeTabId;
 
@@ -555,13 +583,11 @@ export const createWorkspaceSlice: StateCreator<
         if (fallbackGid) layoutNode = createGroupLeaf(fallbackGid);
       }
 
-      const nextConnected = { ...state.connectedServers };
-      const nextServerStates = { ...state.serverStates };
-      if (tabToClose?.serverId && tabToClose.serverId !== "sftp") {
-        const wsConnId = `ws:${tabToClose.serverId}:${tabId}`;
-        delete nextConnected[wsConnId];
-        delete nextServerStates[wsConnId];
-      }
+      const cleanedState = cleanupClosedTabsState(
+        tabToClose ? [tabToClose] : [],
+        pruned.tabs,
+        state,
+      );
 
       return {
         tabs: pruned.tabs,
@@ -573,8 +599,7 @@ export const createWorkspaceSlice: StateCreator<
         broadcastTabIds: state.broadcastTabIds.filter((id) =>
           pruned.tabs.some((t) => t.id === id),
         ),
-        connectedServers: nextConnected,
-        serverStates: nextServerStates,
+        ...cleanedState,
       };
     }),
 
@@ -640,22 +665,7 @@ export const createWorkspaceSlice: StateCreator<
         }
       });
       const newTabs = state.tabs.filter((t) => t.id === tabId || t.locked);
-      for (const t of closingTabs) {
-        if (!newTabs.some((nt) => nt.serverId === t.serverId)) {
-          clearRemotePathCache(t.serverId);
-          clearDynamicCache(t.serverId);
-          clearUserAliases(t.serverId);
-        }
-      }
-      const nextConnected = { ...state.connectedServers };
-      const nextServerStates = { ...state.serverStates };
-      for (const t of closingTabs) {
-        if (t.serverId && t.serverId !== "sftp") {
-          const wsConnId = `ws:${t.serverId}:${t.id}`;
-          delete nextConnected[wsConnId];
-          delete nextServerStates[wsConnId];
-        }
-      }
+      const cleanedState = cleanupClosedTabsState(closingTabs, newTabs, state);
       const pruned = pruneWorkspaces(
         newTabs,
         state.groups,
@@ -679,8 +689,7 @@ export const createWorkspaceSlice: StateCreator<
         broadcastTabIds: state.broadcastTabIds.filter((id) =>
           pruned.tabs.some((t) => t.id === id),
         ),
-        connectedServers: nextConnected,
-        serverStates: nextServerStates,
+        ...cleanedState,
       };
     }),
 
@@ -708,24 +717,7 @@ export const createWorkspaceSlice: StateCreator<
       });
       const closingIds = new Set(closingTabs.map((t) => t.id));
       const newTabs = state.tabs.filter((t) => !closingIds.has(t.id));
-
-      for (const t of closingTabs) {
-        if (!newTabs.some((nt) => nt.serverId === t.serverId)) {
-          clearRemotePathCache(t.serverId);
-          clearDynamicCache(t.serverId);
-          clearUserAliases(t.serverId);
-        }
-      }
-
-      const nextConnected = { ...state.connectedServers };
-      const nextServerStates = { ...state.serverStates };
-      for (const t of closingTabs) {
-        if (t.serverId && t.serverId !== "sftp") {
-          const wsConnId = `ws:${t.serverId}:${t.id}`;
-          delete nextConnected[wsConnId];
-          delete nextServerStates[wsConnId];
-        }
-      }
+      const cleanedState = cleanupClosedTabsState(closingTabs, newTabs, state);
 
       const pruned = pruneWorkspaces(
         newTabs,
@@ -750,8 +742,7 @@ export const createWorkspaceSlice: StateCreator<
         broadcastTabIds: state.broadcastTabIds.filter((id) =>
           pruned.tabs.some((t) => t.id === id),
         ),
-        connectedServers: nextConnected,
-        serverStates: nextServerStates,
+        ...cleanedState,
       };
     }),
 
@@ -766,22 +757,7 @@ export const createWorkspaceSlice: StateCreator<
         }
       });
       const newTabs = force ? [] : state.tabs.filter((t) => t.locked);
-      for (const t of closingTabs) {
-        if (!newTabs.some((nt) => nt.serverId === t.serverId)) {
-          clearRemotePathCache(t.serverId);
-          clearDynamicCache(t.serverId);
-          clearUserAliases(t.serverId);
-        }
-      }
-      const nextConnected = { ...state.connectedServers };
-      const nextServerStates = { ...state.serverStates };
-      for (const t of closingTabs) {
-        if (t.serverId && t.serverId !== "sftp") {
-          const wsConnId = `ws:${t.serverId}:${t.id}`;
-          delete nextConnected[wsConnId];
-          delete nextServerStates[wsConnId];
-        }
-      }
+      const cleanedState = cleanupClosedTabsState(closingTabs, newTabs, state);
       const pruned = pruneWorkspaces(
         newTabs,
         state.groups,
@@ -798,8 +774,7 @@ export const createWorkspaceSlice: StateCreator<
         broadcastTabIds: state.broadcastTabIds.filter((id) =>
           pruned.tabs.some((t) => t.id === id),
         ),
-        connectedServers: nextConnected,
-        serverStates: nextServerStates,
+        ...cleanedState,
       };
     });
   },
@@ -1252,24 +1227,7 @@ export const createWorkspaceSlice: StateCreator<
 
       const closingIds = new Set(closingTabs.map((t) => t.id));
       const newTabs = state.tabs.filter((t) => !closingIds.has(t.id));
-
-      for (const t of closingTabs) {
-        if (!newTabs.some((nt) => nt.serverId === t.serverId)) {
-          clearRemotePathCache(t.serverId);
-          clearDynamicCache(t.serverId);
-          clearUserAliases(t.serverId);
-        }
-      }
-
-      const nextConnected = { ...state.connectedServers };
-      const nextServerStates = { ...state.serverStates };
-      for (const t of closingTabs) {
-        if (t.serverId && t.serverId !== "sftp") {
-          const wsConnId = `ws:${t.serverId}:${t.id}`;
-          delete nextConnected[wsConnId];
-          delete nextServerStates[wsConnId];
-        }
-      }
+      const cleanedState = cleanupClosedTabsState(closingTabs, newTabs, state);
 
       const newWorkspaces = { ...state.workspaces };
       delete newWorkspaces[wsId];
@@ -1297,8 +1255,7 @@ export const createWorkspaceSlice: StateCreator<
         broadcastTabIds: state.broadcastTabIds.filter((id) =>
           pruned.tabs.some((t) => t.id === id),
         ),
-        connectedServers: nextConnected,
-        serverStates: nextServerStates,
+        ...cleanedState,
       };
     }),
 
@@ -1377,24 +1334,7 @@ export const createWorkspaceSlice: StateCreator<
       });
       const closingIds = new Set(closingTabs.map((t) => t.id));
       const newTabs = state.tabs.filter((t) => !closingIds.has(t.id));
-
-      for (const t of closingTabs) {
-        if (!newTabs.some((nt) => nt.serverId === t.serverId)) {
-          clearRemotePathCache(t.serverId);
-          clearDynamicCache(t.serverId);
-          clearUserAliases(t.serverId);
-        }
-      }
-
-      const nextConnected = { ...state.connectedServers };
-      const nextServerStates = { ...state.serverStates };
-      for (const t of closingTabs) {
-        if (t.serverId && t.serverId !== "sftp") {
-          const wsConnId = `ws:${t.serverId}:${t.id}`;
-          delete nextConnected[wsConnId];
-          delete nextServerStates[wsConnId];
-        }
-      }
+      const cleanedState = cleanupClosedTabsState(closingTabs, newTabs, state);
 
       const newWorkspaces: Record<string, WorkspaceDef> = {};
       for (const [id, ws] of Object.entries(state.workspaces)) {
@@ -1419,8 +1359,7 @@ export const createWorkspaceSlice: StateCreator<
         broadcastTabIds: state.broadcastTabIds.filter((id) =>
           pruned.tabs.some((t) => t.id === id),
         ),
-        connectedServers: nextConnected,
-        serverStates: nextServerStates,
+        ...cleanedState,
       };
     }),
 

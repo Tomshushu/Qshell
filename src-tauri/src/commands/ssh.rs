@@ -2561,7 +2561,11 @@ pub async fn ssh_create_shell(
 #[tauri::command]
 pub async fn ssh_write_to_shell(session_id: String, data: String) -> Result<(), String> {
     match route(&session_id) {
-        SessionKind::Local => crate::local_shell::local_write(&session_id, &data),
+        SessionKind::Local => {
+            tokio::task::spawn_blocking(move || crate::local_shell::local_write(&session_id, &data))
+                .await
+                .map_err(|e| e.to_string())?
+        }
         SessionKind::Serial => crate::serial::write_to_serial(&session_id, &data).await,
         SessionKind::Telnet => crate::telnet::telnet_write(session_id, data).await,
         SessionKind::Ssh => crate::ssh::shell::shell_write(String::new(), session_id, data).await,
@@ -2573,7 +2577,9 @@ pub async fn ssh_write_to_shell(session_id: String, data: String) -> Result<(), 
 pub async fn ssh_interrupt_shell(session_id: String) -> Result<u64, String> {
     match route(&session_id) {
         SessionKind::Local => {
-            crate::local_shell::local_write(&session_id, "\x03")?;
+            tokio::task::spawn_blocking(move || crate::local_shell::local_write(&session_id, "\x03"))
+                .await
+                .map_err(|e| e.to_string())??;
             Ok(0)
         }
         SessionKind::Serial => {
@@ -2609,7 +2615,11 @@ pub async fn ssh_resize_shell(
     rows: u32,
 ) -> Result<(), String> {
     match route(&session_id) {
-        SessionKind::Local => crate::local_shell::local_resize(&session_id, cols, rows),
+        SessionKind::Local => {
+            tokio::task::spawn_blocking(move || crate::local_shell::local_resize(&session_id, cols, rows))
+                .await
+                .map_err(|e| e.to_string())?
+        }
         SessionKind::Serial => Ok(()),
         SessionKind::Telnet => crate::telnet::telnet_resize(session_id, cols, rows).await,
         SessionKind::Ssh => crate::ssh::shell::shell_resize(String::new(), session_id, cols, rows).await,
@@ -2722,7 +2732,11 @@ pub async fn ssh_close_shell(session_id: String) -> Result<OperationResult, Stri
 #[tauri::command]
 pub async fn ssh_get_shell_history(session_id: String) -> Result<String, String> {
     match route(&session_id) {
-        SessionKind::Local => crate::local_shell::local_get_history(&session_id),
+        SessionKind::Local => {
+            tokio::task::spawn_blocking(move || crate::local_shell::local_get_history(&session_id))
+                .await
+                .map_err(|e| e.to_string())?
+        }
         SessionKind::Serial => crate::serial::get_serial_history(&session_id),
         SessionKind::Telnet => crate::telnet::telnet_get_history(session_id).await,
         SessionKind::Ssh => crate::ssh::shell::shell_get_history(session_id).await,

@@ -208,6 +208,8 @@ export interface AIAssistantSession {
   createdAt: number
   updatedAt: number
   mode?: AIAssistantMode
+  /** 会话所属作用域：绑定某台服务器；null/undefined 表示首页/全局作用域 */
+  serverId?: string | null
 }
 
 export const AI_PROVIDER_PRESETS: Record<AIProvider, ProviderPreset> = {

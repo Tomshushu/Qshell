@@ -282,7 +282,7 @@ export function ResizablePreviewDialog({
               onDoubleClick={toggleMaximize}
             >
               {/* 左侧：文件图标、名称、大小、环境标记 */}
-              <div className="flex items-center gap-2.5 min-w-0 mr-3">
+              <div className="flex flex-1 items-center gap-2.5 min-w-0 mr-3">
                 {icon && (
                   <div className="p-1 rounded-md bg-background/80 border border-border/50 shrink-0 flex items-center justify-center text-foreground/80 shadow-2xs">
                     {icon}

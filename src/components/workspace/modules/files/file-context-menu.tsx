@@ -1,14 +1,12 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
 import {
-  RefreshCw,
   Copy,
   Check,
   Plus,
   ChevronRight,
   FolderPlus,
   FilePlus,
-  Upload,
   FolderInput,
   Download,
   Eye,
@@ -19,11 +17,11 @@ import {
   Trash2,
   Loader2,
   Bookmark,
-  EyeOff,
   ExternalLink,
   Code,
   GitCompare,
   Replace,
+  RefreshCw,
 } from 'lucide-react'
 import { ArchiveFileIcon } from '@/components/ui/file-icons'
 import { ContextMenuShortcut } from '@/components/ui/context-menu'
@@ -52,11 +50,8 @@ interface FileContextMenuProps {
   isWindows: boolean
   isFtp?: boolean
   onClose: () => void
-  showHidden?: boolean
-  onToggleShowHidden?: () => void
-  onRefresh: () => void
+  onRefresh?: () => void
   onNewItem: (type: 'file' | 'dir') => void
-  onNativeUpload: (isFolder: boolean) => void
   onDownloadMultiple: (paths: string[]) => void
   onBatchRename?: () => void
   onCompareSelected?: () => void
@@ -175,11 +170,8 @@ export function FileContextMenu({
   isWindows,
   isFtp = false,
   onClose,
-  showHidden,
-  onToggleShowHidden,
   onRefresh,
   onNewItem,
-  onNativeUpload,
   onDownloadMultiple,
   onBatchRename,
   onCompareSelected,
@@ -200,7 +192,7 @@ export function FileContextMenu({
   t,
 }: FileContextMenuProps) {
   const [copied, setCopied] = React.useState(false)
-  const [activeSubMenu, setActiveSubMenu] = React.useState<'new' | 'upload' | 'archive' | 'externalEdit' | null>(null)
+  const [activeSubMenu, setActiveSubMenu] = React.useState<'new' | 'archive' | 'externalEdit' | null>(null)
   const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -225,12 +217,11 @@ export function FileContextMenu({
   const multiSelect = !!file && selectedFiles.length > 1 && selectedFiles.includes(file.path)
 
   // 动态根据菜单类型估算高度，避免把条目少的菜单误判为 480 导致在视口下方被过度上推
-  const estimatedH = multiSelect ? 240 : !file ? 150 : isDirectory ? 430 : 390
+  const estimatedH = multiSelect ? 240 : !file ? 180 : isDirectory ? 460 : 420
   // 边界检测: 主菜单预估宽度 220（含 padding）
   const mainPos = clampMenuToViewport(ctxMenu.x, ctxMenu.y, 220, estimatedH)
   // 子菜单方向: 根据父菜单右侧剩余空间决定向右/向左展开
   const newSub = computeSubMenuPosition(mainPos.left, mainPos.top, 220, 160, 80)
-  const uploadSub = computeSubMenuPosition(mainPos.left, mainPos.top, 220, 160, 80)
   const archiveSub = computeSubMenuPosition(mainPos.left, mainPos.top, 220, 180, 200)
   const externalEditSub = computeSubMenuPosition(mainPos.left, mainPos.top, 220, 180, 80)
 
@@ -248,7 +239,7 @@ export function FileContextMenu({
     }, 800)
   }
 
-  const openSubMenu = (menu: 'new' | 'upload' | 'archive' | 'externalEdit') => {
+  const openSubMenu = (menu: 'new' | 'archive' | 'externalEdit') => {
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current)
       closeTimerRef.current = null
@@ -272,6 +263,52 @@ export function FileContextMenu({
     }
   }
 
+  const renderCopyPathItem = () => (
+    <button
+      className={itemClass}
+      onMouseEnter={() => setActiveSubMenu(null)}
+      onClick={handleCopyPath}
+    >
+      {copied ? (
+        <Check className="mr-2 h-4 w-4 shrink-0 text-green-500" />
+      ) : (
+        <Copy className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+      )}
+      <span>{copied ? (t('fs_copy_path_done') || t('sftp_copy_path_done')) : t('fs_copy_path')}</span>
+    </button>
+  )
+
+  const renderBookmarkItem = (targetPath: string) => {
+    if (!onAddBookmark || !onRemoveBookmark || !bookmarks) return null
+    const bookmarked = bookmarks.includes(targetPath)
+    return (
+      <button
+        className={itemClass}
+        onMouseEnter={() => setActiveSubMenu(null)}
+        onClick={() => {
+          if (bookmarked) {
+            onRemoveBookmark(targetPath)
+          } else {
+            onAddBookmark(targetPath)
+          }
+          onClose()
+        }}
+      >
+        <Bookmark
+          className={cn(
+            'mr-2 h-4 w-4 shrink-0',
+            bookmarked ? 'fill-amber-500 text-amber-500' : 'text-muted-foreground',
+          )}
+        />
+        <span>
+          {bookmarked
+            ? (t('sftp_remove_current_bookmark') || 'Remove Bookmark')
+            : (t('sftp_add_bookmark') || 'Bookmark Path')}
+        </span>
+      </button>
+    )
+  }
+
   return createPortal(
     <div
       ref={ctxMenuRef}
@@ -279,7 +316,7 @@ export function FileContextMenu({
       style={{ left: mainPos.left, top: mainPos.top }}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* 多选模式下在顶部展示选中的文件数量信息 */}
+      {/* 1. 多选模式下顶部展示已选数量，紧接批量高频操作 */}
       {multiSelect && (
         <>
           <div className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground/80 select-none">
@@ -289,144 +326,10 @@ export function FileContextMenu({
         </>
       )}
 
-      <button
-        className={itemClass}
-        onMouseEnter={() => setActiveSubMenu(null)}
-        onClick={() => {
-          onRefresh()
-          onClose()
-        }}
-      >
-        <RefreshCw className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-        <span>{t('fs_refresh')}</span>
-        <ContextMenuShortcut>F5</ContextMenuShortcut>
-      </button>
-
-      {onToggleShowHidden && (
-        <button
-          className={itemClass}
-          onMouseEnter={() => setActiveSubMenu(null)}
-          onClick={() => {
-            onToggleShowHidden()
-            onClose()
-          }}
-        >
-          {showHidden ? (
-            <EyeOff className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-          ) : (
-            <Eye className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-          )}
-          <span>{showHidden ? (t('sftp_hide_hidden') || 'Hide Hidden Files') : (t('sftp_show_hidden') || 'Show Hidden Files')}</span>
-        </button>
-      )}
-
-      <button
-        className={itemClass}
-        onMouseEnter={() => setActiveSubMenu(null)}
-        onClick={handleCopyPath}
-      >
-        {copied ? (
-          <Check className="mr-2 h-4 w-4 shrink-0 text-green-500" />
-        ) : (
-          <Copy className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-        )}
-        <span>{copied ? (t('fs_copy_path_done') || t('sftp_copy_path_done')) : t('fs_copy_path')}</span>
-      </button>
-
-      {!multiSelect && (
-        <>
-          <FileSubmenu
-            isOpen={activeSubMenu === 'new'}
-            side={newSub.side}
-            estimatedHeight={80}
-            minWidthClass="min-w-[12rem]"
-            onMouseEnterTrigger={() => openSubMenu('new')}
-            onMouseLeaveTrigger={scheduleCloseSubMenu}
-            onMouseEnterPanel={keepSubMenuOpen}
-            onMouseLeavePanel={scheduleCloseSubMenu}
-            trigger={
-              <button className={itemClass}>
-                <Plus className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                <span>{t('fs_new')}</span>
-                <ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-              </button>
-            }
-          >
-            <button
-              className={itemClass}
-              onClick={() => {
-                onNewItem('dir')
-                onClose()
-              }}
-            >
-              <FolderPlus className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="whitespace-nowrap">{t('fs_new_folder')}</span>
-              <ContextMenuShortcut className="shrink-0">Ctrl+Shift+N</ContextMenuShortcut>
-            </button>
-            <button
-              className={itemClass}
-              onClick={() => {
-                onNewItem('file')
-                onClose()
-              }}
-            >
-              <FilePlus className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>{t('fs_new_file')}</span>
-            </button>
-          </FileSubmenu>
-
-          <FileSubmenu
-            isOpen={activeSubMenu === 'upload'}
-            side={uploadSub.side}
-            estimatedHeight={80}
-            minWidthClass="min-w-[10rem]"
-            onMouseEnterTrigger={() => openSubMenu('upload')}
-            onMouseLeaveTrigger={scheduleCloseSubMenu}
-            onMouseEnterPanel={keepSubMenuOpen}
-            onMouseLeavePanel={scheduleCloseSubMenu}
-            trigger={
-              <button
-                className={itemClass}
-                disabled={transferLoading === 'upload'}
-              >
-                <Upload className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                <span>{t('fs_upload_here')}</span>
-                <ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-              </button>
-            }
-          >
-            <button
-              className={itemClass}
-              disabled={transferLoading === 'upload'}
-              onClick={() => {
-                onNativeUpload(false)
-                onClose()
-              }}
-            >
-              <Upload className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>{t('fs_upload_file')}</span>
-            </button>
-            <button
-              className={itemClass}
-              disabled={transferLoading === 'upload'}
-              onClick={() => {
-                onNativeUpload(true)
-                onClose()
-              }}
-            >
-              <FolderInput className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>{t('fs_upload_folder')}</span>
-            </button>
-          </FileSubmenu>
-        </>
-      )}
-
       {file && (
         <>
-          <div className="-mx-1 my-1 h-px bg-border/50" />
-
           {multiSelect ? (
-            /* 多选模式: 批量下载 / 批量重命名 / 文件对比 */
+            /* 多选模式：批量下载 → 批量重命名 → 文件对比 → 复制路径 */
             <>
               <button
                 className={itemClass}
@@ -478,66 +381,38 @@ export function FileContextMenu({
                   ) : null}
                 </button>
               )}
+              <div className="-mx-1 my-1 h-px bg-border/50" />
+              {renderCopyPathItem()}
             </>
           ) : (
+            /* 单选模式：按用户高频习惯与 SFTP 面板对齐：
+               打开/预览/编辑 → 下载与归档 → 重命名 → 复制路径/权限/收藏/属性 */
             <>
-              {!isDirectory && (
+              {isDirectory ? (
                 <button
                   className={itemClass}
                   onMouseEnter={() => setActiveSubMenu(null)}
                   onClick={() => {
-                    onPreview(file)
+                    onNavigateTo(file.path)
                     onClose()
                   }}
                 >
-                  <Eye className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <span>{t('fs_preview')}</span>
+                  <FolderInput className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span>{t('fs_enter_dir')}</span>
                 </button>
-              )}
-              {isDirectory ? (
+              ) : (
                 <>
                   <button
                     className={itemClass}
                     onMouseEnter={() => setActiveSubMenu(null)}
                     onClick={() => {
-                      onNavigateTo(file.path)
+                      onPreview(file)
                       onClose()
                     }}
                   >
-                    <FolderInput className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span>{t('fs_enter_dir')}</span>
+                    <Eye className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span>{t('fs_preview')}</span>
                   </button>
-                  {onAddBookmark && onRemoveBookmark && bookmarks && (
-                    <button
-                      className={itemClass}
-                      onMouseEnter={() => setActiveSubMenu(null)}
-                      onClick={() => {
-                        if (bookmarks.includes(file.path)) {
-                          onRemoveBookmark(file.path)
-                        } else {
-                          onAddBookmark(file.path)
-                        }
-                        onClose()
-                      }}
-                    >
-                      <Bookmark
-                        className={cn(
-                          "mr-2 h-4 w-4 shrink-0",
-                          bookmarks.includes(file.path)
-                            ? "fill-amber-500 text-amber-500"
-                            : "text-muted-foreground"
-                        )}
-                      />
-                      <span>
-                        {bookmarks.includes(file.path)
-                          ? (t('sftp_remove_current_bookmark') || 'Remove Bookmark')
-                          : (t('sftp_add_bookmark') || 'Bookmark Path')}
-                      </span>
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
                   <button
                     className={itemClass}
                     onMouseEnter={() => setActiveSubMenu(null)}
@@ -598,18 +473,7 @@ export function FileContextMenu({
                 </>
               )}
 
-              <button
-                className={itemClass}
-                onMouseEnter={() => setActiveSubMenu(null)}
-                onClick={() => {
-                  onStartRename(file)
-                  onClose()
-                }}
-              >
-                <Pencil className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                <span>{t('fs_rename')}</span>
-                <ContextMenuShortcut>F2</ContextMenuShortcut>
-              </button>
+              <div className="-mx-1 my-1 h-px bg-border/50" />
 
               <button
                 className={itemClass}
@@ -688,6 +552,23 @@ export function FileContextMenu({
                 </FileSubmenu>
               )}
 
+              <button
+                className={itemClass}
+                onMouseEnter={() => setActiveSubMenu(null)}
+                onClick={() => {
+                  onStartRename(file)
+                  onClose()
+                }}
+              >
+                <Pencil className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                <span>{t('fs_rename')}</span>
+                <ContextMenuShortcut>F2</ContextMenuShortcut>
+              </button>
+
+              <div className="-mx-1 my-1 h-px bg-border/50" />
+
+              {renderCopyPathItem()}
+
               {!isWindows && (
                 <button
                   className={itemClass}
@@ -701,6 +582,8 @@ export function FileContextMenu({
                   <span>{t('fs_change_perm')}</span>
                 </button>
               )}
+
+              {isDirectory && renderBookmarkItem(file.path)}
 
               <button
                 className={itemClass}
@@ -716,8 +599,80 @@ export function FileContextMenu({
             </>
           )}
 
-          <div className="-mx-1 my-1 h-px bg-border/50" />
+        </>
+      )}
 
+      {/* 目录级公共操作：刷新 / 新建（以及空白右键下的收藏与复制当前路径） */}
+      {!multiSelect && (
+        <>
+          {file && <div className="-mx-1 my-1 h-px bg-border/50" />}
+          {onRefresh && (
+            <button
+              className={itemClass}
+              onMouseEnter={() => setActiveSubMenu(null)}
+              onClick={() => {
+                onRefresh()
+                onClose()
+              }}
+            >
+              <RefreshCw className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t('fs_refresh')}</span>
+              <ContextMenuShortcut>F5</ContextMenuShortcut>
+            </button>
+          )}
+          <FileSubmenu
+            isOpen={activeSubMenu === 'new'}
+            side={newSub.side}
+            estimatedHeight={80}
+            minWidthClass="min-w-[12rem]"
+            onMouseEnterTrigger={() => openSubMenu('new')}
+            onMouseLeaveTrigger={scheduleCloseSubMenu}
+            onMouseEnterPanel={keepSubMenuOpen}
+            onMouseLeavePanel={scheduleCloseSubMenu}
+            trigger={
+              <button className={itemClass}>
+                <Plus className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                <span>{t('fs_new')}</span>
+                <ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
+              </button>
+            }
+          >
+            <button
+              className={itemClass}
+              onClick={() => {
+                onNewItem('dir')
+                onClose()
+              }}
+            >
+              <FolderPlus className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="whitespace-nowrap">{t('fs_new_folder')}</span>
+              <ContextMenuShortcut className="shrink-0">Ctrl+Shift+N</ContextMenuShortcut>
+            </button>
+            <button
+              className={itemClass}
+              onClick={() => {
+                onNewItem('file')
+                onClose()
+              }}
+            >
+              <FilePlus className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t('fs_new_file')}</span>
+            </button>
+          </FileSubmenu>
+
+          {!file && (
+            <>
+              {renderBookmarkItem(currentPath)}
+              {renderCopyPathItem()}
+            </>
+          )}
+        </>
+      )}
+
+      {/* 破坏性操作固定放最后 */}
+      {file && (
+        <>
+          <div className="-mx-1 my-1 h-px bg-border/50" />
           <button
             className="relative flex w-full cursor-pointer select-none items-center rounded-lg px-2.5 py-1.5 text-xs outline-none text-destructive hover:bg-destructive/10 hover:text-destructive transition-colors text-left"
             onMouseEnter={() => setActiveSubMenu(null)}

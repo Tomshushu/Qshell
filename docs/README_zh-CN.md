@@ -16,15 +16,15 @@
   <a href="./README_ko.md"><b>한국어</b></a>
 </p>
 
-[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.26-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
-[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.26-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
+[![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.27-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
+[![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.27-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
 [![Tauri](https://img.shields.io/badge/Tauri-v2-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](../LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
 
-**轻量极速 · 本地马尔可夫预测 · 现代极客美学 · 零知识云漫游 · 全协议支持 · 免 Agent 监控**
+**轻量极速 · 本地马尔可夫预测 · 现代极客美学 · 零知识云漫游 · 全协议支持 · SSH 通道监控**
 
 [⚡ Gitee 镜像下载](https://gitee.com/Tom-shushu/qshell/releases) · [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases) · [✨ 核心亮点](#-为什么选择-qshell-highlights) · [📖 功能特性](#-核心特性與亮点-key-features) · [📦 安装指南](#-安装与下载-download--installation) · [🤝 参与贡献](../CONTRIBUTING.md)
 
@@ -51,8 +51,8 @@ Qshell 致力于打造一款**轻巧、敏捷、安全且全能**的新一代服
 - 🖥️ **一站式多协议资产枢纽**  
   原生覆盖 **SSH、本地 Shell、Telnet、工业级 Serial 串口、VNC、FTP / FTPS、Windows 原生 RDP 与带外管理 BMC Redfish** 协议，支持多级链式跳板（ProxyJump）、SSH 隧道端口转发、信创国产化操作系统适配与树状分组拓扑，满足从云端主机到机房硬件的全场景连接。
 
-- 📊 **免 Agent 深度系统感知与运维**  
-  告别在远端服务器部署侵入式常驻 Agent 的繁琐。基于安全 SSH 管道，开箱即得 CPU、内存细分、磁盘 IO、网络吞吐动态仪表盘；并深度集成 **Systemd 系统服务管理**（含 journalctl 实时日志）、进程资源拓扑与 **Docker 容器生命周期**一键管理。
+- 📊 **基于 SSH 的深度系统感知与运维**
+  基于安全 SSH 通道，开箱即得 CPU、内存细分、磁盘 IO、网络吞吐动态仪表盘；并深度集成 **Systemd 系统服务管理**（含 journalctl 实时日志）、进程资源拓扑与 **Docker 容器生命周期**一键管理。
 
 - 🔐 **零知识 E2EE 端到端全量漫游**  
   依托 Gitee / GitHub 私有仓库实现跨设备即时漫游。采用 `PBKDF2-HMAC-SHA256 + AES-256-GCM` 军工级密码学保障，主密码与凭据**永不上云**，安全漫游主机资产、凭据库、标签拓扑乃至个性化终端动态壁纸。
@@ -69,7 +69,7 @@ Qshell 致力于打造一款**轻巧、敏捷、安全且全能**的新一代服
 
 **Qshell** 是一款面向开发者、系统管理员与 DevOps 工程师精心打造的**现代化极速桌面服务器运维与多协议工作台**。
 
-项目采用极简轻量的高性能桌面架构，基于 **Tauri 2 + Rust + React 19** 构建，以原生硬件性能驱动终端交互。Qshell 将主机资产树、全协议终端与远程桌面（SSH / 本地 Shell / Telnet / Serial / VNC / RDP / FTP & FTPS / BMC Redfish）、企业级认证矩阵（PKCS#11 硬件智能卡与 YubiKey PIV / Kerberos GSSAPI 单点登录 / 2FA 双因素认证 / OpenSSH CA 证书）、带并发断点续传的 SFTP 文件管理、终端会话录制回放、零侵入系统指标监控、Systemd 服务管理、Docker 容器编排、SSH 隧道转发、全格式文档实时预览与**端到端零知识加密（E2EE）全量配置漫游**深度融合于同一个优雅直观的工作台中。
+项目采用极简轻量的高性能桌面架构，基于 **Tauri 2 + Rust + React 19** 构建，以原生硬件性能驱动终端交互。Qshell 将主机资产树、全协议终端与远程桌面（SSH / 本地 Shell / Telnet / Serial / VNC / RDP / FTP & FTPS / BMC Redfish）、企业级认证矩阵（PKCS#11 硬件智能卡与 YubiKey PIV / Kerberos GSSAPI 单点登录 / 2FA 双因素认证 / OpenSSH CA 证书）、带并发断点续传的 SFTP 文件管理、终端会话录制回放、基于 SSH 通道的系统指标监控、Systemd 服务管理、Docker 容器编排、SSH 隧道转发、全格式文档实时预览与**端到端零知识加密（E2EE）全量配置漫游**深度融合于同一个优雅直观的工作台中。
 
 ---
 
@@ -139,8 +139,8 @@ Qshell 致力于打造一款**轻巧、敏捷、安全且全能**的新一代服
 - **会话录制回放与系统集成**：支持终端会话录制与多倍速时间轴回放（`.jsonl` / asciinema `.cast`），内置系统托盘快速连接与桌面快捷方式/右键菜单集成。
 - **资产安全防误触**：内置服务器回收站（Recycle Bin），支持软删除与一键找回。
 
-### 7. 📊 免 Agent 深度系统感知与运维工具箱
-- **无侵入式监控**：远端无需部署任何额外守护进程或 Agent，基于安全 SSH 管道实时采集 CPU、内存细分、磁盘 IO、网络吞吐与 TCP 重传率。
+### 7. 📊 基于 SSH 的深度系统感知与运维工具箱
+- **SSH 通道监控**：基于安全 SSH 通道实时采集 CPU、内存细分、磁盘 IO、网络吞吐与 TCP 重传率。
 - **Systemd 系统服务管理**：图形化启停、重启、重载 Linux 系统服务，管理开机自启（enabled/disabled），查看服务实时 CPU/内存与 `journalctl` 实时流式日志。
 - **进程与端口拓扑**：实时监测远端进程树资源占用、按 CPU/内存排序，PID 冲突校验防误杀；可视化探测本地与远端监听端口与网络连接。
 - **Docker 容器生命周期管理**：查看容器列表、实时状态、流式日志输出、启动/停止/重启容器，免去手工键入繁琐指令。
@@ -190,11 +190,11 @@ Qshell 为各大主流操作系统提供了开箱即用的安装包与绿色便�
 
 | 操作系统 | 架构 | 安装包格式 | Gitee 镜像直链 (中国大陆) | 全球发布源 (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Windows** | x86_64 / x64 | `.exe` (NSIS 安装包) | [⚡ 下载 exe 安装包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.26/Qshell_1.0.26_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.26) |
-| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ 下载 aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.26/Qshell_1.0.26_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.26) |
-| **macOS** | Apple Silicon (便携包) | `.app.tar.gz` | [⚡ 下载 aarch64 压缩包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.26/Qshell_1.0.26_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.26) |
-| **Linux** | x86_64 / amd64 | `.AppImage` (免安装便携版) | [⚡ 下载 AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.26/Qshell_1.0.26_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.26) |
-| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (系统安装包) | [⚡ 下载 deb 包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.26/Qshell_1.0.26_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.26) |
+| **Windows** | x86_64 / x64 | `.exe` (NSIS 安装包) | [⚡ 下载 exe 安装包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ 下载 aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **macOS** | Apple Silicon (便携包) | `.app.tar.gz` | [⚡ 下载 aarch64 压缩包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Linux** | x86_64 / amd64 | `.AppImage` (免安装便携版) | [⚡ 下载 AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (系统安装包) | [⚡ 下载 deb 包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
 
 > 💡 **中国大陆用户可优先前往 [Gitee Releases 发行页](https://gitee.com/Tom-shushu/qshell/releases)** 获取更稳定的镜像下载体验。
 > 

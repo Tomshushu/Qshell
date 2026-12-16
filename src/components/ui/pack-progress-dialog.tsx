@@ -34,7 +34,10 @@ export function PackProgressDialog({ open, targetName, fileCount }: PackProgress
             </div>
             <DialogTitle className="text-base">{t('pp_packing')}</DialogTitle>
             {targetName && (
-              <DialogDescription className="text-xs mt-1 truncate max-w-[280px]">
+              <DialogDescription
+                className="text-xs mt-1 truncate max-w-[280px] mx-auto"
+                title={targetName}
+              >
                 {targetName}
               </DialogDescription>
             )}
@@ -42,9 +45,9 @@ export function PackProgressDialog({ open, targetName, fileCount }: PackProgress
 
           {/* 进度信息区 */}
           <div className="mt-2 rounded-md bg-primary/5 border border-primary/10 px-4 py-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <Loader2 className="h-3.5 w-3.5 text-primary animate-spin flex-shrink-0" />
-              <span className="text-xs text-muted-foreground">
+              <span className="min-w-0 break-words [overflow-wrap:anywhere] text-xs text-muted-foreground">
                 {fileCount && fileCount > 0
                   ? t('pp_packing_files_count').replace('{n}', fileCount.toLocaleString())
                   : t('pp_packing_generic')}

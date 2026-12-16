@@ -4273,10 +4273,6 @@
   background-color: #000080 !important;
   color: #FFFFFF !important;
 }
-.light[data-ui-style="win98"] .workspace-table-row.is-selected *,
-[data-ui-style="win98"]:not(.dark) .workspace-table-row.is-selected * {
-  color: #FFFFFF !important;
-}
 
 .dark[data-ui-style="win98"] .workspace-table-row {
   border-bottom-color: #3E4550;
@@ -4286,9 +4282,6 @@
 }
 .dark[data-ui-style="win98"] .workspace-table-row.is-selected {
   background-color: #1E62BA !important;
-  color: #FFFFFF !important;
-}
-.dark[data-ui-style="win98"] .workspace-table-row.is-selected * {
   color: #FFFFFF !important;
 }
 
@@ -4356,6 +4349,45 @@
 .light[data-ui-style="ink"] .workspace-table-row.is-selected:hover,
 [data-ui-style="ink"]:not(.dark) .workspace-table-row.is-selected:hover {
   background-color: #2A2D31;
+}
+
+/* 统一文件列表选中态：淡色主色底 + 左侧细高亮条，避免实心主题色整行反色过重。
+   放在各主题覆盖之后，并用同等或更高特异性压住 Win98/Ubuntu 等主题的 !important 覆盖。 */
+.workspace-table-row.is-selected,
+[data-ui-style] .workspace-table-row.is-selected,
+[data-theme] .workspace-table-row.is-selected,
+.light[data-ui-style] .workspace-table-row.is-selected,
+.dark[data-ui-style] .workspace-table-row.is-selected,
+[data-ui-style]:not(.dark) .workspace-table-row.is-selected {
+  background-color: color-mix(in oklch, var(--color-primary) 20%, transparent) !important;
+  color: var(--color-foreground) !important;
+  box-shadow: inset 3px 0 0 0 var(--color-primary) !important;
+}
+.workspace-table-row.is-selected:hover,
+[data-ui-style] .workspace-table-row.is-selected:hover,
+[data-theme] .workspace-table-row.is-selected:hover,
+.light[data-ui-style] .workspace-table-row.is-selected:hover,
+.dark[data-ui-style] .workspace-table-row.is-selected:hover,
+[data-ui-style]:not(.dark) .workspace-table-row.is-selected:hover {
+  background-color: color-mix(in oklch, var(--color-primary) 28%, transparent) !important;
+  box-shadow: inset 3px 0 0 0 var(--color-primary) !important;
+}
+.workspace-table-row.is-selected > *,
+[data-ui-style] .workspace-table-row.is-selected > *,
+[data-theme] .workspace-table-row.is-selected > *,
+.light[data-ui-style] .workspace-table-row.is-selected > *,
+.dark[data-ui-style] .workspace-table-row.is-selected > *,
+[data-ui-style]:not(.dark) .workspace-table-row.is-selected > * {
+  color: var(--color-foreground) !important;
+}
+.workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40),
+[data-ui-style] .workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40),
+[data-theme] .workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40),
+.light[data-ui-style] .workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40),
+.dark[data-ui-style] .workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40),
+[data-ui-style]:not(.dark) .workspace-table-row.is-selected :is(.text-muted-foreground, .text-muted-foreground\/80, .text-muted-foreground\/60, .text-muted-foreground\/40) {
+  color: color-mix(in oklch, var(--color-foreground) 72%, var(--color-primary)) !important;
+  opacity: 1 !important;
 }
 
 /* 10. SFTP / 文件模块桌面图标视图（大图标、中图标、小图标，仿 Ubuntu 桌面版 / Windows Explorer） */
@@ -5710,6 +5742,21 @@ body.sftp-dragging * {
    open-file-viewer 预览弹窗精简与去重样式
    ========================================================================== */
 
+/* 0. 主题变量与外框融合：复用 Qshell 配色并消除弹窗内双层边框 */
+.ofv-root,
+.ofv-root.ofv-theme-dark {
+  --ofv-bg: var(--color-background);
+  --ofv-surface: var(--color-card);
+  --ofv-surface-muted: var(--color-muted);
+  --ofv-text: var(--color-foreground);
+  --ofv-text-muted: var(--color-muted-foreground);
+  --ofv-border: var(--color-border);
+  --ofv-accent: var(--color-primary);
+  --ofv-accent-soft: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  --ofv-toolbar-bg: color-mix(in srgb, var(--color-muted) 30%, var(--color-background));
+  border: 0 !important;
+}
+
 /* 1. 彻底消除左上角文件名重复：外层对话框顶栏已有文件名，隐藏其内部渲染的大标题 */
 .ofv-code-title strong,
 .ofv-archive-header-title strong {
@@ -5720,13 +5767,13 @@ body.sftp-dragging * {
 .ofv-code-header {
   min-height: 36px !important;
   padding: 6px 14px !important;
-  background: var(--muted) !important;
-  border-bottom: 1px solid var(--border) !important;
+  background: var(--color-muted) !important;
+  border-bottom: 1px solid var(--color-border) !important;
 }
 
 .ofv-code-title span {
   font-size: 11px !important;
-  color: var(--muted-foreground) !important;
+  color: var(--color-muted-foreground) !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -5739,16 +5786,16 @@ body.sftp-dragging * {
   height: 24px !important;
   padding: 0 9px !important;
   border-radius: 5px !important;
-  border: 1px solid var(--border) !important;
-  background: var(--background) !important;
-  color: var(--foreground) !important;
+  border: 1px solid var(--color-border) !important;
+  background: var(--color-background) !important;
+  color: var(--color-foreground) !important;
   cursor: pointer !important;
   transition: all 0.15s ease !important;
 }
 
 .ofv-code-action:hover {
-  background: var(--accent) !important;
-  color: var(--accent-foreground) !important;
+  background: var(--color-accent) !important;
+  color: var(--color-accent-foreground) !important;
 }
 
 /* 4. 隐藏 open-file-viewer 内部无效的 Web 下载按钮（桌面端统一由对话框管理） */
@@ -5760,14 +5807,130 @@ button.ofv-toolbar-icon-button[title*="下载"] {
   display: none !important;
 }
 
-/* 5. 优化 open-file-viewer 悬浮工具栏质感（仅文档/PDF/图片保留时更精炼） */
+/* 5. 优化 open-file-viewer 顶部工具栏（缩放 / 搜索）：平齐贴合顶栏、紧凑输入与按钮 */
 .ofv-toolbar {
-  min-height: 34px !important;
-  padding: 4px 8px !important;
+  min-height: 36px !important;
+  padding: 4px 12px !important;
+  gap: 4px !important;
+  border-radius: 0 !important;
+  background: color-mix(in srgb, var(--color-muted) 32%, var(--color-background)) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  box-shadow: none !important;
+}
+
+.ofv-toolbar button {
+  min-height: 26px !important;
+  height: 26px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+}
+
+.ofv-toolbar-icon-button {
+  width: 26px !important;
+  padding: 0 !important;
+}
+
+.ofv-toolbar-zoom-reset {
+  min-width: 44px !important;
+  padding: 0 6px !important;
+  font-size: 12px !important;
+}
+
+.ofv-toolbar-search input {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 10px 0 28px !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 6px !important;
+  background: var(--color-background) !important;
+  font-size: 12px !important;
+}
+
+.ofv-toolbar-search-icon {
+  left: 9px !important;
+}
+
+/* 6. 优化表格预览（Excel / CSV / 工作簿）头部：去冗余标题、收紧留白、统一 Qshell 主题色 */
+.ofv-panel.ofv-office:has(> .ofv-tabs) {
+  padding: 8px 12px 10px !important;
+  background: var(--color-background) !important;
+}
+
+.ofv-office .ofv-tabs {
+  gap: 6px !important;
+  margin-bottom: 8px !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ofv-office .ofv-tabs button {
+  flex: 0 0 auto;
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--color-border) !important;
+  background: var(--color-card) !important;
+  color: var(--color-muted-foreground) !important;
+  font-size: 12px !important;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+.ofv-office .ofv-tabs button:hover {
+  background: var(--color-accent) !important;
+  color: var(--color-foreground) !important;
+}
+
+.ofv-root .ofv-office .ofv-tabs button.is-active,
+.ofv-root.ofv-theme-dark .ofv-office .ofv-tabs button.is-active {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent) !important;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent) !important;
+  color: var(--color-primary) !important;
+  font-weight: 600;
+}
+
+/* 上方 Sheet 标签栏已标明当前表名，隐藏内部重复渲染的 h3 标题 */
+.ofv-office .ofv-tabs + .ofv-sheet > h3 {
+  display: none !important;
+}
+
+/* 大表格窗口化分页栏收紧为轻量单行信息条 */
+.ofv-sheet-window {
+  margin: 0 0 8px !important;
+  padding: 4px 10px !important;
+  gap: 6px !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 7px !important;
+  background: color-mix(in srgb, var(--color-muted) 45%, var(--color-background)) !important;
+}
+
+.ofv-sheet-window-note {
+  font-size: 12px !important;
+  color: var(--color-muted-foreground) !important;
+}
+
+.ofv-sheet-window button {
+  min-height: 24px !important;
+  height: 24px !important;
+  padding: 0 9px !important;
+  border-radius: 5px !important;
+  border: 1px solid var(--color-border) !important;
+  background: var(--color-background) !important;
+  color: var(--color-foreground) !important;
+  font-size: 11.5px !important;
+  font-weight: 500;
+  transition: background-color 0.15s ease;
+}
+
+.ofv-sheet-window button:hover:not(:disabled) {
+  background: var(--color-accent) !important;
+}
+
+.ofv-office .ofv-sheet .ofv-table-scroll {
   border-radius: 8px !important;
-  background: var(--background) !important;
-  border: 1px solid var(--border) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
 }
 
 /* 应用锁错误震动动画 */
@@ -6040,4 +6203,14 @@ button.ofv-toolbar-icon-button[title*="下载"] {
     transform: scale(2.2);
     opacity: 0;
   }
+}
+
+/* 终端搜索框文字选区：显式高对比度高亮，避免依赖 Tailwind selection 工具类 */
+.terminal-search-bar input::selection {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+}
+.terminal-search-bar input::-moz-selection {
+  background: #0284c7 !important;
+  color: #ffffff !important;
 }

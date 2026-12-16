@@ -1331,7 +1331,7 @@ export async function sendAssistantChat(
 
     const isLastStep = currentStep === MAX_AGENT_STEPS - 1
     // 最后一轮不传递工具；只读问答/询问确认模式下不下发执行类工具，
-    // 由回复中的执行卡片承载用户确认，避免 Agent 循环绕过模式自动执行
+    // 由回复中的执行卡片承载用户确认，防止 Agent 循环绕过模式自动执行
     const tools =
       isAgent && !isLastStep && !context.isExplainShell &&
       (executionMode === 'auto_readonly' || executionMode === 'danger')

@@ -72,6 +72,8 @@ interface ModuleTabsProps {
   activeModule: WorkspaceModule;
   onModuleChange: (m: WorkspaceModule) => void;
   serverId: string;
+  /** 工作台文件模块实际使用的连接作用域 ID（通常为 ws:<serverId>:<tabId>），用于隔离顶部传输面板 */
+  transferScopeServerId?: string;
   tabId: string;
   isConnected: boolean;
   connecting: boolean;
@@ -102,6 +104,7 @@ export function ModuleTabs({
   activeModule,
   onModuleChange,
   serverId,
+  transferScopeServerId,
   tabId,
   isConnected,
   connecting,
@@ -476,7 +479,7 @@ export function ModuleTabs({
             <Activity className="h-3 w-3" />
           </Button>
         )}
-        {filesPanelOpen && <TransferPanel />}
+        {filesPanelOpen && <TransferPanel serverId={transferScopeServerId ?? serverId} />}
         {activeModule === "terminal" && (
           <Button
             variant="ghost"

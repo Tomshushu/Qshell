@@ -40,7 +40,7 @@ export function SftpConflictDialog({
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <div className="flex items-start gap-3.5 pr-4">
+        <div className="flex min-w-0 max-w-full items-start gap-3.5 pr-4">
           <div className="shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border border-warning/20 bg-warning/10 text-warning">
             <AlertTriangle className="h-5 w-5" />
           </div>
@@ -49,7 +49,7 @@ export function SftpConflictDialog({
               <DialogTitle className="text-base font-semibold text-foreground tracking-tight">
                 {t("sftp_conflict_title")}
               </DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground leading-relaxed break-words">
+              <DialogDescription className="max-h-[40vh] overflow-y-auto overflow-x-hidden text-sm text-muted-foreground leading-relaxed break-words [overflow-wrap:anywhere]">
                 {pendingConflict
                   ? t("sftp_conflict_desc")
                       .replace("{name}", pendingConflict.name)
@@ -74,7 +74,7 @@ export function SftpConflictDialog({
           {t("sftp_conflict_apply_all")}
         </label>
 
-        <DialogFooter className="flex flex-wrap items-center justify-end gap-2 pt-2 sm:justify-end">
+        <DialogFooter className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 pt-2 sm:justify-end">
           <Button
             variant="outline"
             size="sm"

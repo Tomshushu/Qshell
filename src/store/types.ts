@@ -126,6 +126,7 @@ export interface ServerSlice {
 
   // 服务器分组（树形目录）。注意：与分屏 TabGroup 的 groups 无关
   serverGroups: ServerGroup[];
+  serverGroupsLoaded: boolean;
   setServerGroups: (groups: ServerGroup[]) => void;
   addServerGroup: (group: ServerGroup) => void;
   /** 重命名或移动分组（parentId 变更时后端负责环检测） */

@@ -451,7 +451,7 @@ export function ServiceDetailDialog({
 
         {/* Tab 切换栏：替代标题头（布局对齐 Docker 容器日志/状态弹框） */}
         <DialogTitle className="sr-only">{name}</DialogTitle>
-        <div className="flex items-center gap-1 px-4 pt-3 pr-12 border-b border-border/60 shrink-0">
+        <div className="flex items-center gap-1 px-4 pt-3 pr-12 border-b border-border/60 shrink-0 min-w-0 overflow-x-auto">
           {(
             [
               { key: 'overview' as DetailTab, label: t('svc_detail_overview'), icon: <Info className="h-3.5 w-3.5" /> },
@@ -467,7 +467,7 @@ export function ServiceDetailDialog({
             <button
               key={key}
               onClick={() => handleTabChange(key)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md transition-colors ${
+              className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 py-1.5 text-xs rounded-md transition-colors ${
                 tab === key
                   ? 'bg-accent text-foreground font-medium'
                   : 'text-muted-foreground hover:bg-accent/50'
@@ -477,13 +477,13 @@ export function ServiceDetailDialog({
               {label}
             </button>
           ))}
-          <span className="ml-auto flex items-center gap-1.5 min-w-0 flex-shrink-0 pr-1">
-            <Button variant="ghost" size="icon" className="h-7 w-7" title={t('svc_refresh')} onClick={onChanged} disabled={loadingProps}>
+          <span className="ml-auto flex items-center gap-1.5 min-w-0 pr-1">
+            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" title={t('svc_refresh')} onClick={onChanged} disabled={loadingProps}>
               <RefreshCw className={`h-3.5 w-3.5 ${loadingProps ? 'animate-spin' : ''}`} />
             </Button>
             <Badge
               variant={isFailed ? 'soft-destructive' : isActive ? 'soft-success' : 'soft'}
-              className="gap-1.5 px-2 py-0.5 text-[10px] font-normal tracking-wide"
+              className="gap-1.5 px-2 py-0.5 text-[10px] font-normal tracking-wide shrink-0"
             >
               <span
                 className={cn(
@@ -494,11 +494,11 @@ export function ServiceDetailDialog({
               {statusText()}
             </Badge>
             {service?.enabledState && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+              <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
                 {t('svc_auto_badge')} {service.enabledState}
               </span>
             )}
-            <span className="text-[11px] text-muted-foreground truncate" title={name}>{name}</span>
+            <span className="min-w-0 max-w-[180px] text-[11px] text-muted-foreground truncate" title={name}>{name}</span>
           </span>
         </div>
 

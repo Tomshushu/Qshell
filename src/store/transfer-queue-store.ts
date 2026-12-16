@@ -48,6 +48,7 @@ export type UnifiedTransferStatus =
   | "failed"
   | "cancelled";
 export type UnifiedTransferPriority = "high" | "normal" | "low";
+export type UnifiedTransferSource = "workspace" | "sftp";
 
 export interface UnifiedTransferChild {
   path: string;
@@ -59,6 +60,7 @@ export interface UnifiedTransferChild {
 
 export interface UnifiedTransferTask {
   id: string;
+  source?: UnifiedTransferSource;
   protocol: UnifiedTransferProtocol;
   direction: UnifiedTransferDirection;
   serverId: string;
@@ -94,6 +96,7 @@ export type TransferTask = UnifiedTransferTask;
 export type RegisteredTransferMeta = Partial<
   Pick<
     TransferTask,
+    | "source"
     | "serverId"
     | "serverName"
     | "localPath"
@@ -128,6 +131,7 @@ export type EnqueueTransferTaskInput = Omit<
 export type UpsertTransferMeta = Partial<
   Pick<
     UnifiedTransferTask,
+    | "source"
     | "protocol"
     | "direction"
     | "serverId"
@@ -151,11 +155,21 @@ interface RateSample {
   lastEventTime: number;
 }
 
+export interface IncomingTransferNotice {
+  seq: number;
+  direction: UnifiedTransferDirection;
+  source?: UnifiedTransferSource;
+  serverId: string;
+}
+
 interface TransferQueueState {
   tasks: UnifiedTransferTask[];
   maxConcurrent: number;
   _incomingSeq: number;
   _incomingDirection: UnifiedTransferDirection | null;
+  _incomingSource: UnifiedTransferSource | null;
+  _incomingServerId: string | null;
+  _incomingNotices: IncomingTransferNotice[];
   setMaxConcurrent: (n: number) => void;
   enqueueTask: (input: EnqueueTransferTaskInput) => UnifiedTransferTask;
   upsertFromProgressEvent: (
@@ -176,6 +190,7 @@ interface TransferQueueState {
   isTaskPaused: (id: string) => boolean;
   updateTask: (id: string, patch: Partial<UnifiedTransferTask>) => void;
   removeTask: (id: string) => void;
+  removeTasks: (ids: string[]) => void;
   clearCompleted: () => void;
   clearAll: () => void;
   reset: () => void;
@@ -313,6 +328,15 @@ function consumeOrReadRegisteredMeta(
   // Touch LRU position
   registeredMetaMap.delete(transferId);
   registeredMetaMap.set(transferId, { meta: entry.meta, updatedAt: now });
+  return entry.meta;
+}
+
+export function peekRegisteredTransferMeta(
+  transferId: string,
+): RegisteredTransferMeta | undefined {
+  const entry = registeredMetaMap.get(transferId);
+  if (!entry) return undefined;
+  if (Date.now() - entry.updatedAt > META_TTL_MS) return undefined;
   return entry.meta;
 }
 
@@ -511,12 +535,29 @@ function isTerminalOrPaused(status: UnifiedTransferStatus): boolean {
   );
 }
 
+function inferSource(
+  rawType: string,
+  serverId: string | undefined,
+  meta?: UpsertTransferMeta,
+): UnifiedTransferSource | undefined {
+  if (meta?.source) return meta.source;
+  if (rawType.toLowerCase().startsWith("s2s") || serverId?.startsWith("sftp:")) {
+    return "sftp";
+  }
+  if (serverId?.startsWith("ws:")) {
+    return "workspace";
+  }
+  return undefined;
+}
+
 function backfillMissingTaskMeta(
   existing: UnifiedTransferTask,
   meta: UpsertTransferMeta | undefined,
   tmpPath: string | undefined,
   inferredProtocol: UnifiedTransferProtocol,
+  inferredSource?: UnifiedTransferSource,
 ): UnifiedTransferTask | null {
+  const nextSource = existing.source ?? meta?.source ?? inferredSource;
   const nextServerId =
     existing.serverId || meta?.serverId || meta?.sourceServerId || "";
   const nextServerName = existing.serverName ?? meta?.serverName;
@@ -535,6 +576,7 @@ function backfillMissingTaskMeta(
       : existing.protocol || meta?.protocol || inferredProtocol;
 
   const changed =
+    nextSource !== existing.source ||
     nextServerId !== existing.serverId ||
     nextServerName !== existing.serverName ||
     nextSourceServerId !== existing.sourceServerId ||
@@ -552,6 +594,7 @@ function backfillMissingTaskMeta(
 
   return {
     ...existing,
+    source: nextSource,
     serverId: nextServerId,
     serverName: nextServerName,
     sourceServerId: nextSourceServerId,
@@ -651,6 +694,9 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
   maxConcurrent: 3,
   _incomingSeq: 0,
   _incomingDirection: null,
+  _incomingSource: null,
+  _incomingServerId: null,
+  _incomingNotices: [],
 
   setMaxConcurrent: (n) => {
     const normalized = Number.isFinite(n)
@@ -709,14 +755,26 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
       tmpPath,
       error,
       phase,
+      serverId,
+      localPath,
+      remotePath,
     } = progress;
     const isDoneSignal = done === true && total === 0;
     const isFailSignal = done === false;
     const preMeta = consumeOrReadRegisteredMeta(transferId, now);
+    const eventMeta: UpsertTransferMeta | undefined =
+      serverId || localPath || remotePath
+        ? stripUndefinedMeta({
+            serverId,
+            localPath,
+            remotePath,
+          })
+        : undefined;
     const mergedMeta: UpsertTransferMeta | undefined =
-      preMeta || meta
+      preMeta || eventMeta || meta
         ? {
             ...(preMeta ?? {}),
+            ...(eventMeta ?? {}),
             ...(meta ? stripUndefinedMeta(meta) : {}),
           }
         : undefined;
@@ -731,6 +789,13 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
       const existingIdx = state.tasks.findIndex((t) => t.id === transferId);
       const existing = existingIdx >= 0 ? state.tasks[existingIdx] : undefined;
       const inferred = inferDirectionAndProtocol(type, mergedMeta);
+      const resolvedEventServerId =
+        mergedMeta?.serverId ?? mergedMeta?.sourceServerId ?? serverId ?? "";
+      const inferredSource = inferSource(
+        type,
+        resolvedEventServerId || existing?.serverId,
+        mergedMeta,
+      );
 
       // 1. manifest 子文件预扫描清单：仅增量写入 children，不覆盖父任务总进度
       if (totalType === "manifest") {
@@ -743,9 +808,10 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
         if (!existing) {
           const created: UnifiedTransferTask = {
             id: transferId,
+            source: inferredSource,
             protocol: inferred.protocol,
             direction: inferred.direction,
-            serverId: mergedMeta?.serverId ?? mergedMeta?.sourceServerId ?? "",
+            serverId: resolvedEventServerId,
             serverName: mergedMeta?.serverName,
             sourceServerId: mergedMeta?.sourceServerId,
             targetServerId: mergedMeta?.targetServerId,
@@ -770,10 +836,22 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
             lastRateBytes: 0,
             lastEventTime: now,
           });
+          const nextSeq = state._incomingSeq + 1;
           return {
             tasks: enforceTaskCap([...state.tasks, created]),
-            _incomingSeq: state._incomingSeq + 1,
+            _incomingSeq: nextSeq,
             _incomingDirection: inferred.direction,
+            _incomingSource: inferredSource ?? null,
+            _incomingServerId: created.serverId || null,
+            _incomingNotices: [
+              ...state._incomingNotices,
+              {
+                seq: nextSeq,
+                direction: inferred.direction,
+                source: inferredSource,
+                serverId: created.serverId,
+              },
+            ].slice(-20),
           };
         }
         const nextTasks = [...state.tasks];
@@ -820,9 +898,10 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
             : mergedMeta?.totalType ?? "bytes";
         const created: UnifiedTransferTask = {
           id: transferId,
+          source: inferredSource,
           protocol: inferred.protocol,
           direction: inferred.direction,
-          serverId: mergedMeta?.serverId ?? mergedMeta?.sourceServerId ?? "",
+          serverId: resolvedEventServerId,
           serverName: mergedMeta?.serverName,
           sourceServerId: mergedMeta?.sourceServerId,
           targetServerId: mergedMeta?.targetServerId,
@@ -851,10 +930,22 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
             error: created.error,
           });
         }
+        const nextSeq = state._incomingSeq + 1;
         return {
           tasks: enforceTaskCap([...state.tasks, created]),
-          _incomingSeq: state._incomingSeq + 1,
+          _incomingSeq: nextSeq,
           _incomingDirection: inferred.direction,
+          _incomingSource: inferredSource ?? null,
+          _incomingServerId: created.serverId || null,
+          _incomingNotices: [
+            ...state._incomingNotices,
+            {
+              seq: nextSeq,
+              direction: inferred.direction,
+              source: inferredSource,
+              serverId: created.serverId,
+            },
+          ].slice(-20),
         };
       }
 
@@ -865,6 +956,7 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
           mergedMeta,
           tmpPath,
           inferred.protocol,
+          inferredSource,
         );
         if (!backfilled) return state;
         const nextTasks = [...state.tasks];
@@ -942,6 +1034,7 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
             mergedMeta,
             tmpPath,
             inferred.protocol,
+            inferredSource,
           );
           if (!backfilled) return state;
           const nextTasks = [...state.tasks];
@@ -955,6 +1048,7 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
           mergedMeta,
           tmpPath,
           inferred.protocol,
+          inferredSource,
         );
         const failError = error || existing.error || "Transfer failed";
         notifyQueue.push({
@@ -1030,6 +1124,7 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
 
       const nextStatus: UnifiedTransferStatus =
         done === true ? "completed" : "transferring";
+      const nextSource = existing.source ?? inferredSource;
       const nextProtocol = mergedMeta?.protocol ?? existing.protocol;
       const nextDirection = mergedMeta?.direction ?? existing.direction;
       const nextServerId = mergedMeta?.serverId || existing.serverId;
@@ -1054,6 +1149,7 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
 
       if (
         isRapidIdenticalProgress &&
+        nextSource === existing.source &&
         nextTotal === existing.totalBytes &&
         nextStatus === existing.status &&
         nextProtocol === existing.protocol &&
@@ -1087,6 +1183,7 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
       const nextTasks = [...state.tasks];
       nextTasks[existingIdx] = {
         ...existing,
+        source: nextSource,
         protocol: nextProtocol,
         direction: nextDirection,
         serverId: nextServerId,
@@ -1330,6 +1427,24 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
     emitQueueSync("remove", id, existing?.status);
   },
 
+  removeTasks: (ids) => {
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    const removed = get().tasks.filter((t) => idSet.has(t.id));
+    if (removed.length === 0) return;
+    for (const item of removed) {
+      rateSamples.delete(item.id);
+      activeRunTokens.delete(item.id);
+      registeredMetaMap.delete(item.id);
+    }
+    set((state) => ({
+      tasks: state.tasks.filter((t) => !idSet.has(t.id)),
+    }));
+    for (const item of removed) {
+      emitQueueSync("remove", item.id, item.status);
+    }
+  },
+
   clearCompleted: () => {
     set((state) => {
       const next = state.tasks.filter((t) => {
@@ -1354,12 +1469,12 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
     emitQueueSync("clearCompleted");
   },
 
-  clearAll: () => {
+    clearAll: () => {
     schedulerEpoch += 1;
     rateSamples.clear();
     activeRunTokens.clear();
     registeredMetaMap.clear();
-    set({ tasks: [] });
+    set({ tasks: [], _incomingNotices: [] });
   },
 
   reset: () => {
@@ -1374,7 +1489,15 @@ export const useTransferQueueStore = create<TransferQueueState>((set, get) => ({
     rateSamples.clear();
     activeRunTokens.clear();
     registeredMetaMap.clear();
-    set({ tasks: [], maxConcurrent: 3 });
+    set({
+      tasks: [],
+      maxConcurrent: 3,
+      _incomingSeq: 0,
+      _incomingDirection: null,
+      _incomingSource: null,
+      _incomingServerId: null,
+      _incomingNotices: [],
+    });
   },
 
   decayStaleSpeeds: (now = Date.now()) => {

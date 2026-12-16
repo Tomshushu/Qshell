@@ -2305,6 +2305,11 @@ export const tauriAdapter: BackendAdapter = {
         requestId,
       });
     },
+    async logsStop(requestId): Promise<{ success: boolean }> {
+      return safeInvoke<{ success: boolean }>("docker_logs_stop", {
+        requestId,
+      });
+    },
     async containerFileList(serverId, containerId, path): Promise<DockerFileEntry[]> {
       return invokeJson<DockerFileEntry[]>("docker_container_file_list", {
         serverId,
