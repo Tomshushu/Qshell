@@ -156,7 +156,7 @@ export function ConfirmDialog({
         onPointerDownOutside={(e) => { e.preventDefault() }}
         onEscapeKeyDown={(e) => { if (pending || variant === 'destructive') e.preventDefault() }}
       >
-        <div className="flex items-start gap-3.5 pr-4">
+        <div className="flex min-w-0 max-w-full items-start gap-3.5 pr-4">
           <div className={cn(
             "shrink-0 flex items-center justify-center h-10 w-10 rounded-xl border transition-colors",
             variant === 'destructive'
@@ -174,7 +174,7 @@ export function ConfirmDialog({
               <DialogTitle className="text-base font-semibold text-foreground tracking-tight">
                 {title ?? t('cd_default_title')}
               </DialogTitle>
-              <DialogDescription className="max-h-[40vh] overflow-y-auto break-words text-xs text-muted-foreground leading-relaxed">
+              <DialogDescription className="max-h-[40vh] overflow-y-auto overflow-x-hidden break-words [overflow-wrap:anywhere] text-xs text-muted-foreground leading-relaxed">
                 {description}
               </DialogDescription>
             </DialogHeader>
@@ -199,7 +199,7 @@ export function ConfirmDialog({
           </label>
         )}
 
-        <DialogFooter className="flex flex-wrap items-center justify-end gap-2.5 pt-2 sm:justify-end">
+        <DialogFooter className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2.5 pt-2 sm:justify-end">
           <Button
             ref={cancelRef}
             variant="outline"

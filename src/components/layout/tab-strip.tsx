@@ -1480,7 +1480,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
             setTagFilter(null);
             setShowServerPicker(true);
           }}
-          className="mx-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/50 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+          className="mx-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/50 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
           title={t("tb_open_other_servers")}
           aria-label={t("tb_open_other_servers")}
         >
@@ -1529,9 +1529,18 @@ export function TabStrip({ tabs, className }: TabStripProps) {
             }}
           >
             <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={t("tb_open_other_servers")}
               className="w-[min(640px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border/60 glass-strong shadow-2xl"
               onMouseDown={(event) => event.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setShowServerPicker(false);
+                }
+              }}
             >
               <div className="border-b border-border/60 px-4 py-3">
                 <div className="flex items-start justify-between gap-2">
@@ -1551,7 +1560,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
                         openLocalTab();
                       }}
                       title={t("ls_quick_btn")}
-                      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-2.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-2.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
                     >
                       <Terminal className="h-3.5 w-3.5 text-emerald-500" />
                       <span>{t("ls_quick_btn")}</span>
@@ -1563,14 +1572,14 @@ export function TabStrip({ tabs, className }: TabStripProps) {
                         openSerialTab();
                       }}
                       title={t("serial_quick_btn")}
-                      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-2.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-2.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
                     >
                       <Cpu className="h-3.5 w-3.5 text-amber-500" />
                       <span>{t("serial_quick_btn")}</span>
                     </button>
                     <button
                       type="button"
-                      className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                      className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer"
                       onClick={() => setShowServerPicker(false)}
                       aria-label={t("common_close")}
                     >
@@ -1781,7 +1790,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
               return (
                 <div
                   data-ctx-menu
-                  className="fixed z-popup min-w-[180px] rounded-xl border border-slate-200/90 dark:border-white/15 bg-white/98 dark:bg-[#13141f]/98 backdrop-blur-2xl shadow-[0_16px_36px_-6px_rgba(0,0,0,0.22),inset_0_1px_0_0_rgba(255,255,255,0.9)] dark:shadow-[0_20px_40px_-8px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.12)] p-1 text-xs origin-top-left animate-in fade-in-0 zoom-in-95 duration-100"
+                  className="fixed z-popup min-w-[180px] rounded-xl border border-border/60 bg-popover/98 text-popover-foreground backdrop-blur-2xl shadow-xl p-1 text-xs origin-top-left animate-in fade-in-0 zoom-in-95 duration-100"
                   style={{ left: mainPos.left, top: mainPos.top }}
                   onClick={(e) => e.stopPropagation()}
                   onContextMenu={(e) => e.preventDefault()}
@@ -1868,7 +1877,7 @@ export function TabStrip({ tabs, className }: TabStripProps) {
             return (
               <div
                 data-ctx-menu
-                className="fixed z-popup min-w-[180px] rounded-xl border border-slate-200/90 dark:border-white/15 bg-white/98 dark:bg-[#13141f]/98 backdrop-blur-2xl shadow-[0_16px_36px_-6px_rgba(0,0,0,0.22),inset_0_1px_0_0_rgba(255,255,255,0.9)] dark:shadow-[0_20px_40px_-8px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.12)] p-1 text-xs origin-top-left animate-in fade-in-0 zoom-in-95 duration-100"
+                className="fixed z-popup min-w-[180px] rounded-xl border border-border/60 bg-popover/98 text-popover-foreground backdrop-blur-2xl shadow-xl p-1 text-xs origin-top-left animate-in fade-in-0 zoom-in-95 duration-100"
                 style={{ left: mainPos.left, top: mainPos.top }}
                 onClick={(e) => e.stopPropagation()}
                 onContextMenu={(e) => e.preventDefault()}

@@ -794,4 +794,55 @@ describe("useTransferQueueStore", () => {
     expect(notifySystem).toHaveBeenCalledTimes(1);
     expect(vi.mocked(notifySystem).mock.calls[0]?.[1]).toContain("permission denied");
   });
+
+  it("populates localPath/remotePath/serverId emitted by progress events when workspace initiates dialog download", () => {
+    const store = useTransferQueueStore.getState();
+
+    // Preflight arrives first before user selects Save File destination (localPath unknown yet)
+    store.upsertFromProgressEvent(
+      {
+        transferId: "ws-dl-1",
+        type: "download",
+        current: 0,
+        total: 0,
+        fileName: "deploy.tar.gz",
+        phase: "preflight",
+        totalType: "bytes",
+        serverId: "ws:srv-1:tab1",
+        remotePath: "/home/hongyan/deploy.tar.gz",
+      },
+      {
+        serverId: "ws:srv-1:tab1",
+        remotePath: "/home/hongyan/deploy.tar.gz",
+        protocol: "sftp",
+      },
+      1000,
+    );
+
+    // Save File dialog completes and backend emits tmpPath + chosen localPath
+    store.upsertFromProgressEvent(
+      {
+        transferId: "ws-dl-1",
+        type: "download",
+        current: 0,
+        total: 0,
+        fileName: "deploy.tar.gz",
+        totalType: "bytes",
+        tmpPath: "D:/Downloads/deploy.tar.gz.sw-dl-tmp-abc",
+        serverId: "ws:srv-1:tab1",
+        localPath: "D:/Downloads/deploy.tar.gz",
+        remotePath: "/home/hongyan/deploy.tar.gz",
+      },
+      undefined,
+      1100,
+    );
+
+    const task = useTransferQueueStore
+      .getState()
+      .tasks.find((t) => t.id === "ws-dl-1");
+    expect(task?.serverId).toBe("ws:srv-1:tab1");
+    expect(task?.localPath).toBe("D:/Downloads/deploy.tar.gz");
+    expect(task?.remotePath).toBe("/home/hongyan/deploy.tar.gz");
+    expect(task?.tmpPath).toBe("D:/Downloads/deploy.tar.gz.sw-dl-tmp-abc");
+  });
 });

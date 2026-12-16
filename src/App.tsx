@@ -188,19 +188,20 @@ function AppContent() {
   // 保证启动屏至少呈现满 1 轮完整的波浪动画（约 1.2s），使正式包视觉效果与开发环境保持一致且充满灵动感
   useEffect(() => {
     let timer: number | null = null
+    let frame2: number | null = null
     const startTime = Date.now()
     const frame1 = requestAnimationFrame(() => {
-      const frame2 = requestAnimationFrame(() => {
+      frame2 = requestAnimationFrame(() => {
         const elapsed = Date.now() - startTime
         const remaining = Math.max(0, 1200 - elapsed)
         timer = window.setTimeout(() => {
-          (window as any).__dismissSplash?.()
+          ;(window as any).__dismissSplash?.()
         }, remaining + 180)
       })
-      return () => cancelAnimationFrame(frame2)
     })
     return () => {
       cancelAnimationFrame(frame1)
+      if (frame2 !== null) cancelAnimationFrame(frame2)
       if (timer !== null) window.clearTimeout(timer)
     }
   }, [])

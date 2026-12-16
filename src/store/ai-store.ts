@@ -988,7 +988,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
           fetchModelsError: null,
         })
         saveModelsCache(nextMap)
-        if (!settings.model || !models.includes(settings.model)) {
+        if (!settings.model) {
           get().updateSettings({ model: models[0] })
         }
       } else {
@@ -1456,13 +1456,25 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       settings,
     } = get()
 
-    // 4. 旧作用域尚有未落盘的对话，先存档回旧作用域会话
+    // 4. 旧作用域尚有未落盘的对话，先把流式尾巴收敛为 done 再存档回旧作用域会话
     let updatedSessions = assistantSessions
     if (assistantMessages.length > 0) {
+      const normalizedMessages = assistantMessages.map((m) =>
+        m.role === 'assistant' && m.status === 'streaming'
+          ? {
+              ...m,
+              status: 'done' as const,
+              suggestedCommands:
+                m.suggestedCommands && m.suggestedCommands.length > 0
+                  ? m.suggestedCommands
+                  : extractCommandsFromContent(m.content),
+            }
+          : m,
+      )
       const res = autoSyncCurrentSession(
         assistantSessions,
         currentAssistantSessionId,
-        assistantMessages,
+        normalizedMessages,
         assistantMode,
         settings.maxAssistantSessions,
         settings.maxMessagesPerSession,
@@ -1725,6 +1737,9 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     const assistantMsgId = `msg_a_${Date.now()}`
 
     const onChunk = (_chunk: string, accumulated: string) => {
+      if (abortController.signal.aborted || activeAssistantAbortController !== abortController) {
+        return
+      }
       set((state) => {
         const exists = state.assistantMessages.some((m) => m.id === assistantMsgId)
         const curMsgs = exists
@@ -1824,7 +1839,9 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
           abortController.signal,
           onChunk,
         )
-        if (abortController.signal.aborted) return
+        if (abortController.signal.aborted || activeAssistantAbortController !== abortController) {
+          return
+        }
         activeAssistantAbortController = null
 
         const currentExecMode = effectiveSettings.executionMode || settings.executionMode || 'auto_readonly'
@@ -1887,6 +1904,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
             activeServerId,
           )
         }
+        if (abortController.signal.aborted) return
 
         const assistantMsg: AIAssistantMessage = {
           id: assistantMsgId,
@@ -1910,14 +1928,19 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
         )
       } catch (err: unknown) {
         if (abortController.signal.aborted || (err as Error)?.name === 'AbortError') {
-          activeAssistantAbortController = null
-          set({
-            isAssistantResponding: false,
-            assistantMascotMood: 'idle',
-          })
+          if (activeAssistantAbortController === abortController) {
+            activeAssistantAbortController = null
+            set({
+              isAssistantResponding: false,
+              assistantMascotMood: 'idle',
+            })
+          }
           return
         }
-        activeAssistantAbortController = null
+        if (activeAssistantAbortController === abortController) {
+          activeAssistantAbortController = null
+        }
+        if (abortController.signal.aborted) return
         const errorMsg: AIAssistantMessage = {
           id: `msg_err_${Date.now()}`,
           role: 'assistant',
@@ -1942,11 +1965,13 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
         })
       } catch {
         if (abortController.signal.aborted) {
-          activeAssistantAbortController = null
-          set({
-            isAssistantResponding: false,
-            assistantMascotMood: 'idle',
-          })
+          if (activeAssistantAbortController === abortController) {
+            activeAssistantAbortController = null
+            set({
+              isAssistantResponding: false,
+              assistantMascotMood: 'idle',
+            })
+          }
           return
         }
       }
@@ -2152,6 +2177,7 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
         currentBlacklist,
         activeServerId,
       )
+      if (abortController.signal.aborted) return
 
       const simAssistantMsg: AIAssistantMessage = {
         id: assistantMsgId,
@@ -2174,7 +2200,14 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
   },
 
   executeMessageCommand: async (messageId: string) => {
-    const { assistantMessages, assistantSessions, currentAssistantSessionId, assistantMode } = get()
+    const {
+      assistantMessages,
+      assistantSessions,
+      currentAssistantSessionId,
+      assistantMode,
+      assistantScopeServerId: originScopeServerId,
+      settings: originSettings,
+    } = get()
     const targetMsg = assistantMessages.find((m) => m.id === messageId)
     if (!targetMsg || !targetMsg.executionCard) return
 
@@ -2247,7 +2280,22 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     const updatedMessages = assistantMessages.map((m) =>
       m.id === messageId ? { ...m, executionCard: executingCard } : m,
     )
-    set({ assistantMessages: updatedMessages, assistantMascotMood: 'thinking' })
+    const syncedExecuting = autoSyncCurrentSession(
+      assistantSessions,
+      currentAssistantSessionId,
+      updatedMessages,
+      assistantMode,
+      originSettings.maxAssistantSessions,
+      originSettings.maxMessagesPerSession,
+      originScopeServerId,
+    )
+    const originSessionId = syncedExecuting.activeId
+    set({
+      assistantMessages: updatedMessages,
+      assistantSessions: syncedExecuting.updatedSessions,
+      currentAssistantSessionId: originSessionId,
+      assistantMascotMood: 'thinking',
+    })
 
     const rawCmd = card.command
     let safeCmd = wrapSafeInspectionCommand(rawCmd)
@@ -2353,26 +2401,46 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
       executedAt: Date.now(),
     }
 
-    const finalMessages = get().assistantMessages.map((m) =>
-      m.id === messageId ? { ...m, executionCard: executedCard } : m,
-    )
-    const { settings } = get()
-    const { updatedSessions, activeId } = autoSyncCurrentSession(
-      assistantSessions,
-      currentAssistantSessionId,
-      finalMessages,
-      assistantMode,
-      settings.maxAssistantSessions,
-      settings.maxMessagesPerSession,
-      get().assistantScopeServerId,
-    )
+    const stateAfterExec = get()
+    const isSameScopeAndSession =
+      stateAfterExec.assistantScopeServerId === originScopeServerId &&
+      stateAfterExec.currentAssistantSessionId === originSessionId
 
-    set({
-      assistantMessages: finalMessages,
-      assistantSessions: updatedSessions,
-      currentAssistantSessionId: activeId,
-      assistantMascotMood: isError ? 'blink' : 'happy',
-    })
+    if (isSameScopeAndSession) {
+      const finalMessages = stateAfterExec.assistantMessages.map((m) =>
+        m.id === messageId ? { ...m, executionCard: executedCard } : m,
+      )
+      const { updatedSessions, activeId } = autoSyncCurrentSession(
+        stateAfterExec.assistantSessions,
+        stateAfterExec.currentAssistantSessionId,
+        finalMessages,
+        stateAfterExec.assistantMode,
+        stateAfterExec.settings.maxAssistantSessions,
+        stateAfterExec.settings.maxMessagesPerSession,
+        stateAfterExec.assistantScopeServerId,
+      )
+      set({
+        assistantMessages: finalMessages,
+        assistantSessions: updatedSessions,
+        currentAssistantSessionId: activeId,
+        assistantMascotMood: isError ? 'blink' : 'happy',
+      })
+    } else {
+      // 用户在命令执行期间切换了标签页或会话：仅原地更新原会话记录，绝不污染新作用域消息列表
+      const updatedOriginSessions = stateAfterExec.assistantSessions.map((session) =>
+        session.id === originSessionId
+          ? {
+              ...session,
+              messages: session.messages.map((m) =>
+                m.id === messageId ? { ...m, executionCard: executedCard } : m,
+              ),
+              updatedAt: Date.now(),
+            }
+          : session,
+      )
+      saveAssistantSessions(updatedOriginSessions)
+      set({ assistantSessions: updatedOriginSessions })
+    }
   },
 
   rejectMessageCommand: (messageId: string) => {

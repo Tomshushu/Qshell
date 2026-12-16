@@ -445,14 +445,14 @@ function ConfigureProviderModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl p-0 overflow-hidden rounded-xl border border-border/80 shadow-2xl bg-background">
+      <DialogContent className="max-w-xl max-h-[calc(100vh-2rem)] flex flex-col gap-0 p-0 overflow-hidden rounded-xl border border-border/80 shadow-2xl bg-background">
         {/* Header */}
-        <DialogHeader className="p-5 border-b border-border/60 bg-muted/20">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-background border border-border/60 shadow-2xs">
+        <DialogHeader className="shrink-0 p-5 pr-10 border-b border-border/60 bg-muted/20">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="shrink-0 p-2.5 rounded-lg bg-background border border-border/60 shadow-2xs">
               <ProviderBrandIcon provider={providerKey} className="w-5 h-5" />
             </div>
-            <div className="space-y-0.5">
+            <div className="min-w-0 flex-1 space-y-0.5">
               <DialogTitle className="text-sm font-semibold text-foreground">
                 {editingProvider
                   ? t('ai_config_dialog_title_edit', { provider: presetDisplayName })
@@ -466,7 +466,7 @@ function ConfigureProviderModal({
         </DialogHeader>
 
         {/* Body */}
-        <div className="p-5 space-y-4 max-h-[68vh] overflow-y-auto text-xs">
+        <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto text-xs">
           {/* 提供商别名 */}
           <div className="space-y-1.5">
             <label className="font-medium text-foreground flex items-center gap-1.5">
@@ -774,9 +774,9 @@ function ConfigureProviderModal({
                       {t('ai_test_success_msg', { latency: testResult.latencyMs || 0 })}
                     </span>
                   ) : (
-                    <span className="text-destructive font-medium flex items-center gap-1 truncate max-w-xs" title={testResult.error}>
+                    <span className="text-destructive font-medium flex items-center gap-1 max-w-xs min-w-0" title={testResult.error}>
                       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      {testResult.error || t('ai_test_failed_msg')}
+                      <span className="truncate">{testResult.error || t('ai_test_failed_msg')}</span>
                     </span>
                   )}
                 </div>
@@ -786,7 +786,7 @@ function ConfigureProviderModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-border/60 bg-muted/20 flex items-center justify-end gap-2">
+        <div className="p-4 shrink-0 border-t border-border/60 bg-muted/20 flex items-center justify-end gap-2">
           <Button
             type="button"
             variant="ghost"

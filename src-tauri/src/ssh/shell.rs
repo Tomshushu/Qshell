@@ -1167,9 +1167,11 @@ enum TailCmd {
 #[derive(Clone)]
 struct TailSession {
     tx: mpsc::Sender<TailCmd>,
+    server_id: String,
     window_label: String,
     /// 取消信号
     cancel: Arc<AtomicBool>,
+    cancel_tx: tokio::sync::watch::Sender<bool>,
 }
 
 /// Global tail sessions map (session_id -> sender).
@@ -1222,13 +1224,16 @@ async fn spawn_follow_stream(
     let (tx, mut rx) = mpsc::channel::<TailCmd>(16);
     let cancel = Arc::new(AtomicBool::new(false));
     let cancel_for_map = cancel.clone();
+    let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
     let sid = session_id.clone();
     tail_sessions().lock().await.insert(
         sid.clone(),
         TailSession {
             tx,
+            server_id: server_id.clone(),
             window_label,
             cancel: cancel_for_map,
+            cancel_tx,
         },
     );
 
@@ -1238,7 +1243,7 @@ async fn spawn_follow_stream(
     tokio::spawn(async move {
         let res: Result<(), String> = async {
             loop {
-                if cancel_for_task.load(Ordering::Relaxed) {
+                if cancel_for_task.load(Ordering::Relaxed) || *cancel_rx.borrow() {
                     break;
                 }
                 tokio::select! {
@@ -1263,8 +1268,8 @@ async fn spawn_follow_stream(
                     cmd = rx.recv() => match cmd {
                         Some(TailCmd::Close) | None => break,
                     },
-                    _ = tokio::time::sleep(Duration::from_millis(500)) => {
-                        if cancel_for_task.load(Ordering::Relaxed) {
+                    _ = cancel_rx.changed() => {
+                        if *cancel_rx.borrow() {
                             break;
                         }
                     }
@@ -1275,8 +1280,10 @@ async fn spawn_follow_stream(
         }
         .await;
 
-        // Clean up session from map
+        // Clean up session from map & command registries
         tail_sessions().lock().await.remove(&sid);
+        crate::commands::logs::remove_tail_session_by_id(&sid).await;
+        crate::commands::services::remove_service_log_session_by_id(&sid).await;
 
         if let Err(e) = res {
             eprintln!("[Stream] Session {} ended: {}", sid, e);
@@ -1373,8 +1380,11 @@ pub async fn tail_close(
     };
     if let Some(s) = sess {
         s.cancel.store(true, Ordering::Relaxed);
+        let _ = s.cancel_tx.send(true);
         let _ = s.tx.try_send(TailCmd::Close);
     }
+    crate::commands::logs::remove_tail_session_by_id(&session_id).await;
+    crate::commands::services::remove_service_log_session_by_id(&session_id).await;
     Ok(())
 }
 
@@ -1449,16 +1459,41 @@ pub async fn close_sessions_for_window(window_label: &str) {
     }
 
     // 收集 tail 会话并设置取消信号
-    let tails_to_close: Vec<(mpsc::Sender<TailCmd>, Arc<AtomicBool>)> = {
+    let tails_to_close: Vec<(String, mpsc::Sender<TailCmd>, Arc<AtomicBool>, tokio::sync::watch::Sender<bool>)> = {
         let map = tail_sessions().lock().await;
-        map.values()
-            .filter(|t| t.window_label == window_label)
-            .map(|t| (t.tx.clone(), t.cancel.clone()))
+        map.iter()
+            .filter(|(_, t)| t.window_label == window_label)
+            .map(|(sid, t)| (sid.clone(), t.tx.clone(), t.cancel.clone(), t.cancel_tx.clone()))
             .collect()
     };
-    for (tx, cancel) in tails_to_close {
+    for (sid, tx, cancel, cancel_tx) in tails_to_close {
         cancel.store(true, Ordering::Relaxed);
+        let _ = cancel_tx.send(true);
         let _ = tx.try_send(TailCmd::Close);
+        crate::commands::logs::remove_tail_session_by_id(&sid).await;
+        crate::commands::services::remove_service_log_session_by_id(&sid).await;
+    }
+}
+
+/// 关闭指定服务器名下的所有 tail / 服务日志跟随会话（断线或标签页退出时调用）。
+pub async fn close_follow_sessions_for_server(server_id: &str) {
+    let is_scoped = server_id.starts_with("ws:") || server_id.starts_with("sftp:");
+    let tails_to_close: Vec<(String, mpsc::Sender<TailCmd>, Arc<AtomicBool>, tokio::sync::watch::Sender<bool>)> = {
+        let map = tail_sessions().lock().await;
+        map.iter()
+            .filter(|(_, t)| {
+                t.server_id == server_id
+                    || (!is_scoped && crate::commands::extract_base_server_id(&t.server_id) == server_id)
+            })
+            .map(|(sid, t)| (sid.clone(), t.tx.clone(), t.cancel.clone(), t.cancel_tx.clone()))
+            .collect()
+    };
+    for (sid, tx, cancel, cancel_tx) in tails_to_close {
+        cancel.store(true, Ordering::Relaxed);
+        let _ = cancel_tx.send(true);
+        let _ = tx.try_send(TailCmd::Close);
+        crate::commands::logs::remove_tail_session_by_id(&sid).await;
+        crate::commands::services::remove_service_log_session_by_id(&sid).await;
     }
 }
 

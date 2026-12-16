@@ -707,6 +707,9 @@ export function WorkspacePage({
         return;
       }
 
+      const wasPanelOpen = filesPanelOpen;
+      let nextPanelOpen = true;
+
       // 如果当前处在 VNC / RDP / BMC / 模态模块，切回终端视图并展开文件抽屉
       if (isRdpModule || isBmcModule || isVncModule || isModalModule) {
         if (currentTab) {
@@ -715,7 +718,18 @@ export function WorkspacePage({
         setFilesPanelOpen(true);
       } else {
         // 在终端视图下，点击「文件」按钮切换展开/收起
-        setFilesPanelOpen((v) => !v);
+        nextPanelOpen = !wasPanelOpen;
+        setFilesPanelOpen(nextPanelOpen);
+      }
+
+      if (nextPanelOpen) {
+        requestAnimationFrame(() => {
+          window.dispatchEvent(new CustomEvent("qshell:focus-files-panel"));
+        });
+      } else {
+        requestAnimationFrame(() => {
+          window.dispatchEvent(new CustomEvent("focus-active-terminal"));
+        });
       }
 
       // 核心：若文件传输依赖 SSH (SFTP) 且 SSH 尚未建立连接（例如直接打开 VNC 进入），立即触发 SSH 连接
@@ -1216,6 +1230,7 @@ export function WorkspacePage({
       activeModule={currentTab.module}
       onModuleChange={handleModuleChange}
       serverId={serverId}
+      transferScopeServerId={connId}
       tabId={tabId}
       isConnected={isFullyReady}
       connecting={connecting || (isConnected && !terminalReady)}

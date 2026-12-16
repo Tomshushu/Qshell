@@ -270,6 +270,12 @@ pub async fn services_logs_follow_start(
     }
 }
 
+/// 当服务日志跟随流自然结束、断线或窗口关闭时，同步清理注册表条目。
+pub async fn remove_service_log_session_by_id(session_id: &str) {
+    let mut m = service_log_sessions().lock().await;
+    m.retain(|_, sid| sid != session_id);
+}
+
 /// 停止服务日志实时跟随
 #[tauri::command]
 pub async fn services_logs_follow_stop(

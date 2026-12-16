@@ -50,11 +50,11 @@ export function FilePropertiesDialog({
         </DialogHeader>
         {propertiesFile && (
           <div className="space-y-3 py-2">
-            <div className="flex items-center gap-3 pb-3 border-b">
-              {renderFileIcon(toIconFile(propertiesFile), 'h-10 w-10')}
-              <div className="min-w-0">
-                <p className="font-medium text-sm truncate">{propertiesFile.name}</p>
-                <p className="text-xs text-muted-foreground truncate">{propertiesFile.path}</p>
+            <div className="flex items-center gap-3 pb-3 border-b min-w-0">
+              <span className="shrink-0">{renderFileIcon(toIconFile(propertiesFile), 'h-10 w-10')}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-sm truncate" title={propertiesFile.name}>{propertiesFile.name}</p>
+                <p className="text-xs text-muted-foreground truncate" title={propertiesFile.path}>{propertiesFile.path}</p>
               </div>
             </div>
 
@@ -64,50 +64,50 @@ export function FilePropertiesDialog({
               </div>
             ) : statInfo ? (
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t('fs_type')}</span>
-                  <span className="font-mono">{statInfo.type}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="shrink-0 text-muted-foreground">{t('fs_type')}</span>
+                  <span className="min-w-0 truncate font-mono" title={statInfo.type}>{statInfo.type}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t('fs_th_size')}</span>
-                  <span className="tabular-nums">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="shrink-0 text-muted-foreground">{t('fs_th_size')}</span>
+                  <span className="min-w-0 truncate tabular-nums">
                     {formatSize(statInfo.size)} ({statInfo.size.toLocaleString()} {t('fs_bytes')})
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t('fs_perm')}</span>
-                  <span className="font-mono flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="shrink-0 text-muted-foreground">{t('fs_perm')}</span>
+                  <span className="font-mono flex items-center gap-1.5 shrink-0">
                     {statInfo.mode} (<PermissionBadge perm={propertiesFile.permissions} />)
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t('fs_owner')}</span>
-                  <span className="font-mono">{statInfo.owner}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="shrink-0 text-muted-foreground">{t('fs_owner')}</span>
+                  <span className="min-w-0 truncate font-mono" title={statInfo.owner}>{statInfo.owner}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t('fs_group')}</span>
-                  <span className="font-mono">{statInfo.group}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="shrink-0 text-muted-foreground">{t('fs_group')}</span>
+                  <span className="min-w-0 truncate font-mono" title={statInfo.group}>{statInfo.group}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t('fs_th_modified')}</span>
-                  <span className="text-xs">{statInfo.modifiedTime}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="shrink-0 text-muted-foreground">{t('fs_th_modified')}</span>
+                  <span className="min-w-0 truncate text-xs">{statInfo.modifiedTime}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t('fs_access_time')}</span>
-                  <span className="text-xs">{statInfo.accessTime}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="shrink-0 text-muted-foreground">{t('fs_access_time')}</span>
+                  <span className="min-w-0 truncate text-xs">{statInfo.accessTime}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Inode</span>
-                  <span className="font-mono tabular-nums">{statInfo.inode}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="shrink-0 text-muted-foreground">Inode</span>
+                  <span className="min-w-0 truncate font-mono tabular-nums">{statInfo.inode}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t('fs_links')}</span>
-                  <span className="font-mono tabular-nums">{statInfo.links}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="shrink-0 text-muted-foreground">{t('fs_links')}</span>
+                  <span className="min-w-0 truncate font-mono tabular-nums">{statInfo.links}</span>
                 </div>
                 {statInfo.isSymlink && statInfo.symlinkTarget && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">{t('fs_symlink')}</span>
-                    <span className="font-mono text-xs truncate max-w-[200px]" title={statInfo.symlinkTarget}>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="shrink-0 text-muted-foreground">{t('fs_symlink')}</span>
+                    <span className="min-w-0 font-mono text-xs truncate max-w-[200px]" title={statInfo.symlinkTarget}>
                       {statInfo.symlinkTarget}
                     </span>
                   </div>

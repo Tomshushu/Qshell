@@ -499,5 +499,39 @@ describe('AI Store - Storage Limit & Rolling Retention (滚动存储与数量限
       expect(useAIStore.getState().isFloatingAssistantOpen).toBe(true)
       expect(useAIStore.getState().assistantScopeOpenStates['tab:tab-a']).toBe(true)
     })
+
+    it('切换作用域中断流式响应时将未完成消息收敛为 done，切回时不卡在 streaming', () => {
+      activateTab('tab-a', 'srv-1')
+      useAIStore.setState({
+        assistantMessages: [
+          {
+            id: 'msg-u-1',
+            role: 'user',
+            content: 'check disk',
+            createdAt: 1000,
+            mode: 'agent',
+            status: 'done',
+          },
+          {
+            id: 'msg-a-1',
+            role: 'assistant',
+            content: '```bash\ndf -h\n```',
+            createdAt: 1001,
+            mode: 'agent',
+            status: 'streaming',
+          },
+        ],
+      })
+
+      activateTab('tab-b', 'srv-2')
+      expect(useAIStore.getState().assistantMessages).toEqual([])
+
+      activateTab('tab-a', 'srv-1')
+      const restored = useAIStore
+        .getState()
+        .assistantMessages.find((m) => m.id === 'msg-a-1')
+      expect(restored?.status).toBe('done')
+      expect(restored?.suggestedCommands?.[0]?.command).toBe('df -h')
+    })
   })
 })

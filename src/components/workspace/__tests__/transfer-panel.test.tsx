@@ -58,10 +58,10 @@ function emitProgress(data: Partial<TransferProgressData> & Pick<TransferProgres
   }
 }
 
-function renderPanel() {
+function renderPanel(serverId?: string) {
   return render(
     <I18nProvider>
-      <TransferPanel />
+      <TransferPanel serverId={serverId} />
     </I18nProvider>,
   )
 }
@@ -267,13 +267,16 @@ describe('TransferPanel unified queue', () => {
     expect(screen.getByText('过滤: *.log, 10~500KB')).toBeTruthy()
     expect(screen.getByText('1m5s 后开始')).toBeTruthy()
 
-    // 切换优先级：中 -> 高 -> 低
+    // 切换优先级：中(默认轻量图标按钮，无混淆单字) -> 高 -> 低
     const priorityButtons = screen.getAllByRole('button', { name: /点击切换传输优先级/ })
-    expect(priorityButtons[0].textContent).toBe('中')
+    expect(priorityButtons[0].getAttribute('aria-label')).toContain('中')
+    expect(priorityButtons[0].textContent).toBe('')
     fireEvent.click(priorityButtons[0])
     expect(useTransferQueueStore.getState().tasks.find((t) => t.id === 'dl-sched')?.priority).toBe('high')
+    expect(screen.getAllByRole('button', { name: /点击切换传输优先级/ })[0].textContent).toBe('高')
     fireEvent.click(screen.getAllByRole('button', { name: /点击切换传输优先级/ })[0])
     expect(useTransferQueueStore.getState().tasks.find((t) => t.id === 'dl-sched')?.priority).toBe('low')
+    expect(screen.getAllByRole('button', { name: /点击切换传输优先级/ })[0].textContent).toBe('低')
 
     // 暂停进行中的 dl-paused（[0] 为 dl-sched，[1] 为 dl-paused）-> 触发 sshService.cancelTransfer
     const pauseBtns = screen.getAllByRole('button', { name: /暂停传输/ })
@@ -388,5 +391,51 @@ describe('TransferPanel unified queue', () => {
     // 清空已完成 also clears partial tasks
     fireEvent.click(screen.getByRole('button', { name: '清空已完成' }))
     expect(useTransferQueueStore.getState().tasks).toHaveLength(0)
+  })
+
+  it('isolates scoped workspace TransferPanel from SFTP and other workspace tabs', () => {
+    renderPanel('ws:srv-1:tab-a')
+
+    // Inject SFTP task, foreign workspace tab task, and matching workspace tab task
+    act(() => {
+      emitProgress({
+        transferId: 'sftp-1',
+        type: 'download',
+        fileName: 'sftp-only.tar.gz',
+        current: 50,
+        total: 100,
+        serverId: 'sftp:srv-1',
+      })
+      emitProgress({
+        transferId: 'ws-other-1',
+        type: 'download',
+        fileName: 'other-tab.log',
+        current: 50,
+        total: 100,
+        serverId: 'ws:srv-1:tab-b',
+      })
+      emitProgress({
+        transferId: 'ws-own-1',
+        type: 'download',
+        fileName: 'own-tab.bin',
+        current: 25,
+        total: 100,
+        serverId: 'ws:srv-1:tab-a',
+      })
+    })
+
+    // Only own workspace tab task is visible; SFTP & other workspace tab tasks stay isolated
+    expect(screen.getByText('own-tab.bin')).toBeTruthy()
+    expect(screen.queryByText('sftp-only.tar.gz')).toBeNull()
+    expect(screen.queryByText('other-tab.log')).toBeNull()
+
+    // Clearing all inside scoped workspace TransferPanel only removes own-tab tasks
+    fireEvent.click(screen.getByRole('button', { name: '清空全部' }))
+    const remainingIds = useTransferQueueStore
+      .getState()
+      .tasks.map((task) => task.id)
+    expect(remainingIds).toContain('sftp-1')
+    expect(remainingIds).toContain('ws-other-1')
+    expect(remainingIds).not.toContain('ws-own-1')
   })
 })

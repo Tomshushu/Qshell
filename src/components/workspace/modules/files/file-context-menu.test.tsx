@@ -219,4 +219,129 @@ describe('FileContextMenu', () => {
     fireEvent.click(screen.getByText('sftp_remove_current_bookmark'))
     expect(onRemoveBookmark).toHaveBeenCalledWith('/var')
   })
+
+  it('orders menu items by user workflow priority for single file, directory, multi-select, and blank area', () => {
+    const ctxMenuRef = React.createRef<HTMLDivElement>()
+    const onRefresh = vi.fn()
+    const fileEntry: FileEntry = {
+      name: 'app.log',
+      path: '/var/app.log',
+      isDirectory: false,
+      size: 120,
+      modifiedTime: '2026-11-14T00:00:00Z',
+      permissions: '-rw-r--r--',
+    }
+    const dirEntry: FileEntry = {
+      name: 'logs',
+      path: '/var/logs',
+      isDirectory: true,
+      size: 0,
+      modifiedTime: '2026-11-14T00:00:00Z',
+      permissions: 'drwxr-xr-x',
+    }
+    const baseProps = {
+      ctxMenuRef,
+      currentPath: '/var',
+      selectedFiles: [] as string[],
+      bookmarks: [] as string[],
+      onAddBookmark: vi.fn(),
+      onRemoveBookmark: vi.fn(),
+      transferLoading: null,
+      isWindows: false,
+      onClose: vi.fn(),
+      onRefresh,
+      onNewItem: vi.fn(),
+      onDownloadMultiple: vi.fn(),
+      onBatchRename: vi.fn(),
+      onStartExternalEdit: vi.fn(),
+      onPreview: vi.fn(),
+      onNavigateTo: vi.fn(),
+      onOpenEditor: vi.fn(),
+      onStartRename: vi.fn(),
+      onDownload: vi.fn(),
+      onDownloadArchive: vi.fn(),
+      onChangePermissions: vi.fn(),
+      onShowProperties: vi.fn(),
+      onDelete: vi.fn(),
+      t: (k: string) => k,
+    }
+
+    const readTopLevelLabels = () => {
+      const container = ctxMenuRef.current!
+      const buttons = Array.from(container.children)
+        .map((el) => {
+          if (el.tagName === 'BUTTON') return el
+          // FileSubmenu wraps its trigger button in a direct child div
+          if (el.tagName === 'DIV' && el.firstElementChild?.tagName === 'BUTTON') {
+            return el.firstElementChild
+          }
+          return null
+        })
+        .filter((b): b is Element => b !== null)
+      return buttons.map((b) => b.querySelector('span')?.textContent?.trim() || b.textContent?.trim() || '')
+    }
+
+    // 1. Single file: primary view/edit actions first, copy path with metadata, delete last
+    const { rerender } = render(
+      <FileContextMenu ctxMenu={{ x: 100, y: 100, file: fileEntry }} {...baseProps} />,
+    )
+    expect(readTopLevelLabels()).toEqual([
+      'fs_preview',
+      'fs_edit_file',
+      'files_ui_open_external_editor',
+      'fs_download_local',
+      'fs_rename',
+      'fs_copy_path',
+      'fs_change_perm',
+      'fs_properties',
+      'fs_refresh',
+      'fs_new',
+      'fs_delete',
+    ])
+
+    // 2. Single directory: enter dir first, download/pack/rename, metadata, refresh/new, delete last
+    rerender(
+      <FileContextMenu ctxMenu={{ x: 100, y: 100, file: dirEntry }} {...baseProps} />,
+    )
+    expect(readTopLevelLabels()).toEqual([
+      'fs_enter_dir',
+      'fs_download_dir',
+      'fs_pack_download',
+      'fs_rename',
+      'fs_copy_path',
+      'fs_change_perm',
+      'sftp_add_bookmark',
+      'fs_properties',
+      'fs_refresh',
+      'fs_new',
+      'fs_delete',
+    ])
+
+    // 3. Multi-select: bulk download & batch rename before copy path, delete last
+    rerender(
+      <FileContextMenu
+        ctxMenu={{ x: 100, y: 100, file: fileEntry }}
+        {...baseProps}
+        selectedFiles={['/var/app.log', '/var/other.log']}
+        batchRenameCount={2}
+      />,
+    )
+    expect(readTopLevelLabels()).toEqual([
+      'fs_download_local',
+      'batch_rename_title',
+      'fs_copy_path',
+      'fs_delete_n',
+    ])
+
+    // 4. Blank area: refresh -> new -> bookmark -> copy current path
+    rerender(<FileContextMenu ctxMenu={{ x: 100, y: 100, file: null }} {...baseProps} />)
+    expect(readTopLevelLabels()).toEqual([
+      'fs_refresh',
+      'fs_new',
+      'sftp_add_bookmark',
+      'fs_copy_path',
+    ])
+    fireEvent.click(screen.getByText('fs_refresh'))
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+  })
 })

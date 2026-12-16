@@ -87,6 +87,8 @@ async fn cleanup_connection_caches(server_id: &str) {
         .remove(server_id);
     crate::ssh::x11_forward::X11ForwardRegistry::global().remove(server_id).await;
     crate::ssh::port_forward::stop_all_for_server(server_id).await;
+    crate::ssh::shell::close_follow_sessions_for_server(server_id).await;
+    crate::commands::docker::cancel_docker_log_streams_for_server(server_id);
 }
 
 /// Set the global AppHandle (called once during app setup)
@@ -1519,6 +1521,8 @@ impl SshManager {
                         let kind = SshErrorKind::from(err);
                         // 清理该连接拥有的所有 shell session（直接从 entry 取，避免重新查表）
                         Self::close_sessions_from_entry(&entry).await;
+                        cleanup_connection_caches(server_id).await;
+                        crate::files::remote_fs::clear_protocol_cache(server_id).await;
                         let data = ConnectionStateData {
                             server_id: server_id.to_string(),
                             state: ConnectionState::Disconnected,
@@ -1542,6 +1546,18 @@ impl SshManager {
         server_id: &str,
         command: &str,
         timeout_secs: u64,
+        on_chunk: impl FnMut(&str),
+    ) -> SshResult<CommandOutput> {
+        self.execute_streaming_cancelable(server_id, command, timeout_secs, None, on_chunk)
+            .await
+    }
+
+    pub async fn execute_streaming_cancelable(
+        &self,
+        server_id: &str,
+        command: &str,
+        timeout_secs: u64,
+        cancel_rx: Option<tokio::sync::watch::Receiver<bool>>,
         on_chunk: impl FnMut(&str),
     ) -> SshResult<CommandOutput> {
         let cmd_validation = crate::validators::validate_command(command.to_string());
@@ -1571,7 +1587,7 @@ impl SshManager {
             entry.conn.clone()
         };
         let result = crate::ssh::connection::ExecManager::new(connection.transport())
-            .execute_streaming(command, timeout_secs, on_chunk)
+            .execute_streaming_cancelable(command, timeout_secs, cancel_rx, on_chunk)
             .await;
         if result.is_ok() {
             let mut conns = self.lock();

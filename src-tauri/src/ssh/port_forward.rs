@@ -19,7 +19,6 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use russh::ChannelMsg;
@@ -27,13 +26,16 @@ use russh::client::Msg;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{Mutex, mpsc, Semaphore};
+use tokio::sync::{Mutex, mpsc, watch, Semaphore};
 use tokio::task::JoinHandle;
 
 use super::manager::SshManager;
 
 /// 单条端口转发规则允许的最大并发活跃连接/通道数，防止突发流量打崩远端 sshd MaxSessions/MaxStartups
 const MAX_CONCURRENT_FORWARD_CHANNELS: usize = 64;
+const SOCKS5_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
+const DIRECT_TCPIP_OPEN_TIMEOUT: Duration = Duration::from_secs(20);
+const PIPE_WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 
 // ============================================================================
 // 数据类型
@@ -99,7 +101,7 @@ struct ForwardEntry {
     /// 实际绑定端口（Local/Dynamic 时本地监听端口；Remote 时服务端返回的绑定端口）
     bound_port: u16,
     /// 任务取消信号
-    cancel: Arc<AtomicBool>,
+    cancel_tx: watch::Sender<bool>,
     /// 监听任务句柄
     task: Option<JoinHandle<()>>,
     /// Remote 转发的服务端监听 (bind_address, bind_port)，用于 cancel_tcpip_forward
@@ -266,8 +268,8 @@ pub async fn stop_forward(id: &str) -> Result<(), String> {
         None => return Err(format!("转发 {} 不存在", id)),
     };
 
-    // 1. 设置取消信号
-    entry.cancel.store(true, Ordering::Relaxed);
+    // 1. 广播取消信号，立即唤醒所有监听与转发通道
+    let _ = entry.cancel_tx.send(true);
     // 2. 远程转发：取消服务端监听 + 移除注册表项
     if let Some((addr, port)) = &entry.remote_bind {
         let conn = SshManager::global().get_connection(&entry.spec.server_id).ok();
@@ -346,8 +348,8 @@ async fn start_local_forward(
         .map_err(|e| format!("无法获取监听地址: {}", e))?
         .port();
 
-    let cancel = Arc::new(AtomicBool::new(false));
-    let cancel_for_task = cancel.clone();
+    let (cancel_tx, mut cancel_rx) = watch::channel(false);
+    let cancel_for_conns = cancel_rx.clone();
     let conn_for_task = conn.clone();
     let remote_host_t = remote_host.clone();
     let remote_port_t = remote_port;
@@ -358,15 +360,13 @@ async fn start_local_forward(
 
     let task = tokio::spawn(async move {
         loop {
-            if cancel_for_task.load(Ordering::Relaxed) {
+            if *cancel_rx.borrow() {
                 break;
             }
-            // accept（带取消检查）
+            // accept（即时响应取消信号）
             let accept_res = tokio::select! {
+                _ = cancel_rx.changed() => break,
                 r = listener.accept() => r,
-                _ = tokio::time::sleep(Duration::from_millis(500)) => {
-                    continue;
-                }
             };
             let (tcp, peer_addr) = match accept_res {
                 Ok(v) => v,
@@ -393,27 +393,31 @@ async fn start_local_forward(
                 }
             };
 
-            // 开启 SSH direct-tcpip 通道
+            // 开启 SSH direct-tcpip 通道（受超时与取消信号约束，防止远端卡死泄漏许可）
             let conn_c = conn_for_task.clone();
             let rh = remote_host_t.clone();
             let rp = remote_port_t;
-            let cancel_c = cancel_for_task.clone();
+            let mut cancel_c = cancel_for_conns.clone();
             let fid = fid_for_task.clone();
             tokio::spawn(async move {
                 let _permit = permit;
                 let originator_host = peer_addr.ip().to_string();
                 let originator_port = peer_addr.port() as u32;
-                let channel = match conn_c
-                    .open_direct_tcpip(rh, rp as u32, originator_host, originator_port)
-                    .await
-                {
-                    Ok(c) => c,
-                    Err(e) => {
-                        eprintln!(
-                            "[PortForward] {} open_direct_tcpip 失败: {}",
-                            fid, e
-                        );
-                        return;
+                let channel = tokio::select! {
+                    _ = cancel_c.changed() => return,
+                    res = tokio::time::timeout(
+                        DIRECT_TCPIP_OPEN_TIMEOUT,
+                        conn_c.open_direct_tcpip(rh, rp as u32, originator_host, originator_port),
+                    ) => match res {
+                        Ok(Ok(c)) => c,
+                        Ok(Err(e)) => {
+                            eprintln!("[PortForward] {} open_direct_tcpip 失败: {}", fid, e);
+                            return;
+                        }
+                        Err(_) => {
+                            eprintln!("[PortForward] {} open_direct_tcpip 超时", fid);
+                            return;
+                        }
                     }
                 };
                 pipe_tcp_with_channel(tcp, channel, cancel_c).await;
@@ -428,7 +432,7 @@ async fn start_local_forward(
             spec,
             state: ForwardState::Active,
             bound_port,
-            cancel,
+            cancel_tx,
             task: Some(task),
             remote_bind: None,
             created_at: now_ms(),
@@ -469,8 +473,8 @@ async fn start_remote_forward(
         remote_forward_rx().lock().await.insert(key, tx);
     }
 
-    let cancel = Arc::new(AtomicBool::new(false));
-    let cancel_for_task = cancel.clone();
+    let (cancel_tx, mut cancel_rx) = watch::channel(false);
+    let cancel_for_conns = cancel_rx.clone();
     let conn_for_task = conn.clone();
     let local_host = spec.local_host.clone();
     let local_port = spec.local_port;
@@ -483,18 +487,16 @@ async fn start_remote_forward(
 
     let task = tokio::spawn(async move {
         loop {
-            if cancel_for_task.load(Ordering::Relaxed) {
+            if *cancel_rx.borrow() {
                 break;
             }
             // 从分发器接收 server 推过来的 channel
             let channel = tokio::select! {
+                _ = cancel_rx.changed() => break,
                 c = rx.recv() => match c {
                     Some(c) => c,
                     None => break, // 分发器被关闭（转发已停止）
                 },
-                _ = tokio::time::sleep(Duration::from_millis(500)) => {
-                    continue;
-                }
             };
 
             let permit = match semaphore_for_task.clone().try_acquire_owned() {
@@ -512,38 +514,37 @@ async fn start_remote_forward(
             // 连接到本地服务
             let lh = local_host.clone();
             let lp = local_port;
-            let cancel_c = cancel_for_task.clone();
+            let mut cancel_c = cancel_for_conns.clone();
             let conn_c = conn_for_task.clone();
             let fid_t = fid.clone();
             let sid_t = sid.clone();
             tokio::spawn(async move {
                 let _permit = permit;
-                let tcp = match tokio::time::timeout(
-                    Duration::from_secs(5),
-                    TcpStream::connect(&format!("{}:{}", lh, lp)),
-                )
-                .await
-                {
-                    Ok(Ok(s)) => s,
-                    Ok(Err(e)) => {
-                        eprintln!(
-                            "[PortForward] {} connect local {}:{} 失败 ({}): {}",
-                            fid_t, lh, lp, sid_t, e
-                        );
-                        // 通道关闭，server 端会清理
-                        return;
-                    }
-                    Err(_) => {
-                        eprintln!(
-                            "[PortForward] {} connect local {}:{} 超时 ({})",
-                            fid_t, lh, lp, sid_t
-                        );
-                        return;
+                let local_target = format!("{}:{}", lh, lp);
+                let tcp = tokio::select! {
+                    _ = cancel_c.changed() => return,
+                    res = tokio::time::timeout(
+                        Duration::from_secs(5),
+                        TcpStream::connect(&local_target),
+                    ) => match res {
+                        Ok(Ok(s)) => s,
+                        Ok(Err(e)) => {
+                            eprintln!(
+                                "[PortForward] {} connect local {}:{} 失败 ({}): {}",
+                                fid_t, lh, lp, sid_t, e
+                            );
+                            return;
+                        }
+                        Err(_) => {
+                            eprintln!(
+                                "[PortForward] {} connect local {}:{} 超时 ({})",
+                                fid_t, lh, lp, sid_t
+                            );
+                            return;
+                        }
                     }
                 };
 
-                // 发送 incoming connection 通知给 server：不需要再调用任何方法，
-                // channel 已就绪，开始双向 pipe
                 pipe_tcp_with_channel(tcp, channel, cancel_c).await;
                 let _ = conn_c;
             });
@@ -557,7 +558,7 @@ async fn start_remote_forward(
             spec,
             state: ForwardState::Active,
             bound_port: bound_port as u16,
-            cancel,
+            cancel_tx,
             task: Some(task),
             remote_bind: Some((bind_address_for_entry, bind_port)),
             created_at: now_ms(),
@@ -585,8 +586,8 @@ async fn start_dynamic_forward(
         .map_err(|e| format!("无法获取监听地址: {}", e))?
         .port();
 
-    let cancel = Arc::new(AtomicBool::new(false));
-    let cancel_for_task = cancel.clone();
+    let (cancel_tx, mut cancel_rx) = watch::channel(false);
+    let cancel_for_conns = cancel_rx.clone();
     let conn_for_task = conn.clone();
     let sid = spec.server_id.clone();
     let fid = forward_id.clone();
@@ -595,14 +596,12 @@ async fn start_dynamic_forward(
 
     let task = tokio::spawn(async move {
         loop {
-            if cancel_for_task.load(Ordering::Relaxed) {
+            if *cancel_rx.borrow() {
                 break;
             }
             let accept_res = tokio::select! {
+                _ = cancel_rx.changed() => break,
                 r = listener.accept() => r,
-                _ = tokio::time::sleep(Duration::from_millis(500)) => {
-                    continue;
-                }
             };
             let (mut tcp, peer_addr) = match accept_res {
                 Ok(v) => v,
@@ -629,40 +628,68 @@ async fn start_dynamic_forward(
             };
 
             let conn_c = conn_for_task.clone();
-            let cancel_c = cancel_for_task.clone();
+            let mut cancel_c = cancel_for_conns.clone();
             let fid_t = fid.clone();
             tokio::spawn(async move {
                 let _permit = permit;
-                // SOCKS5 握手
-                let target = match socks5_handshake(&mut tcp, &peer_addr).await {
-                    Ok(t) => t,
-                    Err(e) => {
-                        eprintln!("[PortForward] {} SOCKS5 握手失败: {}", fid_t, e);
-                        return;
+                // SOCKS5 握手（受超时与取消信号约束，避免客户端沉默永久占满通道配额）
+                let target = tokio::select! {
+                    _ = cancel_c.changed() => return,
+                    res = tokio::time::timeout(
+                        SOCKS5_HANDSHAKE_TIMEOUT,
+                        socks5_handshake(&mut tcp, &peer_addr),
+                    ) => match res {
+                        Ok(Ok(t)) => t,
+                        Ok(Err(e)) => {
+                            eprintln!("[PortForward] {} SOCKS5 握手失败: {}", fid_t, e);
+                            return;
+                        }
+                        Err(_) => {
+                            eprintln!("[PortForward] {} SOCKS5 握手超时", fid_t);
+                            return;
+                        }
                     }
                 };
 
-                // 开启 SSH direct-tcpip 通道
+                // 开启 SSH direct-tcpip 通道（受超时与取消信号约束）
                 let originator_host = peer_addr.ip().to_string();
                 let originator_port = peer_addr.port() as u32;
-                let channel = match conn_c
-                    .open_direct_tcpip(
-                        target.host.clone(),
-                        target.port as u32,
-                        originator_host,
-                        originator_port,
-                    )
-                    .await
-                {
-                    Ok(c) => c,
-                    Err(e) => {
-                        eprintln!(
-                            "[PortForward] {} open_direct_tcpip 失败 ({}:{}): {}",
-                            fid_t, target.host, target.port, e
-                        );
-                        // 通知 SOCKS5 客户端连接失败
-                        let _ = tcp.write_all(&[0x05, 0x01, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await;
-                        return;
+                let channel = tokio::select! {
+                    _ = cancel_c.changed() => return,
+                    res = tokio::time::timeout(
+                        DIRECT_TCPIP_OPEN_TIMEOUT,
+                        conn_c.open_direct_tcpip(
+                            target.host.clone(),
+                            target.port as u32,
+                            originator_host,
+                            originator_port,
+                        ),
+                    ) => match res {
+                        Ok(Ok(c)) => c,
+                        Ok(Err(e)) => {
+                            eprintln!(
+                                "[PortForward] {} open_direct_tcpip 失败 ({}:{}): {}",
+                                fid_t, target.host, target.port, e
+                            );
+                            let _ = tokio::time::timeout(
+                                Duration::from_secs(3),
+                                tcp.write_all(&[0x05, 0x01, 0x00, 0x01, 0, 0, 0, 0, 0, 0]),
+                            )
+                            .await;
+                            return;
+                        }
+                        Err(_) => {
+                            eprintln!(
+                                "[PortForward] {} open_direct_tcpip 超时 ({}:{})",
+                                fid_t, target.host, target.port
+                            );
+                            let _ = tokio::time::timeout(
+                                Duration::from_secs(3),
+                                tcp.write_all(&[0x05, 0x04, 0x00, 0x01, 0, 0, 0, 0, 0, 0]),
+                            )
+                            .await;
+                            return;
+                        }
                     }
                 };
 
@@ -678,7 +705,7 @@ async fn start_dynamic_forward(
             spec,
             state: ForwardState::Active,
             bound_port,
-            cancel,
+            cancel_tx,
             task: Some(task),
             remote_bind: None,
             created_at: now_ms(),
@@ -790,31 +817,40 @@ async fn socks5_handshake(tcp: &mut TcpStream, peer: &std::net::SocketAddr) -> R
 async fn pipe_tcp_with_channel(
     mut tcp: TcpStream,
     mut channel: russh::Channel<Msg>,
-    cancel: Arc<AtomicBool>,
+    mut cancel: watch::Receiver<bool>,
 ) {
+    let mut buf = [0u8; 32 * 1024];
     loop {
-        if cancel.load(Ordering::Relaxed) {
+        if *cancel.borrow() {
             break;
         }
 
-        // 读 TCP 数据，写 SSH channel
-        let mut buf = [0u8; 32 * 1024];
         tokio::select! {
+            _ = cancel.changed() => {
+                break;
+            }
             r = tcp.read(&mut buf) => {
                 match r {
-                    Ok(0) => break, // TCP closed
+                    Ok(0) | Err(_) => break,
                     Ok(n) => {
-                        if channel.data(&buf[..n]).await.is_err() {
+                        let send_res = tokio::select! {
+                            _ = cancel.changed() => break,
+                            res = tokio::time::timeout(PIPE_WRITE_TIMEOUT, channel.data(&buf[..n])) => res,
+                        };
+                        if !matches!(send_res, Ok(Ok(()))) {
                             break;
                         }
                     }
-                    Err(_) => break,
                 }
             }
             msg = channel.wait() => {
                 match msg {
                     Some(ChannelMsg::Data { data }) => {
-                        if tcp.write_all(&data).await.is_err() {
+                        let write_res = tokio::select! {
+                            _ = cancel.changed() => break,
+                            res = tokio::time::timeout(PIPE_WRITE_TIMEOUT, tcp.write_all(&data)) => res,
+                        };
+                        if !matches!(write_res, Ok(Ok(()))) {
                             break;
                         }
                     }
@@ -822,12 +858,9 @@ async fn pipe_tcp_with_channel(
                     _ => {}
                 }
             }
-            _ = tokio::time::sleep(Duration::from_millis(100)) => {
-                // 周期性检查取消信号
-            }
         }
     }
-    // 优雅关闭
-    let _ = channel.eof().await;
-    let _ = tcp.shutdown().await;
+    // 优雅关闭（设超时避免对端半开导致释放任务阻塞）
+    let _ = tokio::time::timeout(Duration::from_secs(3), channel.eof()).await;
+    let _ = tokio::time::timeout(Duration::from_secs(3), tcp.shutdown()).await;
 }

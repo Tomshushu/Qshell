@@ -149,10 +149,9 @@ export const TerminalSelectionToolbar = memo(function TerminalSelectionToolbar({
       role="toolbar"
       aria-label="Selection Toolbar"
       className={cn(
-        "fixed z-50 flex flex-col w-[148px] rounded-xl overflow-hidden select-none transition-all duration-150 animate-in fade-in zoom-in-95 origin-top-left p-1",
-        isLightTerminal
-          ? "bg-white/98 text-slate-900 border border-slate-200/90 shadow-[0_16px_36px_-6px_rgba(0,0,0,0.22),inset_0_1px_0_0_rgba(255,255,255,0.9)] backdrop-blur-2xl"
-          : "bg-[#13141f]/98 text-slate-100 border border-white/15 shadow-[0_20px_40px_-8px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.12)] backdrop-blur-2xl",
+        "fixed z-popup flex flex-col w-[148px] rounded-xl overflow-hidden select-none transition-all duration-150 animate-in fade-in zoom-in-95 origin-top-left p-1",
+        "bg-popover/98 text-popover-foreground border border-border/60 shadow-xl backdrop-blur-2xl",
+        isLightTerminal && "ring-1 ring-black/5 dark:ring-white/10",
       )}
       style={{ left: pos.left, top: pos.top }}
       onMouseDown={(e) => e.stopPropagation()}

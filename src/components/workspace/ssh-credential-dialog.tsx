@@ -54,9 +54,9 @@ function CredentialsForm({
 
   return (
     <>
-      <DialogHeader className="px-5 py-3 border-b border-border/60 bg-muted/20">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+      <DialogHeader className="shrink-0 px-5 py-3 border-b border-border/60 bg-muted/20">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <KeyRound className="h-4 w-4" />
           </span>
           <DialogTitle className="truncate text-sm font-semibold">
@@ -65,7 +65,7 @@ function CredentialsForm({
         </div>
       </DialogHeader>
 
-      <div className="p-5">
+      <div className="flex-1 min-h-0 overflow-y-auto p-5">
         <div className="space-y-3 rounded-md border border-border/70 bg-card/20 p-3.5 shadow-2xs">
           <div className="flex items-center gap-3">
             <label className="w-16 shrink-0 text-right text-xs text-foreground">
@@ -84,7 +84,7 @@ function CredentialsForm({
             <label className="w-16 shrink-0 text-right text-xs text-foreground">
               {t('ssh_credential_password')}:
             </label>
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <Input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
@@ -109,13 +109,13 @@ function CredentialsForm({
         </div>
 
         {error && (
-          <div className="mt-3 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <div className="mt-3 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive break-words [overflow-wrap:anywhere]">
             {friendlyError(error).message}
           </div>
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2 border-t border-border/60 bg-muted/20 px-5 py-2.5">
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 bg-muted/20 px-5 py-2.5">
         <Button
           size="sm"
           className="h-7 px-5 text-xs font-semibold gap-1.5"
@@ -198,8 +198,8 @@ function InteractionForm({
         </div>
       </DialogHeader>
 
-      <div className="p-5 space-y-3">
-        <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words leading-relaxed">
+      <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
+        <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">
           {request.instructions.trim() || t('ssh_auth_interaction_default_desc')}
         </p>
 
@@ -250,13 +250,13 @@ function InteractionForm({
         </div>
 
         {error && (
-          <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive break-words [overflow-wrap:anywhere]">
             {friendlyError(error).message}
           </div>
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2 border-t border-border/60 bg-muted/20 px-5 py-2.5">
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 bg-muted/20 px-5 py-2.5">
         <Button
           size="sm"
           className="h-7 px-5 text-xs font-semibold gap-1.5"
@@ -282,7 +282,7 @@ export function SshCredentialDialog(props: SshCredentialDialogProps) {
         if (!value && !props.submitting) props.onCancel()
       }}
     >
-      <DialogContent className="max-w-[440px] w-[min(440px,calc(100vw-2rem))] p-0 gap-0 overflow-hidden rounded-xl border border-border/80 bg-background shadow-2xl">
+      <DialogContent className="max-w-[440px] w-[min(440px,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] flex flex-col p-0 gap-0 overflow-hidden rounded-xl border border-border/80 bg-background shadow-2xl">
         {props.mode === 'interaction' ? (
           <InteractionForm
             key={props.interactionRequest.requestId}

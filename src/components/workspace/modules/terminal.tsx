@@ -280,10 +280,10 @@ function isInteractiveOrInputElement(el: Element | null): boolean {
   ) {
     return true;
   }
-  // 3. 处于任何弹窗、菜单、下拉框、Portal 内部
+  // 3. 处于任何弹窗、菜单、下拉框、Portal 或工作台文件抽屉面板内部
   if (
     el.closest(
-      '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"], [data-radix-portal], [data-radix-popper-content-wrapper], [data-automation-popover="true"], [data-automation-dialog="true"], .modal, .dialog'
+      '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"], [data-radix-portal], [data-radix-popper-content-wrapper], [data-automation-popover="true"], [data-automation-dialog="true"], [data-workspace-files-panel="true"], .modal, .dialog'
     )
   ) {
     return true;
@@ -8153,6 +8153,9 @@ export function TerminalModule({
             // 忽略异常
           }
         });
+        if (isUnmountedRef.current) {
+          return;
+        }
         setTerminals((prev) => {
           const next = new Map(prev);
           const inst = next.get(termId);
@@ -8307,18 +8310,25 @@ export function TerminalModule({
       }
     }
     if (!filePath) {
-      const defaultDir = await resolveRecordingDirectory(terminalRecordingDirectory, false);
-      const selected = await openDialog({
-        directory: false,
-        multiple: false,
-        defaultPath: defaultDir || undefined,
-        filters: [
-          { name: "Log & Recording Files", extensions: ["log", "txt", "jsonl", "cast"] },
-          { name: "All Files", extensions: ["*"] },
-        ],
-      });
-      if (typeof selected !== "string" || !selected) return;
-      filePath = selected;
+      try {
+        const defaultDir = await resolveRecordingDirectory(terminalRecordingDirectory, false);
+        const selected = await openDialog({
+          directory: false,
+          multiple: false,
+          defaultPath: defaultDir || undefined,
+          filters: [
+            { name: "Log & Recording Files", extensions: ["log", "txt", "jsonl", "cast"] },
+            { name: "All Files", extensions: ["*"] },
+          ],
+        });
+        if (typeof selected !== "string" || !selected) return;
+        filePath = selected;
+      } catch (error) {
+        toastRef.current?.error(
+          error instanceof Error ? error.message : String(error),
+        );
+        return;
+      }
     }
     setIsOpening(true);
     try {
@@ -11341,7 +11351,7 @@ export function TerminalModule({
       className={cn(
         "flex h-full",
         isSerialConsole ? "flex-row" : "flex-col",
-        isFullscreen && !isSplitPane && "fixed inset-0 z-50 bg-background",
+        isFullscreen && !isSplitPane && "fixed inset-0 z-[35] bg-background",
       )}
     >
       {isSerialConsole && serialSidebarCollapsed && (
@@ -12715,7 +12725,7 @@ export function TerminalModule({
               role="dialog"
               aria-modal="true"
               data-automation-dialog="true"
-              className="w-full max-w-[420px] space-y-4 glass-strong border border-border/60 rounded-2xl shadow-xl p-6 text-xs animate-in fade-in-0 zoom-in-95 duration-300"
+              className="w-full max-w-[420px] max-h-[calc(100vh-2rem)] flex flex-col gap-4 overflow-hidden glass-strong border border-border/60 rounded-2xl shadow-xl p-6 text-xs [overflow-wrap:anywhere] animate-in fade-in-0 zoom-in-95 duration-300"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && activeAutomationDialog.kind === "prompt") {
                   e.preventDefault();
@@ -12723,7 +12733,7 @@ export function TerminalModule({
                 }
               }}
             >
-              <div className="flex items-start gap-3.5 pr-4">
+              <div className="flex min-w-0 max-w-full items-start gap-3.5 pr-4">
                 <div className="shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
                   <HelpCircle className="h-5 w-5" />
                 </div>
@@ -12733,7 +12743,7 @@ export function TerminalModule({
                       {activeAutomationDialog.title}
                     </div>
                   )}
-                  <div className="text-sm text-muted-foreground whitespace-pre-wrap break-words leading-relaxed">
+                  <div className="max-h-[45vh] overflow-y-auto overflow-x-hidden text-sm text-muted-foreground whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">
                     {activeAutomationDialog.message}
                   </div>
                 </div>
@@ -12745,11 +12755,11 @@ export function TerminalModule({
                   type={activeAutomationDialog.secret ? "password" : "text"}
                   value={automationPromptValue}
                   onChange={(e) => setAutomationPromptValue(e.target.value)}
-                  className="h-9 text-sm"
+                  className="h-9 shrink-0 text-sm"
                 />
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex shrink-0 flex-wrap justify-end gap-2 pt-2">
                 {activeAutomationDialog.kind === "prompt" && (
                   <Button
                     type="button"

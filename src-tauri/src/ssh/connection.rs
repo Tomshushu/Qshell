@@ -2170,8 +2170,28 @@ impl<'a> ExecManager<'a> {
         &self,
         command: &str,
         timeout_secs: u64,
+        on_chunk: impl FnMut(&str),
+    ) -> SshResult<CommandOutput> {
+        self.execute_streaming_cancelable(command, timeout_secs, None, on_chunk)
+            .await
+    }
+
+    /// 带取消信号的流式命令执行，支持前端主动关闭日志流时立即终止远端 SSH channel。
+    pub async fn execute_streaming_cancelable(
+        &self,
+        command: &str,
+        timeout_secs: u64,
+        mut cancel_rx: Option<tokio::sync::watch::Receiver<bool>>,
         mut on_chunk: impl FnMut(&str),
     ) -> SshResult<CommandOutput> {
+        if cancel_rx.as_ref().is_some_and(|rx| *rx.borrow()) {
+            return Ok(CommandOutput {
+                stdout: String::new(),
+                stderr: String::new(),
+                exit_code: 0,
+            });
+        }
+
         timeout(
             Duration::from_secs(timeout_secs),
             async {
@@ -2193,13 +2213,35 @@ impl<'a> ExecManager<'a> {
                 let mut end_signaled = false;
 
                 loop {
-                    let next_msg = if end_signaled {
-                        // 兜底：短超时再读一次，捕获迟到的 ExitStatus
-                        tokio::time::timeout(Duration::from_millis(200), channel.wait())
-                            .await
-                            .unwrap_or_default() // 兜底窗口耗尽，正常结束
-                    } else {
-                        channel.wait().await
+                    if cancel_rx.as_ref().is_some_and(|rx| *rx.borrow()) {
+                        let _ = timeout(Duration::from_secs(2), channel.close()).await;
+                        exit_code = 0;
+                        break;
+                    }
+
+                    let next_msg = tokio::select! {
+                        msg = async {
+                            if end_signaled {
+                                // 兜底：短超时再读一次，捕获迟到的 ExitStatus
+                                tokio::time::timeout(Duration::from_millis(200), channel.wait())
+                                    .await
+                                    .unwrap_or_default() // 兜底窗口耗尽，正常结束
+                            } else {
+                                channel.wait().await
+                            }
+                        } => msg,
+                        _ = async {
+                            match cancel_rx.as_mut() {
+                                Some(rx) => {
+                                    let _ = rx.changed().await;
+                                }
+                                None => std::future::pending::<()>().await,
+                            }
+                        } => {
+                            let _ = timeout(Duration::from_secs(2), channel.close()).await;
+                            exit_code = 0;
+                            break;
+                        }
                     };
 
                     match next_msg {

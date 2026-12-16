@@ -793,7 +793,6 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
   })
 
   it('automatically closes history panel and jumps to home page when clearing all history', () => {
-    window.confirm = vi.fn().mockReturnValue(true)
     useAIStore.setState({
       isFloatingAssistantOpen: true,
       assistantSessions: [
@@ -826,6 +825,11 @@ describe('FloatingAIAssistant Component & Store Flow', () => {
     const clearAllBtn = screen.getByTestId('ai-clear-all-sessions-btn')
     act(() => {
       fireEvent.click(clearAllBtn)
+    })
+
+    const confirmBtn = screen.getByRole('button', { name: /^(确定|确认|Confirm)$/i })
+    act(() => {
+      fireEvent.click(confirmBtn)
     })
 
     expect(useAIStore.getState().assistantSessions.length).toBe(0)

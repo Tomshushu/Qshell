@@ -360,6 +360,26 @@ macro_rules! handshake_read {
     }};
 }
 
+macro_rules! handshake_ws_read {
+    ($ws_read:expr, $timeout:expr, $stop:expr, $sid:expr) => {{
+        let read_fut = tokio::time::timeout($timeout, read_ws_frame($ws_read));
+        let outcome = tokio::select! {
+            res = read_fut => res,
+            _ = $stop.changed() => {
+                cleanup_session($sid);
+                return;
+            }
+        };
+        match outcome {
+            Ok(Ok(Some((_opcode, payload)))) => payload,
+            _ => {
+                cleanup_session($sid);
+                return;
+            }
+        }
+    }};
+}
+
 pub async fn start_bridge(
     app_handle: Option<tauri::AppHandle>,
     host: String,
@@ -542,13 +562,11 @@ pub async fn start_bridge(
         }
 
         // 5. 接收前端回复的 12 字节版本号（RFB 003.008\n）
-        let client_banner = match read_ws_frame(&mut ws_read).await {
-            Ok(Some((_, p))) if p.len() >= 12 && p.starts_with(b"RFB ") => p,
-            _ => {
-                cleanup_session(&session_id_cleanup);
-                return;
-            }
-        };
+        let client_banner = handshake_ws_read!(&mut ws_read, connect_timeout, stop_rx, &session_id_cleanup);
+        if client_banner.len() < 12 || !client_banner.starts_with(b"RFB ") {
+            cleanup_session(&session_id_cleanup);
+            return;
+        }
 
         // 6. 将前端版本号发送给远端
         if remote.write_all(&client_banner[..12]).await.is_err() {
@@ -631,31 +649,35 @@ pub async fn start_bridge(
                 subtypes.push(u32::from_be_bytes(chunk.try_into().unwrap()));
             }
 
-            // 8.6 选定最优支持的子类型
+            // 8.6 选定已完整实现的 VeNCrypt 子类型（拒绝回退到未实现的 PLAIN 子类型导致 RFB 流失步）
             let chosen = if pwd_tls.is_some() {
                 if subtypes.contains(&VENCRYPT_SUBTYPE_TLS_VNC) {
-                    VENCRYPT_SUBTYPE_TLS_VNC
+                    Some(VENCRYPT_SUBTYPE_TLS_VNC)
                 } else if subtypes.contains(&VENCRYPT_SUBTYPE_X509_VNC) {
-                    VENCRYPT_SUBTYPE_X509_VNC
+                    Some(VENCRYPT_SUBTYPE_X509_VNC)
                 } else if subtypes.contains(&VENCRYPT_SUBTYPE_TLS_NONE) {
-                    VENCRYPT_SUBTYPE_TLS_NONE
+                    Some(VENCRYPT_SUBTYPE_TLS_NONE)
                 } else if subtypes.contains(&VENCRYPT_SUBTYPE_X509_NONE) {
-                    VENCRYPT_SUBTYPE_X509_NONE
+                    Some(VENCRYPT_SUBTYPE_X509_NONE)
                 } else {
-                    *subtypes.first().unwrap_or(&VENCRYPT_SUBTYPE_TLS_NONE)
+                    None
                 }
+            } else if subtypes.contains(&VENCRYPT_SUBTYPE_TLS_NONE) {
+                Some(VENCRYPT_SUBTYPE_TLS_NONE)
+            } else if subtypes.contains(&VENCRYPT_SUBTYPE_X509_NONE) {
+                Some(VENCRYPT_SUBTYPE_X509_NONE)
+            } else if subtypes.contains(&VENCRYPT_SUBTYPE_TLS_VNC) {
+                Some(VENCRYPT_SUBTYPE_TLS_VNC)
+            } else if subtypes.contains(&VENCRYPT_SUBTYPE_X509_VNC) {
+                Some(VENCRYPT_SUBTYPE_X509_VNC)
             } else {
-                if subtypes.contains(&VENCRYPT_SUBTYPE_TLS_NONE) {
-                    VENCRYPT_SUBTYPE_TLS_NONE
-                } else if subtypes.contains(&VENCRYPT_SUBTYPE_X509_NONE) {
-                    VENCRYPT_SUBTYPE_X509_NONE
-                } else if subtypes.contains(&VENCRYPT_SUBTYPE_TLS_VNC) {
-                    VENCRYPT_SUBTYPE_TLS_VNC
-                } else if subtypes.contains(&VENCRYPT_SUBTYPE_X509_VNC) {
-                    VENCRYPT_SUBTYPE_X509_VNC
-                } else {
-                    *subtypes.first().unwrap_or(&VENCRYPT_SUBTYPE_TLS_NONE)
-                }
+                None
+            };
+
+            let Some(chosen) = chosen else {
+                eprintln!("[VNC] 服务端 VeNCrypt 子类型均不受支持: {:?}", subtypes);
+                cleanup_session(&session_id_cleanup);
+                return;
             };
 
             // 8.7 发送选定的子类型 (4 字节大端序)
@@ -666,7 +688,8 @@ pub async fn start_bridge(
 
             // 8.8 读取子类型确认 (1 字节 ACK，1 为接受并即将启动 TLS 握手)
             let mut ack = [0u8; 1];
-            if remote.read_exact(&mut ack).await.is_err() || ack[0] != 1 {
+            handshake_read!(remote, &mut ack, connect_timeout, stop_rx, &session_id_cleanup);
+            if ack[0] != 1 {
                 eprintln!("[VNC] 服务端拒绝了 VeNCrypt 子类型 0x{:04x}", chosen);
                 cleanup_session(&session_id_cleanup);
                 return;
@@ -738,7 +761,7 @@ pub async fn start_bridge(
                     return;
                 }
                 // 读取前端选择确认
-                let _ = read_ws_frame(&mut ws_read).await;
+                let _ = handshake_ws_read!(&mut ws_read, connect_timeout, stop_rx, &session_id_cleanup);
                 // 向前端下发 SecurityResult
                 if write_ws_binary_frame(&mut ws_write, &sec_res)
                     .await
@@ -761,7 +784,7 @@ pub async fn start_bridge(
                     return;
                 }
                 // 读取前端选择类型
-                let _ = read_ws_frame(&mut ws_read).await;
+                let _ = handshake_ws_read!(&mut ws_read, connect_timeout, stop_rx, &session_id_cleanup);
                 // 向前端转发 16 字节挑战码
                 if write_ws_binary_frame(&mut ws_write, &challenge)
                     .await
@@ -771,13 +794,11 @@ pub async fn start_bridge(
                     return;
                 }
                 // 读取前端返回的 16 字节 DES 响应
-                let resp = match read_ws_frame(&mut ws_read).await {
-                    Ok(Some((_, p))) if p.len() == 16 => p,
-                    _ => {
-                        cleanup_session(&session_id_cleanup);
-                        return;
-                    }
-                };
+                let resp = handshake_ws_read!(&mut ws_read, connect_timeout, stop_rx, &session_id_cleanup);
+                if resp.len() != 16 {
+                    cleanup_session(&session_id_cleanup);
+                    return;
+                }
                 // 将加密结果写入 TLS 远端
                 if tls_stream.write_all(&resp).await.is_err() {
                     cleanup_session(&session_id_cleanup);
@@ -898,6 +919,17 @@ async fn run_relay_loop<R, W>(
 /// 停止指定的 VNC 桥接器
 pub fn stop_bridge(session_id: &str) {
     cleanup_session(session_id);
+}
+
+/// 停止全部活跃的 VNC 桥接器并清理凭据缓存（应用退出时调用）
+pub fn stop_all_bridges() {
+    let ids: Vec<String> = ACTIVE_BRIDGES
+        .lock()
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
+    for id in ids {
+        cleanup_session(&id);
+    }
 }
 
 fn cleanup_session(session_id: &str) {
@@ -1033,10 +1065,9 @@ async fn perform_ws_handshake(stream: &mut TcpStream, expected_token: &str) -> R
         if lower.starts_with("sec-websocket-key:") {
             ws_key = line.split_once(':').map(|(_, v)| v.trim().to_string());
         } else if lower.starts_with("host:") {
-            // 去掉可选的 ":port"，只接受本地回环地址
+            // 解析 Host 头（兼容 [::1]:port、127.0.0.1:port、localhost:port）
             let host = line.split_once(':').map(|(_, v)| v.trim()).unwrap_or("");
-            let host_part = host.rsplit_once(':').map(|(h, _)| h).unwrap_or(host);
-            host_is_loopback = matches!(host_part, "127.0.0.1" | "localhost" | "::1");
+            host_is_loopback = is_loopback_host_header(host);
         }
     }
 
@@ -1136,9 +1167,31 @@ async fn read_ws_frame<R: AsyncReadExt + Unpin>(
     Ok(Some((opcode, payload)))
 }
 
+fn is_loopback_host_header(raw_host: &str) -> bool {
+    let trimmed = raw_host.trim();
+    let host_part = if let Some(inner) = trimmed.strip_prefix('[') {
+        inner.split_once(']').map(|(h, _)| h).unwrap_or(inner)
+    } else if trimmed.matches(':').count() == 1 {
+        trimmed.split_once(':').map(|(h, _)| h).unwrap_or(trimmed)
+    } else {
+        trimmed
+    };
+    matches!(host_part.to_ascii_lowercase().as_str(), "127.0.0.1" | "localhost" | "::1")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loopback_host_header_accepts_ipv4_localhost_and_ipv6_brackets() {
+        assert!(is_loopback_host_header("127.0.0.1:12345"));
+        assert!(is_loopback_host_header("localhost:5900"));
+        assert!(is_loopback_host_header("[::1]:12345"));
+        assert!(is_loopback_host_header("::1"));
+        assert!(!is_loopback_host_header("evil.example.com:5900"));
+        assert!(!is_loopback_host_header("192.168.1.2:5900"));
+    }
 
     #[test]
     fn rfc6455_websocket_accept_matches_spec_vector() {

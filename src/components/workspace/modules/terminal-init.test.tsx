@@ -291,4 +291,116 @@ describe("TerminalModule initialization", () => {
       globalThis.requestAnimationFrame = originalRaf;
     }
   });
+
+  it("does not intercept Ctrl+A in capture phase when focus is inside [data-workspace-files-panel='true']", async () => {
+    vi.clearAllMocks();
+    const originalMatchMedia = window.matchMedia;
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    const originalRaf = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) =>
+      window.setTimeout(() => cb(Date.now()), 0)) as typeof requestAnimationFrame;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue({
+      fillRect: vi.fn(),
+      clearRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      scale: vi.fn(),
+      translate: vi.fn(),
+      beginPath: vi.fn(),
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      strokeRect: vi.fn(),
+      fillText: vi.fn(),
+      measureText: vi.fn(() => ({ width: 8 })),
+      createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      drawImage: vi.fn(),
+      setTransform: vi.fn(),
+      canvas: {},
+    }) as any;
+
+    useAppStore.setState({
+      servers: [
+        {
+          id: "ssh-1",
+          name: "Prod",
+          host: "10.0.0.1",
+          port: 22,
+          username: "ubuntu",
+          protocol: "ssh",
+          authType: "password",
+        } as any,
+      ],
+      tabs: [
+        {
+          id: "tab-ssh-1",
+          serverId: "ssh-1",
+          serverName: "Prod",
+          module: "terminal",
+          title: "Prod",
+        },
+      ],
+      activeTabId: "tab-ssh-1",
+    });
+
+    const bubbleSpy = vi.fn();
+    window.addEventListener("keydown", bubbleSpy);
+
+    try {
+      const { container } = render(
+        <I18nProvider>
+          <div>
+            <TerminalModule
+              serverId="ws:ssh-1:tab-ssh-1"
+              tabId="tab-ssh-1"
+              isActive={true}
+              isVisible={true}
+              isConnected={true}
+            />
+            <div data-workspace-files-panel="true">
+              <div data-testid="files-list-focus" tabIndex={0}>
+                Files Panel
+              </div>
+            </div>
+          </div>
+        </I18nProvider>,
+      );
+
+      await vi.waitFor(
+        () => {
+          expect(container.querySelector(".xterm")).toBeTruthy();
+        },
+        { timeout: 5000 },
+      );
+
+      const filesFocus = screen.getByTestId("files-list-focus");
+      filesFocus.focus();
+      expect(document.activeElement).toBe(filesFocus);
+
+      fireEvent.keyDown(filesFocus, { key: "a", code: "KeyA", ctrlKey: true });
+
+      // Terminal's capture-phase handler must let Ctrl+A bubble to window (for FilesModule)
+      // and must not steal focus back to xterm-helper-textarea.
+      expect(bubbleSpy).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(filesFocus);
+    } finally {
+      window.removeEventListener("keydown", bubbleSpy);
+      cleanup();
+      window.matchMedia = originalMatchMedia;
+      HTMLCanvasElement.prototype.getContext = originalGetContext;
+      globalThis.requestAnimationFrame = originalRaf;
+    }
+  });
 });

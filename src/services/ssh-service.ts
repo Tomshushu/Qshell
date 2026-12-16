@@ -2288,6 +2288,12 @@ export const sshService = {
     return backend.docker.logsStream(serverId, containerId, tail, since, requestId);
   },
 
+  /** 主动停止正在运行的容器日志跟随流 */
+  async dockerLogsStop(requestId: string): Promise<{ success: boolean }> {
+    if (!backend) throw new Error(NOT_AVAILABLE);
+    return backend.docker.logsStop(requestId);
+  },
+
   async dockerLogin(
     serverId: string,
     registry: string | undefined,

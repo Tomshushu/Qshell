@@ -2598,9 +2598,39 @@ struct UploadBatchOutcome {
     failures: Vec<TransferFailure>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TransferProgressWithMeta<'a> {
+    #[serde(flatten)]
+    base: &'a TransferProgress,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    server_id: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    local_path: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remote_path: Option<&'a str>,
+}
+
 /// 发送传输进度事件到前端
 fn send_progress(app: &AppHandle, progress: TransferProgress) {
     let _ = app.emit("transfer:progress", &progress);
+}
+
+/// 发送附带服务器与源/目标路径元数据的传输进度事件，供跨模块（工作台/SFTP）统一断点续传。
+fn send_progress_with_meta(
+    app: &AppHandle,
+    progress: TransferProgress,
+    server_id: Option<&str>,
+    local_path: Option<&str>,
+    remote_path: Option<&str>,
+) {
+    let payload = TransferProgressWithMeta {
+        base: &progress,
+        server_id,
+        local_path,
+        remote_path,
+    };
+    let _ = app.emit("transfer:progress", &payload);
 }
 
 /// 获取本地指定路径所在磁盘的可用空间（字节）
@@ -2915,7 +2945,7 @@ pub async fn files_download(
     // 提前注册传输任务并发送 preflight 事件，让前端立即创建传输记录
     let cancel_flag = register_transfer(&transfer_id);
     let _transfer_guard = TransferRegistrationGuard::new(&transfer_id);
-    send_progress(
+    send_progress_with_meta(
         &app,
         TransferProgress {
             transfer_id: transfer_id.clone(),
@@ -2929,6 +2959,9 @@ pub async fn files_download(
             tmp_path: None,
             error: None,
         },
+        Some(&server_id),
+        None,
+        Some(&target_remote_path),
     );
 
     // 弹出对话框选择保存位置
@@ -2967,7 +3000,7 @@ pub async fn files_download(
             Some(p) => std::path::Path::new(&p.to_string()).join(&file_name).to_string_lossy().to_string(),
             None => {
                 // 已发送 preflight 事件，需通知前端传输取消
-                send_progress(&app, TransferProgress {
+                send_progress_with_meta(&app, TransferProgress {
                     transfer_id: transfer_id.clone(),
                     r#type: "download".to_string(),
                     current: 0, total: 0,
@@ -2977,7 +3010,7 @@ pub async fn files_download(
                     total_type: Some("bytes".to_string()),
                     tmp_path: None,
                     error: Some("User canceled".to_string()),
-                });
+                }, Some(&server_id), None, Some(&target_remote_path));
                 unregister_transfer(&transfer_id);
                 return Ok(FileDownloadResult {
                     success: false,
@@ -3004,7 +3037,7 @@ pub async fn files_download(
             Some(p) => p.to_string(),
             None => {
                 // 已发送 preflight 事件，需通知前端传输取消
-                send_progress(&app, TransferProgress {
+                send_progress_with_meta(&app, TransferProgress {
                     transfer_id: transfer_id.clone(),
                     r#type: "download".to_string(),
                     current: 0, total: 0,
@@ -3014,7 +3047,7 @@ pub async fn files_download(
                     total_type: Some("bytes".to_string()),
                     tmp_path: None,
                     error: Some("User canceled".to_string()),
-                });
+                }, Some(&server_id), None, Some(&target_remote_path));
                 unregister_transfer(&transfer_id);
                 return Ok(FileDownloadResult {
                     success: false,
@@ -3050,7 +3083,7 @@ pub async fn files_download(
                         remote_size, needed, available
                     );
                     // 已发送 preflight 事件，需通知前端传输失败
-                    send_progress(&app, TransferProgress {
+                    send_progress_with_meta(&app, TransferProgress {
                         transfer_id: transfer_id.clone(),
                         r#type: "download".to_string(),
                         current: 0, total: 0,
@@ -3060,7 +3093,7 @@ pub async fn files_download(
                         total_type: Some("bytes".to_string()),
                         tmp_path: None,
                         error: Some(msg.clone()),
-                    });
+                    }, Some(&server_id), Some(&local_path), Some(&target_remote_path));
                     unregister_transfer(&transfer_id);
                     let server_label = resolve_server_audit_label(&server_id).await;
                     record_transfer_audit(
@@ -3111,7 +3144,7 @@ pub async fn files_download(
     let result = if is_remote_dir {
         // 文件夹下载：先发送一个携带顶层文件夹名的初始事件，让前端能绑定源/目标路径
         // 后续子文件进度事件的 file_name 是子文件名，但此时记录已存在，不会再查 pendingPathsRef
-        send_progress(
+        send_progress_with_meta(
             &app,
             TransferProgress {
                 transfer_id: transfer_id.clone(),
@@ -3125,6 +3158,9 @@ pub async fn files_download(
                 tmp_path: None,
                 error: None,
             },
+            Some(&server_id),
+            Some(&local_path),
+            Some(&target_remote_path),
         );
         // 递归下载目录
         let local_base = local_path.clone();
@@ -3179,7 +3215,7 @@ pub async fn files_download(
     } else {
         // 单文件下载：生成临时文件路径，仅在支持断点续传的后端（SFTP）下发 tmp_path
         let tmp_local_path = format!("{}.sw-dl-tmp-{}", local_path, uuid::Uuid::new_v4());
-        send_progress(
+        send_progress_with_meta(
             &app,
             TransferProgress {
                 transfer_id: transfer_id.clone(),
@@ -3193,6 +3229,9 @@ pub async fn files_download(
                 tmp_path: if supports_resume { Some(tmp_local_path.clone()) } else { None },
                 error: None,
             },
+            Some(&server_id),
+            Some(&local_path),
+            Some(&target_remote_path),
         );
         if let Some(ref fcfg) = ftp_cfg {
             let send_clone = send.clone();
@@ -4336,7 +4375,7 @@ pub async fn files_download_archive(
         .unwrap_or_else(|| format!("dl-archive-{}", uuid::Uuid::new_v4()));
 
     let send = |current: u64, total: u64, name: &str, phase: &str, done: Option<bool>| {
-        send_progress(
+        send_progress_with_meta(
             &app,
             TransferProgress {
                 transfer_id: transfer_id.clone(),
@@ -4351,10 +4390,13 @@ pub async fn files_download_archive(
                 tmp_path: None,
                 error: None,
             },
+            Some(&server_id),
+            None,
+            Some(&remote_path),
         );
     };
     let send_fail = |name: &str, err_msg: &str| {
-        send_progress(
+        send_progress_with_meta(
             &app,
             TransferProgress {
                 transfer_id: transfer_id.clone(),
@@ -4368,6 +4410,9 @@ pub async fn files_download_archive(
                 tmp_path: None,
                 error: Some(err_msg.to_string()),
             },
+            Some(&server_id),
+            None,
+            Some(&remote_path),
         );
     };
 
@@ -4824,7 +4869,7 @@ pub async fn files_upload(
         } else {
             None
         };
-        send_progress(
+        send_progress_with_meta(
             &app,
             TransferProgress {
                 transfer_id: transfer_id.clone(),
@@ -4838,6 +4883,9 @@ pub async fn files_upload(
                 tmp_path: tmp_opt.clone(),
                 error: None,
             },
+            Some(&server_id),
+            Some(&file_paths[0]),
+            Some(&remote_path),
         );
         tmp_opt
     } else {
@@ -4856,7 +4904,7 @@ pub async fn files_upload(
                 "Insufficient remote disk space: required ~{} bytes ({} with 5% margin), available {} bytes",
                 needed, required, available
             );
-            send_progress(&app, TransferProgress {
+            send_progress_with_meta(&app, TransferProgress {
                 transfer_id: transfer_id.clone(),
                 r#type: "upload".to_string(),
                 current: 0,
@@ -4867,7 +4915,7 @@ pub async fn files_upload(
                 total_type: None,
                 tmp_path: None,
                 error: Some(msg.clone()),
-            });
+            }, Some(&server_id), None, Some(&target_remote_dir));
             unregister_transfer(&transfer_id);
             let server_label = resolve_server_audit_label(&server_id).await;
             record_transfer_audit(
@@ -5126,7 +5174,7 @@ pub async fn files_upload_from_paths(
         } else {
             None
         };
-        send_progress(
+        send_progress_with_meta(
             &app,
             TransferProgress {
                 transfer_id: transfer_id.clone(),
@@ -5140,6 +5188,9 @@ pub async fn files_upload_from_paths(
                 tmp_path: tmp_opt.clone(),
                 error: None,
             },
+            Some(&server_id),
+            Some(&local_paths[0]),
+            Some(&remote_path),
         );
         tmp_opt
     } else {
@@ -5154,7 +5205,7 @@ pub async fn files_upload_from_paths(
         } else {
             format!("{} file(s)", local_paths.len())
         };
-        send_progress(
+        send_progress_with_meta(
             &app,
             TransferProgress {
                 transfer_id: transfer_id.clone(),
@@ -5168,6 +5219,9 @@ pub async fn files_upload_from_paths(
                 tmp_path: None,
                 error: None,
             },
+            Some(&server_id),
+            local_paths.first().map(|s| s.as_str()),
+            Some(&target_remote_dir),
         );
         None
     };
@@ -5176,7 +5230,7 @@ pub async fn files_upload_from_paths(
     // 无写入权限或目录不存在时立即返回明确错误，避免静默上传到错误位置（如用户目录）。
     if is_scp {
         if let Err(e) = crate::ssh::manager::SshManager::global().get_connection(&server_id) {
-            send_progress(&app, TransferProgress {
+            send_progress_with_meta(&app, TransferProgress {
                 transfer_id: transfer_id.clone(),
                 r#type: "upload".to_string(),
                 current: 0,
@@ -5187,7 +5241,7 @@ pub async fn files_upload_from_paths(
                 total_type: None,
                 tmp_path: None,
                 error: Some(format!("Connection not found: {}", e)),
-            });
+            }, Some(&server_id), local_paths.first().map(|s| s.as_str()), Some(&target_remote_dir));
             return Ok(FileUploadResult { success: false, error: Some(e.to_string()), results: Vec::new() });
         }
         if !is_windows {
@@ -5286,7 +5340,7 @@ pub async fn files_upload_from_paths(
         let target_dir_bytes = crate::ssh::sftp_encoding::encode_sftp_path(&server_id, &target_remote_dir).await;
         if probe_sftp.metadata_bytes(&target_dir_bytes).await.is_err() {
             let msg = format!("Target directory does not exist: '{}'", target_remote_dir);
-            send_progress(&app, TransferProgress {
+            send_progress_with_meta(&app, TransferProgress {
                 transfer_id: transfer_id.clone(),
                 r#type: "upload".to_string(),
                 current: 0,
@@ -5297,7 +5351,7 @@ pub async fn files_upload_from_paths(
                 total_type: None,
                 tmp_path: None,
                 error: Some(msg.clone()),
-            });
+            }, Some(&server_id), None, Some(&target_remote_dir));
             return Ok(FileUploadResult { success: false, error: Some(msg), results: Vec::new() });
         }
         // 写权限探测：创建临时文件再删除
@@ -6754,7 +6808,7 @@ pub async fn files_resume_upload(
                 ),
             };
         if need_reset_progress {
-            send_progress(
+            send_progress_with_meta(
                 &app,
                 TransferProgress {
                     transfer_id: transfer_id.clone(),
@@ -6768,6 +6822,9 @@ pub async fn files_resume_upload(
                     tmp_path: Some(effective_tmp_path.clone()),
                     error: None,
                 },
+                Some(&server_id),
+                Some(&local_path),
+                Some(&ftp_remote_path),
             );
         }
         let result = crate::ftp::ftp_upload_file(
@@ -6910,7 +6967,7 @@ pub async fn files_resume_upload(
     // 降级场景：发送携带新 tmpPath 和 phase=tmpLost 的初始事件
     // 前端据此：1) 更新 tmpPath（用于下次续传）2) 重置 current=0 3) 显示 toast 提示用户
     if need_reset_progress {
-        send_progress(
+        send_progress_with_meta(
             &app,
             TransferProgress {
                 transfer_id: transfer_id.clone(),
@@ -6924,6 +6981,9 @@ pub async fn files_resume_upload(
                 tmp_path: Some(effective_tmp_path.clone()),
                 error: None,
             },
+            Some(&server_id),
+            Some(&local_path),
+            Some(&remote_path),
         );
     }
 
@@ -7140,7 +7200,7 @@ pub async fn files_resume_download(
     // 降级场景：发送携带新 tmpPath 和 phase=tmpLost 的初始事件
     // 前端据此：1) 更新 tmpPath（用于下次续传）2) 重置 current=0 3) 显示 toast 提示用户
     if need_reset_progress {
-        send_progress(
+        send_progress_with_meta(
             &app,
             TransferProgress {
                 transfer_id: transfer_id.clone(),
@@ -7154,6 +7214,9 @@ pub async fn files_resume_download(
                 tmp_path: Some(effective_tmp_path.clone()),
                 error: None,
             },
+            Some(&server_id),
+            Some(&local_path),
+            Some(&remote_path),
         );
     }
 

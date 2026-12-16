@@ -88,6 +88,9 @@ import {
   HOST_GROUP_ID,
   buildGroupPathMap,
   resolveServerGroupDisplay,
+  loadSavedSelectedGroupId,
+  saveSelectedGroupId,
+  resolveRestoredSelectedGroupId,
   type ServerGroupDisplay,
 } from '@/lib/server-groups'
 import { GroupTreePicker } from '@/components/ui/group-tree-picker'
@@ -170,6 +173,7 @@ export function Dashboard() {
   const deleteServer = useAppStore(s => s.deleteServer)
   const deleteServers = useAppStore(s => s.deleteServers)
   const serverGroups = useAppStore(s => s.serverGroups)
+  const serverGroupsLoaded = useAppStore(s => s.serverGroupsLoaded)
   const tags = useAppStore(s => s.tags)
   const trashCount = useAppStore(s => s.trashCount)
   const setTrashCount = useAppStore(s => s.setTrashCount)
@@ -177,8 +181,19 @@ export function Dashboard() {
   // 侧边栏宽度：持久化偏好（重启后恢复）
   const savedSidebarWidth = useAppStore(s => s.sidebarWidth)
   const setSidebarWidth = useAppStore(s => s.setSidebarWidth)
-  /** 侧边栏过滤（null = 全部；'favorites' = 我的收藏；'recent' = 最近连接；否则为分组 id，含子孙；未分组服务器归入「服务器」），互不组合、单选生效 */
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)
+  /** 侧边栏过滤（null = 全部；'favorites' = 我的收藏；'recent' = 最近连接；否则为分组 id，含子孙；未分组服务器归入「服务器」），互不组合、单选生效；自动持久化恢复上次退出时的分组 */
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(() => loadSavedSelectedGroupId())
+
+  useEffect(() => {
+    saveSelectedGroupId(selectedGroupId)
+  }, [selectedGroupId])
+
+  useEffect(() => {
+    const resolved = resolveRestoredSelectedGroupId(selectedGroupId, serverGroups, serverGroupsLoaded)
+    if (resolved !== selectedGroupId) {
+      setSelectedGroupId(resolved)
+    }
+  }, [selectedGroupId, serverGroups, serverGroupsLoaded])
   const [tagFilter, setTagFilter] = useState<string | null>(null)
   const [deviceTypeFilter, setDeviceTypeFilter] = useState<string | null>(null)
   const [showAddDialog, setShowAddDialog] = useState(false)
@@ -822,11 +837,11 @@ export function Dashboard() {
             </div>
 
             {/* 右侧工具组 */}
-            <div className="flex items-center gap-2.5 ml-auto">
+            <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
               {showToolbar && (
                 <>
                   {/* 搜索框 (含 KBD 快捷键提示) */}
-                  <div className="relative w-52">
+                  <div className="relative w-44 sm:w-52">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/70" />
                     <Input
                       ref={searchInputRef}
@@ -860,7 +875,7 @@ export function Dashboard() {
                       <button
                         type="button"
                         onClick={() => { setTagFilter(null); setDeviceTypeFilter(null) }}
-                        className="h-8 rounded-lg px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                        className="h-8 rounded-lg px-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
                         title={t('dashboard_filter_all')}
                       >
                         <X className="h-3.5 w-3.5" />
@@ -985,7 +1000,10 @@ export function Dashboard() {
                 <ContextMenuTrigger asChild>
                   <div
                     ref={listAreaRef}
-                    className="flex-1 flex flex-col min-h-0"
+                    className={cn(
+                      'flex-1 flex flex-col min-h-0',
+                      viewMode === 'card' && 'overflow-y-auto pr-0.5',
+                    )}
                     onMouseDown={handleMarqueeMouseDown}
                     onClick={(e) => {
                       // 忽略通过 React Portal 冒泡上来的右键菜单/弹窗点击，避免右键触发批量编辑等操作时立即清空选中集合
@@ -1648,7 +1666,8 @@ const ServerListView = memo(function ServerListView({ servers, groupDisplayByGro
 
   return (
     <Card className="flex-1 flex flex-col min-h-0">
-      <CardContent className="p-0 flex flex-col flex-1 min-h-0">
+      <CardContent className="p-0 flex flex-col flex-1 min-h-0 overflow-x-auto">
+        <div className="flex flex-col flex-1 min-h-0 min-w-[680px]">
         <div className={`grid ${gridTemplate} gap-2 px-4 py-2.5 text-xs text-muted-foreground font-medium border-b bg-muted/30`}>
           <span></span>
           <span>{t('dash_th_name')}</span>
@@ -1804,6 +1823,7 @@ const ServerListView = memo(function ServerListView({ servers, groupDisplayByGro
               )
             })}
           </div>
+        </div>
         </div>
       </CardContent>
     </Card>

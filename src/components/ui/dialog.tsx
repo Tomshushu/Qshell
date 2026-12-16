@@ -66,7 +66,7 @@ const DialogContent = React.forwardRef<
   return (
   <DialogPortal>
     {showOverlay && (
-      <DialogOverlay style={layerZIndex !== undefined ? { zIndex: layerZIndex } : undefined} />
+      <DialogOverlay style={layerZIndex !== undefined ? { zIndex: Math.max(1, layerZIndex - 1) } : undefined} />
     )}
     {/* 外层定位容器：让猫耳能浮到弹框上方而不被 overflow:hidden 裁切 */}
     <div
@@ -123,7 +123,7 @@ const DialogContent = React.forwardRef<
         className={cn(
           // overflow-y-auto：内容超高时的全局滚动兜底，防止文字被弹框边缘裁切。
           // 自管理布局的弹框（p-0 + 内部滚动区）传入 overflow-hidden 即可覆盖此默认值
-          "relative grid w-[calc(100vw-2rem)] min-w-0 max-w-lg max-h-[calc(100vh-2.5rem)] overflow-y-auto gap-4 border border-border/60 glass-strong rounded-2xl p-6 shadow-xl duration-300 [overflow-wrap:anywhere] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+          "relative grid grid-cols-[minmax(0,1fr)] w-[calc(100vw-2rem)] min-w-0 max-w-lg max-h-[calc(100vh-2.5rem)] overflow-y-auto gap-4 border border-border/60 glass-strong rounded-2xl p-6 shadow-xl duration-300 [overflow-wrap:anywhere] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
           isAnime && "anime-dialog-content border-pink-300/60 dark:border-pink-500/40",
           className
         )}

@@ -574,12 +574,16 @@ function SidebarQuickSelect({
   const wrapRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openedByClickRef = useRef(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
   // 仅取消关闭定时器，不重新计算位置 —— panel.mouseenter 用这个，
   // 避免鼠标在 wrap / panel 不同位置来回时弹框位置反复跳变
   const cancelClose = () => {
-    if (closeTimer.current) clearTimeout(closeTimer.current);
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
   };
 
   // 仅在 wrap 首次进入（open=false）时计算位置并打开；
@@ -591,10 +595,7 @@ function SidebarQuickSelect({
       const r = wrapRef.current.getBoundingClientRect();
       const w = 200;
       const left = Math.min(r.right + 8, window.innerWidth - w - 8);
-      // 预估高度需与实际渲染高度一致，避免 clamp 二次调整导致位置跳变：
-      // 单项高度约 32px（py-1.5 + text-xs + gap-0.5），上限 440px（小于设置弹框 620px）
       const estH = Math.min(440, items.length * 32 + 8);
-      // 限制在最近的 [role="dialog"] 祖先（设置弹框）内，避免弹框底部超出设置弹框下边缘
       const dialogEl = wrapRef.current.closest(
         '[role="dialog"]',
       ) as HTMLElement | null;
@@ -606,9 +607,25 @@ function SidebarQuickSelect({
     }
     setOpen(true);
   };
+  const handleButtonClick = () => {
+    cancelClose();
+    if (!open) {
+      openedByClickRef.current = true;
+      openPanel();
+    } else if (!openedByClickRef.current) {
+      // 鼠标悬停已自动打开时，首次点击按钮改为锁定展开而非立刻切换关闭
+      openedByClickRef.current = true;
+    } else {
+      openedByClickRef.current = false;
+      setOpen(false);
+    }
+  };
   const scheduleClose = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => setOpen(false), 120);
+    closeTimer.current = setTimeout(() => {
+      openedByClickRef.current = false;
+      setOpen(false);
+    }, 120);
   };
 
   // Radix Dialog 会为 portal 子元素设 inert/pointer-events:none，需清除以恢复交互
@@ -652,16 +669,32 @@ function SidebarQuickSelect({
     <div
       ref={wrapRef}
       className="relative"
-      onMouseEnter={openPanel}
+      onMouseEnter={() => {
+        if (!open) openedByClickRef.current = false;
+        openPanel();
+      }}
       onMouseLeave={scheduleClose}
     >
       <button
         type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={handleButtonClick}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) {
+            e.stopPropagation();
+            openedByClickRef.current = false;
+            setOpen(false);
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            openPanel();
+          }
+        }}
         className={cn(
           "w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-xs text-left transition-colors cursor-pointer",
           open
-            ? "bg-accent/60 text-foreground font-semibold"
-            : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+            ? "bg-accent text-accent-foreground font-semibold"
+            : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
         )}
       >
         <span className="flex-shrink-0 flex items-center justify-center h-3.5 w-3.5">
@@ -712,12 +745,12 @@ function SidebarQuickSelect({
                       "flex items-center gap-2 px-2.5 py-1.5 rounded-md text-left text-xs transition-colors",
                       sel
                         ? "font-medium text-foreground"
-                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                     )}
                   >
                     <span className="truncate flex-1">{it.label}</span>
                     {sel && (
-                      <Check className="h-3.5 w-3.5 text-green-600 flex-shrink-0" />
+                      <Check className="h-3.5 w-3.5 text-primary flex-shrink-0" />
                     )}
                   </button>
                 );
@@ -1409,7 +1442,7 @@ function SettingsPanel({
             <button
               type="button"
               onClick={() => void openExternalUrl("https://github.com/Tomshushu/Qshell#readme")}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-md text-xs text-muted-foreground hover:bg-accent/40 hover:text-foreground transition-colors text-left shrink-0 cursor-pointer"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-md text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors text-left shrink-0 cursor-pointer"
               title={t("sidebar_doc")}
             >
               <ExternalLink className="h-3.5 w-3.5 flex-shrink-0" />
@@ -1418,7 +1451,7 @@ function SettingsPanel({
             <button
               type="button"
               onClick={() => void openExternalUrl("https://github.com/Tomshushu/Qshell/issues")}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-md text-xs text-muted-foreground hover:bg-accent/40 hover:text-foreground transition-colors text-left shrink-0 cursor-pointer"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-md text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors text-left shrink-0 cursor-pointer"
               title={t("sidebar_bug")}
             >
               <ExternalLink className="h-3.5 w-3.5 flex-shrink-0" />
@@ -1440,7 +1473,7 @@ function SettingsPanel({
           表现为进入终端设置时自动重连开关"从开滑到关"的假翻转（store 数据其实从未变过）。 */}
       <div
         key={subTab}
-        className="flex-grow overflow-y-auto p-8 bg-slate-100 dark:bg-zinc-950"
+        className="flex-grow overflow-y-auto p-6 sm:p-8 bg-muted/35"
       >
         {subTab === "general" ? (
           <div className="w-full max-w-4xl mx-auto space-y-4">

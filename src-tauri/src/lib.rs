@@ -557,6 +557,7 @@ pub fn run() {
             commands::docker::docker_image_transfer_cancel,
             commands::docker::docker_compose_action_stream,
             commands::docker::docker_logs_stream,
+            commands::docker::docker_logs_stop,
             commands::docker::docker_container_file_list,
             commands::docker::docker_cp_from_container,
             commands::docker::docker_cp_to_container,
@@ -705,6 +706,7 @@ pub fn run() {
                 });
                 crate::serial::close_all_sessions();
                 crate::local_shell::close_all_sessions();
+                crate::vnc::stop_all_bridges();
                 crate::commands::recording::close_all_recordings();
             }
         });

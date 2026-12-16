@@ -164,6 +164,9 @@ export function VncViewerModule({
   const isUserDisconnectRef = useRef<boolean>(false)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const reconnectAttemptRef = useRef(0)
+  const isMountedRef = useRef(true)
+  const sessionEpochRef = useRef(0)
 
   const cancelAutoReconnect = useCallback(() => {
     if (reconnectTimerRef.current) {
@@ -174,8 +177,11 @@ export function VncViewerModule({
       clearInterval(countdownTimerRef.current)
       countdownTimerRef.current = null
     }
-    setReconnectCountdown(null)
-    setReconnectAttempt(0)
+    reconnectAttemptRef.current = 0
+    if (isMountedRef.current) {
+      setReconnectCountdown(null)
+      setReconnectAttempt(0)
+    }
   }, [])
 
   const cleanupSession = useCallback(async () => {
@@ -203,43 +209,48 @@ export function VncViewerModule({
   const startVncSessionRef = useRef<((isAutoRetry?: boolean) => Promise<void>) | null>(null)
 
   const scheduleAutoReconnect = useCallback(() => {
-    if (reconnectTimerRef.current || isUserDisconnectRef.current) return
-    setReconnectAttempt((prev) => {
-      const nextAttempt = prev + 1
-      if (nextAttempt > 5) {
-        cancelAutoReconnect()
-        return 0
+    if (!isMountedRef.current || reconnectTimerRef.current || isUserDisconnectRef.current) return
+    const nextAttempt = reconnectAttemptRef.current + 1
+    if (nextAttempt > 5) {
+      cancelAutoReconnect()
+      return
+    }
+    reconnectAttemptRef.current = nextAttempt
+    setReconnectAttempt(nextAttempt)
+
+    const delaySeconds = nextAttempt === 1 ? 2 : nextAttempt === 2 ? 3 : nextAttempt === 3 ? 5 : 8
+    let remaining = delaySeconds
+    setReconnectCountdown(remaining)
+
+    if (countdownTimerRef.current) clearInterval(countdownTimerRef.current)
+    countdownTimerRef.current = setInterval(() => {
+      if (!isMountedRef.current) {
+        if (countdownTimerRef.current) clearInterval(countdownTimerRef.current)
+        countdownTimerRef.current = null
+        return
       }
-      const delaySeconds = nextAttempt === 1 ? 2 : nextAttempt === 2 ? 3 : nextAttempt === 3 ? 5 : 8
-      let remaining = delaySeconds
-      setReconnectCountdown(remaining)
+      remaining -= 1
+      if (remaining <= 0) {
+        if (countdownTimerRef.current) clearInterval(countdownTimerRef.current)
+        countdownTimerRef.current = null
+        setReconnectCountdown(null)
+      } else {
+        setReconnectCountdown(remaining)
+      }
+    }, 1000)
 
-      if (countdownTimerRef.current) clearInterval(countdownTimerRef.current)
-      countdownTimerRef.current = setInterval(() => {
-        remaining -= 1
-        if (remaining <= 0) {
-          if (countdownTimerRef.current) clearInterval(countdownTimerRef.current)
-          countdownTimerRef.current = null
-          setReconnectCountdown(null)
-        } else {
-          setReconnectCountdown(remaining)
-        }
-      }, 1000)
-
-      reconnectTimerRef.current = setTimeout(() => {
-        reconnectTimerRef.current = null
-        void startVncSessionRef.current?.(true)
-      }, delaySeconds * 1000)
-
-      return nextAttempt
-    })
+    reconnectTimerRef.current = setTimeout(() => {
+      reconnectTimerRef.current = null
+      if (!isMountedRef.current) return
+      void startVncSessionRef.current?.(true)
+    }, delaySeconds * 1000)
   }, [cancelAutoReconnect])
 
   const startVncSession = useCallback(async (isAutoRetry = false) => {
-    if (!backend?.vnc) return
+    if (!isMountedRef.current || !backend?.vnc) return
     if (!canvasRef.current) {
       setTimeout(() => {
-        if (canvasRef.current) {
+        if (isMountedRef.current && canvasRef.current) {
           void startVncSession(isAutoRetry)
         }
       }, 100)
@@ -247,6 +258,7 @@ export function VncViewerModule({
     }
     if (isStartingRef.current) return
     isStartingRef.current = true
+    const epoch = ++sessionEpochRef.current
 
     if (!isAutoRetry) {
       cancelAutoReconnect()
@@ -254,6 +266,7 @@ export function VncViewerModule({
 
     try {
       await cleanupSession()
+      if (!isMountedRef.current || sessionEpochRef.current !== epoch) return
 
       setErrorMsg(null)
       setStatus('connecting')
@@ -262,6 +275,14 @@ export function VncViewerModule({
         serverId,
         vncPort: vncPort > 0 ? vncPort : 5900,
       })
+
+      // 异步启动完成前组件若已卸载或重入，必须立刻回收已建后端会话，禁止继续挂在 canvas 上或进入重连
+      if (!isMountedRef.current || sessionEpochRef.current !== epoch || !canvasRef.current) {
+        if (res?.success && res.session?.sessionId) {
+          void backend.vnc.stopSession(res.session.sessionId).catch(() => {})
+        }
+        return
+      }
 
       if (!res?.success || !res.session) {
         setStatus('error')
@@ -338,6 +359,7 @@ export function VncViewerModule({
       rfbRef.current = client
       client.connect(wsUrl)
     } catch (err) {
+      if (!isMountedRef.current || sessionEpochRef.current !== epoch) return
       setStatus('error')
       setErrorMsg(err instanceof Error ? err.message : String(err))
       if (!isUserDisconnectRef.current && hasAutoStartedRef.current) {
@@ -603,7 +625,10 @@ export function VncViewerModule({
 
   // 组件卸载时清理本地 WebSocket 桥接会话与重连定时器
   useEffect(() => {
+    isMountedRef.current = true
     return () => {
+      isMountedRef.current = false
+      sessionEpochRef.current += 1
       cancelAutoReconnect()
       void cleanupSession()
     }

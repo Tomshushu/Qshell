@@ -2050,9 +2050,9 @@ export function ServerFormDialog({
       <Dialog open={open} onOpenChange={(v) => { if (!v) onClose() }}>
         <DialogContent className="max-w-[880px] w-[min(880px,calc(100vw-2rem))] h-[min(680px,calc(100vh-2rem))] flex flex-col p-0 gap-0 overflow-hidden border border-border/60 glass-strong shadow-2xl dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_24px_48px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/5 rounded-2xl">
           {/* 顶部标题栏 */}
-          <DialogHeader className="px-5 py-3 border-b border-border/60 flex-shrink-0 bg-muted/20 flex flex-row items-center justify-between">
-            <div className="flex min-w-0 items-center gap-3">
-              <DialogTitle className="text-sm font-semibold text-foreground whitespace-nowrap">
+          <DialogHeader className="px-5 py-3 pr-10 border-b border-border/60 flex-shrink-0 bg-muted/20 flex flex-row items-center justify-between min-w-0">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <DialogTitle className="text-sm font-semibold text-foreground truncate min-w-0">
                 {isEditMode ? `${name || t('srv_ext_server')} - ${t('srv_ext_edit')}` : t('srv_ext_new_connection')}
               </DialogTitle>
               <SelectPopover
@@ -2070,9 +2070,9 @@ export function ServerFormDialog({
 
           {/* 错误提示栏 */}
           {(validationError || error) && (
-            <div className="px-5 py-1.5 bg-destructive/10 border-b border-destructive/20 text-destructive text-xs font-medium flex items-center gap-2 shrink-0">
-              <Shield className="h-3.5 w-3.5 shrink-0" />
-              <span>{validationError || error}</span>
+            <div className="px-5 py-1.5 max-h-24 overflow-y-auto bg-destructive/10 border-b border-destructive/20 text-destructive text-xs font-medium flex items-start gap-2 shrink-0">
+              <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{validationError || error}</span>
             </div>
           )}
 

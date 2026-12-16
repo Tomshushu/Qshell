@@ -58,6 +58,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { SelectPopover } from '@/components/ui/select-popover'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { QshellLoader } from '@/components/ui/qshell-loader'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useToast } from '@/components/ui/toast'
@@ -1213,6 +1214,7 @@ export function FloatingAIAssistant() {
     isMascotMinimized,
     mascotPeekY,
     setMascotMinimized,
+    fetchModelsForConfig,
   } = useAIStore()
 
   // 危险模式由用户手动开启/关闭，时间与会话变化都不会让它失效
@@ -1247,8 +1249,8 @@ export function FloatingAIAssistant() {
     if ((customModelsMap[activeProvider.provider] || []).length > 0) return
     if (silentModelFetchAttemptedRef.current.has(activeProvider.provider)) return
     silentModelFetchAttemptedRef.current.add(activeProvider.provider)
-    void fetchModels().catch(() => {})
-  }, [isAiWindowOpen, activeProvider, isAiConfigured, customModelsMap, fetchModels])
+    void fetchModelsForConfig(activeProvider).catch(() => {})
+  }, [isAiWindowOpen, activeProvider, isAiConfigured, customModelsMap, fetchModelsForConfig])
 
   // 终端场景配色联动：处于终端模块时，小助手窗口配色无缝跟随终端右键菜单；处于其他界面时保持原有设计
   const activeTabId = useAppStore((s) => s.activeTabId)
@@ -1331,7 +1333,7 @@ export function FloatingAIAssistant() {
     if (!isInTerminal) {
       return {
         isTerminalMode: false,
-        dialogContainer: 'bg-background/97 backdrop-blur-2xl border border-border/60 shadow-[0_0_0_1px_rgba(56,189,248,0.30),0_18px_48px_-12px_rgba(15,23,42,0.32),0_0_30px_-10px_rgba(56,189,248,0.40)] dark:shadow-[0_0_0_1px_rgba(56,189,248,0.38),0_20px_55px_-12px_rgba(0,0,0,0.85),0_0_34px_-10px_rgba(56,189,248,0.45)] text-foreground',
+        dialogContainer: 'bg-background/97 backdrop-blur-2xl border border-primary/25 ring-1 ring-primary/15 shadow-[0_18px_48px_-12px_rgba(0,0,0,0.32)] dark:shadow-[0_20px_55px_-12px_rgba(0,0,0,0.85)] text-foreground',
         header: 'border-b border-border/50 bg-background/40 text-foreground',
         headerBtn: 'hover:bg-muted/70 text-muted-foreground hover:text-foreground active:scale-95 transition-colors',
         copilotBadge: 'bg-primary/10 text-primary border border-primary/15 font-medium',
@@ -1453,6 +1455,7 @@ export function FloatingAIAssistant() {
     direction: 'se',
   })
   const [showHistoryPanel, setShowHistoryPanel] = useState(false)
+  const [clearHistoryConfirmOpen, setClearHistoryConfirmOpen] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
   const isChatUserScrolledUpRef = useRef<boolean>(false)
@@ -2673,11 +2676,7 @@ export function FloatingAIAssistant() {
                       variant="ghost"
                       data-testid="ai-clear-all-sessions-btn"
                       onClick={() => {
-                        if (window.confirm(t('ai_clear_history_confirm'))) {
-                          clearScopeSessions()
-                          setShowHistoryPanel(false)
-                          playSound(SoundType.Click)
-                        }
+                        setClearHistoryConfirmOpen(true)
                       }}
                       className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1 rounded-md cursor-pointer"
                     >
@@ -3419,6 +3418,22 @@ export function FloatingAIAssistant() {
           onInsertToTerminal={handleInsertToTerminal}
         />
       )}
+
+      <ConfirmDialog
+        open={clearHistoryConfirmOpen}
+        title={t('ai_clear_history')}
+        description={t('ai_clear_history_confirm')}
+        confirmLabel={t('common_confirm')}
+        cancelLabel={t('common_cancel')}
+        variant="destructive"
+        onConfirm={() => {
+          setClearHistoryConfirmOpen(false)
+          clearScopeSessions()
+          setShowHistoryPanel(false)
+          playSound(SoundType.Click)
+        }}
+        onCancel={() => setClearHistoryConfirmOpen(false)}
+      />
     </>
   )
 }

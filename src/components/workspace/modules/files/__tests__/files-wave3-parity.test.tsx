@@ -43,6 +43,9 @@ const {
       eof: false,
     })),
     renameFile: vi.fn(async () => ({ exitCode: 0 })),
+    deleteFile: vi.fn(async () => ({ exitCode: 0, stderr: '' })),
+    setPermissions: vi.fn(async () => ({ exitCode: 0, stderr: '' })),
+    chownFile: vi.fn(async () => ({ exitCode: 0, stderr: '' })),
     startExternalEdit: vi.fn(async () => ({
       sessionId: 'ext-1',
       localPath: '/tmp/ext-file',
@@ -113,6 +116,8 @@ vi.mock('@/components/ui/universal-file-viewer', () => ({
   UniversalFileViewer: (props: {
     fileName: string
     initialMode?: string
+    mode?: string
+    hideModeSwitcher?: boolean
     totalSize?: number
     onLoadRange?: (offset: number, len: number) => Promise<Uint8Array>
   }) => {
@@ -126,6 +131,8 @@ vi.mock('@/components/ui/universal-file-viewer', () => ({
         data-testid="mock-universal-viewer"
         data-filename={props.fileName}
         data-mode={props.initialMode}
+        data-active-mode={props.mode ?? ''}
+        data-hidemodeswitcher={props.hideModeSwitcher ? 'true' : 'false'}
         data-totalsize={props.totalSize ?? ''}
       />
     )
@@ -747,5 +754,135 @@ describe('Wave 3 Phase 2 Track C1: Workspace Files Parity', () => {
     await waitFor(() => {
       expect(screen.getByText('access.log')).toBeTruthy()
     })
+  })
+
+  it('FilesModule uses unified SftpDeleteDialog for multi-delete and SftpPermissionsDialog for chmod/chown', async () => {
+    render(<FilesModule serverId="srv-1" isConnected isActive />)
+    await waitFor(() => {
+      expect(screen.getByText('alpha.txt')).toBeTruthy()
+      expect(screen.getByText('beta.txt')).toBeTruthy()
+    })
+
+    const alphaRow = screen.getByText('alpha.txt').closest('tr') as HTMLElement
+    const betaRow = screen.getByText('beta.txt').closest('tr') as HTMLElement
+
+    // Multi-select alpha.txt and beta.txt, then open context menu -> Delete
+    fireEvent.mouseDown(alphaRow, { button: 0 })
+    fireEvent.mouseDown(betaRow, { button: 0, ctrlKey: true })
+    fireEvent.contextMenu(betaRow, { clientX: 80, clientY: 80 })
+    fireEvent.click(await screen.findByText('fs_delete_n'))
+
+    // Unified SftpDeleteDialog renders full path list & SFTP confirmation title
+    await waitFor(() => {
+      expect(screen.getByText('sftp_delete_confirm_title')).toBeTruthy()
+      expect(screen.getByText('/home/user/alpha.txt')).toBeTruthy()
+      expect(screen.getByText('/home/user/beta.txt')).toBeTruthy()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /sftp_confirm_delete/ }))
+    await waitFor(() => {
+      expect(mockSshService.deleteFile).toHaveBeenCalledWith('srv-1', '/home/user/alpha.txt')
+      expect(mockSshService.deleteFile).toHaveBeenCalledWith('srv-1', '/home/user/beta.txt')
+    })
+
+    // Single file context menu -> Permissions opens unified SftpPermissionsDialog
+    fireEvent.mouseDown(alphaRow, { button: 0 })
+    fireEvent.contextMenu(alphaRow, { clientX: 80, clientY: 80 })
+    fireEvent.click(await screen.findByText('fs_change_perm'))
+
+    await waitFor(() => {
+      expect(screen.getByText('sftp_perm_title')).toBeTruthy()
+      expect(screen.getByText('sftp_perm_ownership')).toBeTruthy()
+    })
+  })
+
+  it('FilesModule supports marquee drag-selection across row cells, grabs focus from xterm textarea for Ctrl+A, and puts Preview/Hex switcher in header', async () => {
+    // Simulate terminal helper textarea holding focus (just like in Workspace drawer)
+    const xtermTextarea = document.createElement('textarea')
+    xtermTextarea.className = 'xterm-helper-textarea'
+    document.body.appendChild(xtermTextarea)
+    xtermTextarea.focus()
+    expect(document.activeElement).toBe(xtermTextarea)
+
+    const archiveEntry: FileEntry = {
+      name: 'release.tar.gz',
+      path: '/home/user/release.tar.gz',
+      isDirectory: false,
+      size: 1024,
+      permissions: 'rw-r--r--',
+      modifiedTime: '2026-01-01T00:00:00Z',
+      owner: 'user',
+      group: 'user',
+    }
+    mockSshService.listFiles.mockResolvedValue([...sampleFiles, archiveEntry])
+
+    try {
+      render(<FilesModule serverId="srv-1" isConnected isActive />)
+      await waitFor(() => {
+        expect(screen.getByText('alpha.txt')).toBeTruthy()
+        expect(screen.getByText('beta.txt')).toBeTruthy()
+        expect(screen.getByText('release.tar.gz')).toBeTruthy()
+      })
+
+      const alphaRow = screen.getByText('alpha.txt').closest('tr') as HTMLElement
+      const betaRow = screen.getByText('beta.txt').closest('tr') as HTMLElement
+      const alphaSizeCell = alphaRow.querySelectorAll('td')[1] as HTMLElement
+
+      // 0. Root exposes [data-workspace-files-panel="true"], responds to qshell:focus-files-panel,
+      //    and clicking inside directory tree / non-list header steals focus away from xterm textarea.
+      expect(document.querySelector('[data-workspace-files-panel="true"]')).toBeTruthy()
+      window.dispatchEvent(new CustomEvent('qshell:focus-files-panel'))
+      expect(document.activeElement).not.toBe(xtermTextarea)
+
+      xtermTextarea.focus()
+      expect(document.activeElement).toBe(xtermTextarea)
+      fireEvent.mouseDown(screen.getByText('fs_dir_tree'), { button: 0 })
+      expect(document.activeElement).not.toBe(xtermTextarea)
+
+      // Reset focus to xterm before testing drag-selection in list cells
+      xtermTextarea.focus()
+      expect(document.activeElement).toBe(xtermTextarea)
+
+      alphaRow.getBoundingClientRect = () =>
+        ({ left: 0, top: 40, right: 400, bottom: 76, width: 400, height: 36, x: 0, y: 40, toJSON: () => ({}) } as DOMRect)
+      betaRow.getBoundingClientRect = () =>
+        ({ left: 0, top: 76, right: 400, bottom: 112, width: 400, height: 36, x: 0, y: 76, toJSON: () => ({}) } as DOMRect)
+
+      // 1. Clicking/dragging starting on non-handle size column focuses list container & marquee-selects both rows
+      fireEvent.mouseDown(alphaSizeCell, { button: 0, clientX: 250, clientY: 50 })
+      expect(document.activeElement).not.toBe(xtermTextarea)
+
+      fireEvent.mouseMove(window, { clientX: 280, clientY: 95 })
+      fireEvent.mouseUp(window, { clientX: 280, clientY: 95 })
+
+      await waitFor(() => {
+        expect(alphaRow.className).toContain('is-selected')
+        expect(betaRow.className).toContain('is-selected')
+      })
+
+      // 2. Pressing Ctrl+A from the focused list container selects all entries (including large.bin)
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'a', code: 'KeyA', ctrlKey: true })
+      await waitFor(() => {
+        const largeRow = screen.getByText('large.bin').closest('tr') as HTMLElement
+        expect(largeRow.className).toContain('is-selected')
+      })
+
+      // 3. Previewing binary/non-chunked file renders Preview|Hex switcher in header and hides inner viewer bar
+      const archiveRow = screen.getByText('release.tar.gz').closest('tr') as HTMLElement
+      fireEvent.doubleClick(archiveRow)
+      await waitFor(() => {
+        const viewer = screen.getByTestId('mock-universal-viewer')
+        expect(viewer.getAttribute('data-hidemodeswitcher')).toBe('true')
+        expect(viewer.getAttribute('data-active-mode')).toBe('preview')
+        expect(screen.getByRole('group', { name: 'viewer_preview_mode_switch' })).toBeTruthy()
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: /Hex/ }))
+      await waitFor(() => {
+        expect(screen.getByTestId('mock-universal-viewer').getAttribute('data-active-mode')).toBe('hex')
+      })
+    } finally {
+      xtermTextarea.remove()
+    }
   })
 })

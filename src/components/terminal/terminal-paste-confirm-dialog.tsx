@@ -51,7 +51,7 @@ export const TerminalPasteConfirmDialog = memo(function TerminalPasteConfirmDial
         </DialogHeader>
         {pendingPaste && (
           <div className="max-h-48 overflow-auto rounded-md border border-border/60 bg-muted/40 p-3">
-            <pre className="whitespace-pre-wrap break-words font-mono text-xs text-foreground/80">
+            <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-mono text-xs text-foreground/80">
               {pendingPaste.text.slice(0, 8000)}
               {pendingPaste.text.length > 8000 ? "\n…" : ""}
             </pre>

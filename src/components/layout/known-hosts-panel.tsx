@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { QshellLoader } from "@/components/ui/qshell-loader";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
@@ -55,13 +56,9 @@ export function KnownHostsPanel() {
   const [search, setSearch] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  // 确认清空全部弹窗交给 ConfirmDialog（内置 Radix Dialog 焦点陷阱与模态栈）
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [clearing, setClearing] = useState(false);
-
-  // 确认清空弹窗置入全局模态栈：Esc 优先关闭本确认框而非底层 SettingsDialog
-  useModalStack("known-hosts-clear-confirm", showClearConfirm, () => {
-    if (!clearing) setShowClearConfirm(false);
-  });
 
   const fetchHosts = useCallback(async () => {
     try {
@@ -312,43 +309,21 @@ export function KnownHostsPanel() {
       </Card>
 
       {/* 确认清空全部弹窗 */}
-      {showClearConfirm && (
-        <div className="fixed inset-0 z-modal bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-background border border-border rounded-xl shadow-xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center gap-3 text-rose-500">
-              <div className="p-2 rounded-full bg-rose-500/10">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <h3 className="text-sm font-bold text-foreground">
-                {t("known_hosts_clear_confirm_title")}
-              </h3>
-            </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              {t("known_hosts_clear_confirm_desc")}
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowClearConfirm(false)}
-                disabled={clearing}
-              >
-                {t("common_cancel")}
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => void handleClearAll()}
-                disabled={clearing}
-                className="gap-1.5"
-              >
-                {clearing && <Loader2 className="h-3 w-3 animate-spin" />}
-                {t("known_hosts_clear_confirm_btn")}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={showClearConfirm}
+        title={t("known_hosts_clear_confirm_title")}
+        description={t("known_hosts_clear_confirm_desc")}
+        confirmLabel={t("known_hosts_clear_confirm_btn")}
+        cancelLabel={t("common_cancel")}
+        variant="destructive"
+        pending={clearing}
+        onConfirm={() => {
+          void handleClearAll();
+        }}
+        onCancel={() => {
+          if (!clearing) setShowClearConfirm(false);
+        }}
+      />
     </div>
   );
 }

@@ -232,7 +232,8 @@ export const createServerSlice: StateCreator<AppState, [], [], ServerSlice> = (
 
   // 服务器分组（树形目录）
   serverGroups: [],
-  setServerGroups: (groups) => set({ serverGroups: groups }),
+  serverGroupsLoaded: false,
+  setServerGroups: (groups) => set({ serverGroups: groups, serverGroupsLoaded: true }),
   addServerGroup: (group) =>
     set((state) => ({ serverGroups: [...state.serverGroups, group] })),
   updateServerGroup: (id, updates) =>

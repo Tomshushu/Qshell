@@ -345,23 +345,41 @@ fn close_session_internal(session_id: &str, app: Option<&AppHandle>) -> Result<(
     let already_closed = sess.is_closed.swap(true, Ordering::SeqCst);
 
     // 1. 终止子进程并释放 PTY 句柄（解除 reader 阻塞）
-    if let Some(mut child) = sess.child.lock().unwrap_or_else(|e| e.into_inner()).take() {
+    let child_opt = sess.child.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(mut child) = child_opt {
         let _ = child.kill();
-        let _ = child.wait();
-    }
-    let _ = sess.writer.lock().unwrap_or_else(|e| e.into_inner()).take();
-    let _ = sess.master.lock().unwrap_or_else(|e| e.into_inner()).take();
-
-    // 释放 PTY 句柄后，读取线程会因 read 返回 EOF/Err 而退出；join 回收线程资源。
-    // 若当前即读取线程自身（线程结束时的自清理调用），跳过 join 避免自 join 死锁。
-    if let Some(handle) = sess
-        .reader_thread
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .take()
-    {
-        if handle.thread().id() != std::thread::current().id() {
-            let _ = handle.join();
+        // 将 wait() 与后续 reader_thread.join() 交给后台回收线程，防止孙进程继承 PTY fd
+        // 时在主线程（ExitRequested）或 async runtime 上无限阻塞导致应用退出卡死。
+        let reader_handle = sess
+            .reader_thread
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        let _ = sess.writer.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _ = sess.master.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let cur_tid = std::thread::current().id();
+        std::thread::spawn(move || {
+            let _ = child.wait();
+            if let Some(handle) = reader_handle {
+                if handle.thread().id() != cur_tid {
+                    let _ = handle.join();
+                }
+            }
+        });
+    } else {
+        let _ = sess.writer.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _ = sess.master.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(handle) = sess
+            .reader_thread
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        {
+            if handle.thread().id() != std::thread::current().id() {
+                std::thread::spawn(move || {
+                    let _ = handle.join();
+                });
+            }
         }
     }
 
