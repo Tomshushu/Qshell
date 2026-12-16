@@ -1,4 +1,4 @@
-const DEFAULT_VERSION = '1.0.26'
+const DEFAULT_VERSION = '1.0.27'
 let currentVersion = DEFAULT_VERSION
 let latestReleaseAssetNames = null
 let currentLang = 'en'
