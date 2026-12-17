@@ -217,5 +217,43 @@ describe("TerminalSelectionToolbar", () => {
     expect(left2).toBeGreaterThanOrEqual(10);
     expect(top2).toBeGreaterThanOrEqual(10);
   });
+
+  it("matches terminal theme darkness for dark and light terminals regardless of app theme", () => {
+    const { container, rerender } = render(
+      <TerminalSelectionToolbar
+        visible={true}
+        x={150}
+        y={200}
+        selectedText="ls -la"
+        isLightTerminal={false}
+        onClose={vi.fn()}
+        onCopy={vi.fn()}
+        onPasteSelection={vi.fn()}
+        onSearch={vi.fn()}
+      />
+    );
+
+    const toolbar = container.querySelector('[role="toolbar"]') as HTMLElement;
+    expect(toolbar.className).toContain("bg-[#13141f]/98");
+    expect(toolbar.className).toContain("text-slate-100");
+    expect(toolbar.className).not.toContain("bg-popover/98");
+
+    rerender(
+      <TerminalSelectionToolbar
+        visible={true}
+        x={150}
+        y={200}
+        selectedText="ls -la"
+        isLightTerminal={true}
+        onClose={vi.fn()}
+        onCopy={vi.fn()}
+        onPasteSelection={vi.fn()}
+        onSearch={vi.fn()}
+      />
+    );
+
+    expect(toolbar.className).toContain("bg-white/98");
+    expect(toolbar.className).toContain("text-slate-900");
+  });
 });
 
