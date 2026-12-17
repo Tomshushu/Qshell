@@ -16,17 +16,15 @@
   <a href="./README_ko.md"><b>한국어</b></a>
 </p>
 
+[![Official Website](https://img.shields.io/badge/Website-公式サイト-0ea5e9.svg?style=flat-square&logo=googlechrome&logoColor=white)](https://tomshushu.github.io/Qshell/)
 [![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.27-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
 [![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.27-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
-[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
-[![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](../LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
 
 **軽量高速 · ローカルマルコフ予測 · 洗練されたギーク美学 · ゼロ知識クラウド同期 · 全プロトコル対応 · SSH 経由の監視**
 
-[🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases) · [⚡ Gitee 高速ミラー (中国)](https://gitee.com/Tom-shushu/qshell/releases) · [✨ 主な特徴](#-qshell-が選ばれる理由-highlights) · [📖 機能一覧](#-コア機能とハイライト-key-features) · [📦 インストール](#-ダウンロードとインストール-download--installation) · [🤝 コントリビューション](../CONTRIBUTING.md)
+[🌐 公式サイト](https://tomshushu.github.io/Qshell/) · [📸 製品ギャラリー](#-製品ギャラリー-product-showcase) · [✨ 主な特徴](#-qshell-が選ばれる理由-highlights) · [📖 機能一覧](#-コア機能とハイライト-key-features) · [📦 インストール](#-ダウンロードとインストール-download--installation) · [💬 サポート](#-フィードバックとサポート-feedback--support)
 
 </div>
 
@@ -37,7 +35,7 @@
 Qshell は、**軽量・俊敏・高セキュリティ・オールインワン**を追求した次世代サーバー管理ワークベンチであり、ターミナル操作と日常の運用管理をシームレスに統合します：
 
 - ⚡ **圧倒的な軽量性とネイティブパフォーマンス**  
-  Tauri 2 + Rust ネイティブセキュリティコアを搭載し、アイドル時メモリ消費量はわずか **約 60MB**、コールドスタートもミリ秒級の超高速起動を実現。xterm.js と WebGL ハードウェアアクセラレーションにより、100,000 行以上のストリーミングログでもコマ落ちなく滑らかに描画します。
+  軽量なネイティブデスクトップコアを採用し、アイドル時メモリ消費量はわずか **約 60MB**、瞬時のコールドスタートを実現。GPU ハードウェアアクセラレーションにより、100,000 行以上のストリーミングログでもコマ落ちなく滑らかに描画します。
 
 - 🧠 **ローカルマルコフ連鎖コマンド予測 ＆ OSC-7 ディレクトリ検知**  
   一次マルコフ遷移確率モデルとターミナル OSC-7 プロトコルに基づき、**0ms ローカル推論・Token 消費ゼロ・100% オフライン機密保持** を実現。Git、Docker、Systemd など 7 大エンジニアリングワークフローと動的引数スロット自動抽出（例：`mkdir` からの `cd <dir>` 推測）を内蔵し、タイピング習慣に応じた継続学習により、<kbd>Tab</kbd> キーで瞬時に採用可能です。
@@ -61,23 +59,84 @@ Qshell は、**軽量・俊敏・高セキュリティ・オールインワン**
   バイナリツリー型無制限マルチペイン分割、独立ワークスペース、タブ保護・カラータグ、動的動画壁紙の同期、ターミナル選択範囲の瞬時コピー（待ち時間なし）など、高い生産性と美しいデザインを両立。
 
 - 🤖 **AI 運用アシスタント · 拡張可能な MCP プラグインハブ**  
-  Docker、JVM、Kubernetes、Nginx、Linux カーネルの 5 つのゼロ構成診断プラグインを標準搭載し、保存済み SSH 接続をそのまま再利用。さらに **AI 設定 → MCP プラグインハブ** から任意の標準 MCP Server（ローカル Stdio / リモート HTTP・SSE）を追加でき、登録検証・読み取り/書き込み認可・認証情報暗号化・DLP 監査を一貫して適用します。詳細は [MCP プラグインハブガイド](./MCP_PLUGIN_HUB.md) をご覧ください。
+  Docker、JVM、Kubernetes、Nginx、Linux カーネルの 5 つのゼロ構成診断プラグインを標準搭載し、保存済み SSH 接続をそのまま再利用。さらに **AI 設定 → MCP プラグインハブ** から任意の標準 MCP Server（ローカルまたはリモート HTTP・SSE）を追加でき、読み取り/書き込み認可・認証情報暗号化・機密情報マスク監査を一貫して適用します。
 
 ---
 
-## 📖 プロジェクト紹介 (Introduction)
+## 📸 製品ギャラリー (Product Showcase)
 
-**Qshell** は、開発者、システム管理者、DevOps エンジニアのために丹念に設計された**近代的で極めて高速なデスクトップサーバー運用管理ワークベンチ**です。
+<p align="center">
+  <img src="../website/assets/screens/dashboard.png" alt="Qshell サーバーダッシュボード" width="96%" />
+  <br />
+  <sub><b>グループ化サーバーダッシュボード</b> — タグフィルタリングとマルチプロトコル資産へのワンクリック接続</sub>
+</p>
 
-**Tauri 2 + Rust + React 19** を基盤とし、ネイティブハードウェアの性能を最大限に引き出します。ホストアセット管理、マルチプロトコル端末・デスクトップ（SSH / ローカルシェル / Telnet / Serial / VNC / RDP / FTP・FTPS / BMC Redfish）、エンタープライズ認証（PKCS#11 スマートカード・YubiKey PIV / Kerberos GSSAPI SSO / 2FA・OTP / OpenSSH CA 証明書）、並行断続転送対応 SFTP、セッション録画・再生、SSH 経由のシステム監視、Systemd 管理、Docker 編成、SSH トンネル、多様なドキュメントの即時プレビュー、そして**ゼロ知識エンドツーエンド暗号化同期**が 1 つの洗練されたデスクトップ環境に統合されています。
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/ai-assistant.png" alt="AI 運用アシスタント" width="100%" />
+      <br />
+      <sub><b>AI 運用アシスタント</b> — タブ分離型 Agent 診断、読み取り専用プローブ承認 ＆ 構造化エビデンス表</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/split-panes.png" alt="再帰フリー分割ペイン" width="100%" />
+      <br />
+      <sub><b>無制限の自由分割ペイン</b> — タブのドラッグ＆ドロップで自在にネスト分割し、独立セッションを維持</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/command-broadcast.png" alt="マルチペイン・コマンドブロードキャスト" width="100%" />
+      <br />
+      <sub><b>マルチペイン・コマンド一斉送信</b> — ブロードキャストモードで複数ホストへ同時に運用コマンドを実行</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/terminal-themes.png" alt="端末テーマとカスタム壁紙" width="100%" />
+      <br />
+      <sub><b>50 種類の端末テーマ ＆ カスタム背景</b> — 背景透過度調整に対応した洗練されたデスクトップ体験</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/monitoring.png" alt="SSH リアルタイム監視" width="100%" />
+      <br />
+      <sub><b>SSH 経由のリアルタイム監視</b> — エージェント不要で CPU・メモリ・ディスク I/O・帯域を即時可視化</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/new-connection.png" alt="マルチプロトコル接続ハブ" width="100%" />
+      <br />
+      <sub><b>統合接続ハブ</b> — SSH、Windows RDP/VNC、ネットワーク機器、BMC、シリアル、ローカルシェルを一元管理</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/cloud-backup.png" alt="ゼロ知識 E2EE クラウド同期" width="100%" />
+      <br />
+      <sub><b>ゼロ知識 E2EE クラウド同期</b> — 端末側 AES-256-GCM 暗号化後にプライベートリポジトリへ安全同期</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/app-lock.png" alt="アプリロック" width="100%" />
+      <br />
+      <sub><b>パスコード / パターンアプリロック</b> — アイドル時自動ロックで離席中も保存済み認証情報を保護</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 📖 製品紹介 (Introduction)
+
+**Qshell** は、システム管理者、SRE、運用エンジニアのために設計された**近代的で極めて高速なデスクトップサーバー運用管理ワークベンチ**です。
+
+軽量・高セキュリティ・実用性を軸に、ホストアセット管理、マルチプロトコル端末・デスクトップ（SSH / ローカルシェル / Telnet / Serial / VNC / RDP / FTP・FTPS / BMC Redfish）、エンタープライズ認証（PKCS#11 スマートカード・YubiKey PIV / Kerberos GSSAPI SSO / 2FA・OTP / OpenSSH CA 証明書）、並行断続転送対応 SFTP、セッション録画・再生、SSH 経由のシステム監視、Systemd 管理、Docker コンテナ操作、SSH トンネル、多様なドキュメントの即時プレビュー、そして**ゼロ知識エンドツーエンド暗号化同期**を 1 つの洗練されたデスクトップ環境に統合しています。
 
 ---
 
 ## 🌟 コア機能とハイライト (Key Features)
 
-### 1. ⚡ ネイティブパフォーマンスと最新アーキテクチャ
-- **Rust 駆動のネイティブコア**：従来のターミナルクライアントと比較してメモリ消費量を **70% 以上削減**、瞬時のコールドスタート。
-- **WebGL ハードウェアアクセラレーション**：GPU レンダリングにより、100,000 行以上のログスクロールも負荷なく軽快に描画。
+### 1. ⚡ ネイティブパフォーマンスと快適ワークスペース
+- **超軽量ネイティブコア**：従来のターミナルクライアントと比較してメモリ消費量を **70% 以上削減**、瞬時のコールドスタート。
+- **GPU ハードウェアアクセラレーション**：GPU レンダリングにより、100,000 行以上のログスクロールも負荷なく軽快に描画。
 - **無制限マルチペイン分割（バイナリツリー構造）**：
   - タブをペインの上下左右の端にドラッグ＆ドロップすることで、ペイン数の上限なく自由自在に再帰分割可能；
   - 最小表示域を保護しながら、マウスドラッグで縦横比率をリアルタイムに調整。
@@ -151,49 +210,21 @@ Qshell は、**軽量・俊敏・高セキュリティ・オールインワン**
 
 ---
 
-## 🏗️ アーキテクチャ
-
-```mermaid
-graph TB
-    subgraph UI ["🖥️ フロントエンド UI ＆ インタラクション (React 19 + TypeScript + Tailwind)"]
-        UI_Terminal["xterm.js コア<br/>(WebGL アクセラレーション)"]
-        UI_Workbench["マルチワークスペース ＆ タブ<br/>(無制限バイナリツリー分割)"]
-        UI_Modules["DevOps ワークベンチ<br/>(SFTP / プレビュー / サービス / Docker / トンネル)"]
-        UI_Design["モダンデザインエンジニアリング<br/>(Kbd キーキャップ / SoftBadge / オーロラグロー)"]
-        UI_Sync["ゼロ知識 E2EE 同期<br/>(E2EE Sync Store)"]
-    end
-
-    subgraph IPC ["⚡ Tauri 2 IPC セキュア通信ブリッジ"]
-        IPC_Events["イベントバス配信"]
-        IPC_Commands["型安全 Command ルーティング"]
-    end
-
-    subgraph NativeCore ["🦀 Rust ネイティブコアエンジン"]
-        Core_SSH["マルチプロトコルエンジン<br/>(SSH / Telnet / シリアル / 非同期チャネル)"]
-        Core_DB["組み込み SQLite ストレージ<br/>(アセット / 認証情報 / トポロジ)"]
-        Core_Crypto["暗号コアエンジン<br/>(PBKDF2 + AES-256-GCM)"]
-        Core_Media["マルチメディア仮想プロトコル<br/>(media:// クロスプラットフォーム)"]
-    end
-
-    UI --> IPC
-    IPC --> NativeCore
-```
-
----
-
 ## 📦 ダウンロードとインストール (Download & Installation)
+
+> 🌐 **推奨**：[**Qshell 公式サイト**](https://tomshushu.github.io/Qshell/) ではご利用の OS を自動判定し、最適回線からワンクリックで直接ダウンロードできます。
 
 各 OS 向けの公式インストーラおよびポータブル版を提供しています：
 
 | OS | アーキテクチャ | 形式 | 高速ミラー (Gitee) | グローバル (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Windows** | x86_64 / x64 | `.exe` (NSIS) | [⚡ exe インストーラ](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **macOS** | Apple Silicon (ポータブル) | `.app.tar.gz` | [⚡ aarch64 tar.gz](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **Linux** | x86_64 / amd64 | `.AppImage` (ポータブル) | [⚡ AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (deb パッケージ) | [⚡ deb パッケージ](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Windows** | x86_64 / x64 (ARM64 互換) | `.exe` インストーラ | [⚡ exe インストーラ](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Windows** | x86_64 / x64 | `-portable.zip` ポータブル版 | [⚡ zip ポータブル](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-portable.zip) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **macOS** | Universal (Apple Silicon + Intel) | `.dmg` | [⚡ Universal dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_universal.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **macOS** | Apple Silicon (M1-M4) / Intel | `.dmg` | [⚡ aarch64](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.dmg) · [⚡ x64](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Linux** | x86_64 / amd64 | `.AppImage` / `.deb` / `.rpm` | [⚡ AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.AppImage) · [⚡ deb](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.deb) · [⚡ rpm](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell-1.0.27-1.x86_64.rpm) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
 
-> 🔄 **全自動 OTA アップデート**：既存のインストール環境からは、【設定】->【アップデートを確認】により、GitHub / Gitee の最適ルートから差分アップデートをワンクリックで実行できます。
+> 🔄 **全自動 OTA アップデート**：既存環境からは【設定】→【アップデートを確認】より、署名検証付きで安全にワンクリック更新できます。
 
 ---
 
@@ -219,67 +250,12 @@ graph TB
 
 ---
 
-## 🛠️ ローカル開発とビルド (Local Development)
+## 💬 フィードバックとサポート (Feedback & Support)
 
-### 1. 前提条件
-- **Node.js**：`>= 20.19.0`（Node.js 22 LTS 推奨）
-- **Rust ツールチェーン**：`rustc >= 1.80` および `cargo`（[rustup.rs](https://rustup.rs/)）
-- **C++ ビルドツール**：
-  - Windows: Visual Studio C++ Build Tools & WebView2
-  - macOS: Xcode Command Line Tools (`xcode-select --install`)
-  - Linux: `libwebkit2gtk-4.1-dev build-essential curl wget libssl-dev libudev-dev`
-
-### 2. セットアップと起動
-```bash
-# 1. リポジトリのクローン
-git clone https://github.com/Tomshushu/Qshell.git
-cd qshell
-
-# 2. 依存パッケージのインストール
-npm install
-
-# 3. ホットリロード開発モードの起動
-npm run dev:tauri
-```
-
-### 3. 品質ゲートの実行
-```bash
-# Rust コアのコンパイル検証
-cargo check --manifest-path src-tauri/Cargo.toml
-
-# Tauri IPC コントラクト検証
-npm run check:ipc
-
-# TypeScript 静的型チェック
-npx tsc -b --noEmit
-
-# 未定義識別子チェック
-npm run check:undefined
-
-# 全体ユニット＆結合テスト
-npx vitest run
-
-# 本番ビルドプレビュー
-npm run build
-```
-
----
-
-## 🤝 コントリビューション (Contributing)
-
-バグ報告や機能提案など、コミュニティからの貢献を歓迎します！
-- **Issue 作成**：[Issue テンプレート](https://github.com/Tomshushu/Qshell/issues/new/choose) をご利用ください。
-- **PR 送信**：事前に [**CONTRIBUTING.md**](../CONTRIBUTING.md) および [**CODE_OF_CONDUCT.md**](../CODE_OF_CONDUCT.md) をご一読ください。
-- **セキュリティ**：脆弱性の報告は [**SECURITY.md**](../SECURITY.md) に従い非公開チャネルでお知らせください。
-- **リリース規約**：メンテナ向けリリース作業は [**RELEASE_GUIDE.md**](../RELEASE_GUIDE.md) および [**AGENTS.md**](../AGENTS.md) に厳密に従います。
-
----
-
-## 📚 ドキュメント
-
-- [MCP プラグインハブガイド](./MCP_PLUGIN_HUB.md)：AI 運用アシスタントのプラグイン構成、IPC コマンド、セキュリティモデル、カスタム MCP Server の設定
-- [プロジェクトガイド](./PROJECT_GUIDE.md)：リポジトリ構成とモジュール一覧
-- [リリースガイド](../RELEASE_GUIDE.md)：自動リリースフロー、署名およびマニフェスト同期手順
+機能のご要望や不具合のご報告はいつでも歓迎します：
+- **公式サイト**：[https://tomshushu.github.io/Qshell/](https://tomshushu.github.io/Qshell/)
+- **フィードバック**：[GitHub Issues](https://github.com/Tomshushu/Qshell/issues) または [Gitee Issues](https://gitee.com/Tom-shushu/qshell/issues) よりお知らせください。
+- **セキュリティ**：脆弱性のご連絡は [**SECURITY.md**](../SECURITY.md) に従い非公開チャネルでお知らせください。
 
 ---
 

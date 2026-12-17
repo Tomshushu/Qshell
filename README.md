@@ -16,17 +16,15 @@
   <a href="./docs/README_ko.md"><b>한국어</b></a>
 </p>
 
+[![Official Website](https://img.shields.io/badge/Website-Qshell-0ea5e9.svg?style=flat-square&logo=googlechrome&logoColor=white)](https://tomshushu.github.io/Qshell/)
 [![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.27-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
 [![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.27-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
-[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
-[![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](./LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
 
-**Lightweight & Blazing Fast · Local Markov Command Prediction · Modern Hacker Aesthetics · Zero-Knowledge E2EE Cloud Sync · Full-Stack Protocol Hub · SSH-Based Monitoring**
+**Lightweight & Blazing Fast · Local Markov Command Prediction · Modern Aesthetics · Zero-Knowledge E2EE Cloud Sync · Full-Stack Protocol Hub · SSH-Based Monitoring**
 
-[🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases) · [⚡ Gitee Fast Mirror (China)](https://gitee.com/Tom-shushu/qshell/releases) · [✨ Highlights](#-why-qshell-highlights) · [📖 Features](#-key-features) · [📦 Download](#-download--installation) · [🤝 Contributing](./CONTRIBUTING.md)
+[🌐 Official Website](https://tomshushu.github.io/Qshell/) · [📸 Product Showcase](#-product-showcase) · [✨ Highlights](#-why-qshell-highlights) · [📖 Key Features](#-key-features) · [📦 Download](#-download--installation) · [💬 Feedback](#-feedback--support)
 
 </div>
 
@@ -37,7 +35,7 @@
 Qshell is engineered to deliver a **lightweight, agile, secure, and all-in-one** next-generation server management workbench, seamlessly bridging terminal workflows with daily DevOps scenarios:
 
 - ⚡ **Ultra Lightweight · Native Performance**  
-  Powered by Tauri 2 + Rust native security core, idling at only **~60MB RAM** with sub-second cold starts. Built on xterm.js with WebGL hardware acceleration, smoothly rendering 100,000+ lines of high-frequency streaming logs without frame drops.
+  Built on a lightweight native desktop core, idling at only **~60MB RAM** with sub-second cold starts. Hardware-accelerated terminal rendering handles 100,000+ lines of high-frequency streaming logs smoothly without frame drops.
 
 - 🧠 **Local Markov Chain Command Prediction & OSC-7 CWD Context**  
   Driven by a first-order Markov transition probability model combined with terminal OSC-7 protocol: **0ms local inference, 0 Token cost, and 100% offline data confidentiality**. Preloaded with 7 major engineering workflows (Git, Docker, Systemd, etc.) and dynamic slot extraction/propagation (e.g., `mkdir` intelligently suggests `cd <dir>`), adapting in real-time to your keystroke muscle memory.
@@ -60,24 +58,85 @@ Qshell is engineered to deliver a **lightweight, agile, secure, and all-in-one**
 - 🛡️ **Unlimited Multi-Pane Tiling & Frictionless Interaction**  
   Recursive binary tree split panes with zero layout limits, independent workspaces, tab locking/coloring, dynamic video wallpapers, and instant selection copy dismiss.
 
-- 🤖 **AI Ops Assistant with an Extensible MCP Plugin Hub**  
-  Five zero-config SSH-native diagnostic plugins (Docker, JVM, Kubernetes, Nginx, Linux kernel) ship out of the box, reusing your saved server connections. Add any standard MCP Server over local Stdio or remote HTTP / SSE from **AI Settings → MCP Plugin Hub**. Tool registration, read-only/write authorization, credential encryption, DLP sanitization and audit are enforced end-to-end. See the [MCP Plugin Hub Guide](./docs/MCP_PLUGIN_HUB.md).
+- 🤖 **AI Ops Assistant with Extensible MCP Plugins**  
+  Five zero-config diagnostic plugins (Docker, JVM, Kubernetes, Nginx, Linux kernel) ship out of the box, reusing your saved server connections. You can also connect custom MCP servers (local or remote HTTP / SSE) from **AI Settings → MCP Plugin Hub** with read/write authorization, encrypted credentials, and sensitive-data sanitization.
+
+---
+
+## 📸 Product Showcase
+
+<p align="center">
+  <img src="./website/assets/screens/dashboard.png" alt="Qshell Server Dashboard" width="96%" />
+  <br />
+  <sub><b>Grouped Server Dashboard</b> — Tag filters, environment badges, and one-click connection across SSH, Desktop, Serial, and BMC assets</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./website/assets/screens/ai-assistant.png" alt="AI Ops Assistant" width="100%" />
+      <br />
+      <sub><b>AI Ops Assistant</b> — Tab-isolated Agent diagnostics with read-only probe approval &amp; structured evidence tables</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./website/assets/screens/split-panes.png" alt="Recursive Split Panes" width="100%" />
+      <br />
+      <sub><b>Recursive Split Panes</b> — Drag-and-drop unlimited split layouts with independent sessions</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./website/assets/screens/command-broadcast.png" alt="Command Broadcast" width="100%" />
+      <br />
+      <sub><b>Multi-Pane Command Broadcast</b> — Execute operational commands across multiple hosts simultaneously</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./website/assets/screens/terminal-themes.png" alt="Terminal Themes and Wallpapers" width="100%" />
+      <br />
+      <sub><b>Terminal Themes &amp; Custom Wallpapers</b> — 50 built-in presets with adjustable background opacity</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./website/assets/screens/monitoring.png" alt="SSH System Telemetry" width="100%" />
+      <br />
+      <sub><b>Real-Time SSH Telemetry</b> — Live CPU, memory, disk I/O, and network monitoring without installing remote agents</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./website/assets/screens/new-connection.png" alt="Multi-Protocol Connections" width="100%" />
+      <br />
+      <sub><b>All-in-One Connection Hub</b> — SSH, Windows RDP/VNC, network devices, BMC Redfish, serial ports, and local shells</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./website/assets/screens/cloud-backup.png" alt="Zero-Knowledge E2EE Cloud Sync" width="100%" />
+      <br />
+      <sub><b>Zero-Knowledge E2EE Cloud Sync</b> — Client-side AES-256-GCM encryption before syncing to private repositories</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./website/assets/screens/app-lock.png" alt="Gesture Pattern App Lock" width="100%" />
+      <br />
+      <sub><b>Passcode &amp; Pattern App Lock</b> — Idle auto-lock &amp; instant screen lock to protect saved credentials when away</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## 📖 Introduction
 
-**Qshell** is a modern, high-performance desktop server operations workbench crafted for developers, system administrators, and DevOps engineers.
+**Qshell** is a modern, high-performance desktop server operations workbench crafted for system administrators, SREs, and operations engineers.
 
-Built on **Tauri 2 + Rust + React 19**, Qshell integrates multi-protocol terminals and desktops (SSH / Local Shell / Telnet / Serial / VNC / RDP / FTP & FTPS / BMC Redfish), enterprise authentication (PKCS#11 Smart Card / YubiKey PIV, Kerberos / GSSAPI SSO, 2FA / OTP, OpenSSH CA Certificates), concurrent SFTP with instant document preview, session recording & playback, SSH-based telemetry, Systemd management, Docker orchestration, SSH tunneling, and zero-knowledge end-to-end encrypted sync into a single cohesive experience.
+Designed for speed, security, and everyday practicality, Qshell unifies multi-protocol terminals and remote desktops (SSH / Local Shell / Telnet / Serial / VNC / RDP / FTP & FTPS / BMC Redfish), enterprise authentication (PKCS#11 Smart Card / YubiKey PIV, Kerberos / GSSAPI SSO, 2FA / OTP, OpenSSH CA Certificates), concurrent SFTP with instant document preview, session recording & playback, SSH-based telemetry, Systemd management, Docker container control, SSH tunneling, and zero-knowledge end-to-end encrypted sync into one cohesive desktop experience.
 
 ---
 
 ## 🌟 Key Features
 
-### 1. ⚡ Native Performance & Modern Architecture
-- **Rust-Powered Engine**: Over **70% memory reduction** compared to conventional terminal clients; sub-second cold starts.
-- **WebGL Hardware Accelerated Rendering**: Smoothly handles 100,000+ lines of scrolling terminal output with GPU rendering.
+### 1. ⚡ Native Performance & Modern Workspace
+- **Ultra-Low Footprint**: Over **70% memory reduction** compared to conventional terminal clients, with sub-second cold starts.
+- **Hardware-Accelerated Rendering**: Smoothly handles 100,000+ lines of scrolling terminal output with GPU rendering.
 - **Unlimited Multi-Pane Split (Binary Tree)**:
   - Drag and drop tabs to any viewport edge (top/bottom/left/right) for recursive nested tiling without pane count limits;
   - Resizable split proportions with minimum viewport safety constraints.
@@ -153,49 +212,21 @@ Built on **Tauri 2 + Rust + React 19**, Qshell integrates multi-protocol termina
 
 ---
 
-## 🏗️ Architecture
-
-```mermaid
-graph TB
-    subgraph UI ["🖥️ Presentation & Interaction Layer (React 19 + TypeScript + Tailwind)"]
-        UI_Terminal["xterm.js Terminal Core<br/>(WebGL Acceleration)"]
-        UI_Workbench["Multi-Workspace & Tabs<br/>(Binary Tree Multi-Split)"]
-        UI_Modules["DevOps Workbench<br/>(SFTP / Preview / Services / Docker / Tunneling)"]
-        UI_Design["Modern Design Engineering<br/>(Kbd Pills / SoftBadges / Aurora Glow)"]
-        UI_Sync["Zero-Knowledge E2EE Roaming<br/>(E2EE Sync Store)"]
-    end
-
-    subgraph IPC ["⚡ Tauri 2 IPC Communication Bridge"]
-        IPC_Events["Event Bus Broadcast"]
-        IPC_Commands["Type-Safe Command Routing"]
-    end
-
-    subgraph NativeCore ["🦀 Rust Native Engine"]
-        Core_SSH["Multi-Protocol Engine<br/>(SSH / Telnet / Serial / Async Channels)"]
-        Core_DB["Embedded SQLite Storage<br/>(Assets / Credentials / Topology)"]
-        Core_Crypto["Cryptography Engine<br/>(PBKDF2 + AES-256-GCM)"]
-        Core_Media["Multimedia & Virtual Protocol<br/>(media:// Cross-Platform Resolver)"]
-    end
-
-    UI --> IPC
-    IPC --> NativeCore
-```
-
----
-
 ## 📦 Download & Installation
 
-Qshell provides official binaries and portable packages across major operating systems:
+> 🌐 **Recommended**: Visit the [**Qshell Official Website**](https://tomshushu.github.io/Qshell/) to auto-detect your system and start direct in-page downloads at optimal speed.
+
+Qshell provides official installers and portable packages across Windows, macOS, and Linux:
 
 | Operating System | Architecture | Package Format | Fast Mirror (Gitee) | Global Release (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Windows** | x86_64 / x64 | `.exe` (NSIS Installer) | [⚡ Download exe](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ Download aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **macOS** | Apple Silicon (Portable) | `.app.tar.gz` | [⚡ Download aarch64 tar.gz](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **Linux** | x86_64 / amd64 | `.AppImage` (Portable) | [⚡ Download AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (Debian Package) | [⚡ Download deb](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Windows** | x86_64 / x64 (ARM64 compatible) | `.exe` Installer | [⚡ Download exe](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Windows** | x86_64 / x64 | `-portable.zip` | [⚡ Download zip](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-portable.zip) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **macOS** | Universal (Apple Silicon + Intel) | `.dmg` | [⚡ Download Universal dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_universal.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **macOS** | Apple Silicon (M1-M4) / Intel | `.dmg` | [⚡ aarch64](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.dmg) · [⚡ x64](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Linux** | x86_64 / amd64 | `.AppImage` / `.deb` / `.rpm` | [⚡ AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.AppImage) · [⚡ deb](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.deb) · [⚡ rpm](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell-1.0.27-1.x86_64.rpm) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
 
-> 🔄 **Seamless OTA Updates**: Existing Qshell installations automatically check for updates via dual GitHub/Gitee channels with Minisign verification. Go to **Settings -> Check for Updates** to update with one click.
+> 🔄 **Seamless OTA Updates**: Existing Qshell users can go to **Settings → Check for Updates** to upgrade automatically with built-in fastest-mirror selection and signature verification.
 
 ---
 
@@ -221,70 +252,12 @@ Qshell provides official binaries and portable packages across major operating s
 
 ---
 
-## 📚 Further Documentation
+## 💬 Feedback & Support
 
-| Guide | Description |
-| :--- | :--- |
-| [MCP Plugin Hub Guide](./docs/MCP_PLUGIN_HUB.md) | AI Ops plugin architecture, IPC commands, security model, custom MCP Server setup and troubleshooting |
-| [Project Guide](./docs/PROJECT_GUIDE.md) | Repository layout and module map |
-| [Release Guide](./RELEASE_GUIDE.md) | Automated release workflow, dual-platform sync and manifest guide |
-
----
-
-## 🛠️ Local Development
-
-### 1. Prerequisites
-- **Node.js**: `>= 20.19.0` (Node.js 22 LTS recommended)
-- **Rust Toolchain**: `rustc >= 1.80` and `cargo` ([rustup.rs](https://rustup.rs/))
-- **Build Tools**:
-  - Windows: Visual Studio C++ Build Tools & WebView2
-  - macOS: Xcode Command Line Tools (`xcode-select --install`)
-  - Linux: `libwebkit2gtk-4.1-dev build-essential curl wget libssl-dev libudev-dev`
-
-### 2. Setup & Launch
-```bash
-# 1. Clone repository
-git clone https://github.com/Tomshushu/Qshell.git
-# Or China mirror: git clone https://gitee.com/Tom-shushu/qshell.git
-cd qshell
-
-# 2. Install dependencies
-npm install
-
-# 3. Start development environment
-npm run dev:tauri
-```
-
-### 3. Quality Verification Gate
-```bash
-# Rust core check
-cargo check --manifest-path src-tauri/Cargo.toml
-
-# Tauri IPC contract check
-npm run check:ipc
-
-# TypeScript static type check
-npx tsc -b --noEmit
-
-# Undefined reference check
-npm run check:undefined
-
-# Full unit and integration tests
-npx vitest run
-
-# Production build preview
-npm run build
-```
-
----
-
-## 🤝 Contributing
-
-We welcome contributions and feedback from the community!
-- **Issues**: Report bugs or submit feature requests using our [Issue Templates](https://github.com/Tomshushu/Qshell/issues/new/choose).
-- **Pull Requests**: Please review [**CONTRIBUTING.md**](./CONTRIBUTING.md) and [**CODE_OF_CONDUCT.md**](./CODE_OF_CONDUCT.md) before submitting.
-- **Security**: Please report vulnerabilities privately per [**SECURITY.md**](./SECURITY.md).
-- **Release Protocol**: Strict compliance with [**RELEASE_GUIDE.md**](./RELEASE_GUIDE.md) and [**AGENTS.md**](./AGENTS.md) is enforced for maintainers.
+We welcome product suggestions and bug reports from all users:
+- **Official Website**: [https://tomshushu.github.io/Qshell/](https://tomshushu.github.io/Qshell/)
+- **Issue Feedback**: Submit bug reports or feature requests via [GitHub Issues](https://github.com/Tomshushu/Qshell/issues) or [Gitee Issues](https://gitee.com/Tom-shushu/qshell/issues).
+- **Security Reporting**: Please report security vulnerabilities privately via [**SECURITY.md**](./SECURITY.md).
 
 ---
 

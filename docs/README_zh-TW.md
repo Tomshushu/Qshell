@@ -16,17 +16,15 @@
   <a href="./README_ko.md"><b>한국어</b></a>
 </p>
 
+[![官方網站](https://img.shields.io/badge/Website-官方網站-0ea5e9.svg?style=flat-square&logo=googlechrome&logoColor=white)](https://tomshushu.github.io/Qshell/)
 [![GitHub Release](https://img.shields.io/badge/GitHub-v1.0.27-blue.svg?style=flat-square&logo=github)](https://github.com/Tomshushu/Qshell/releases)
 [![Gitee Release](https://img.shields.io/badge/Gitee-v1.0.27-red.svg?style=flat-square&logo=gitee)](https://gitee.com/Tom-shushu/qshell/releases)
-[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8D8.svg?style=flat-square&logo=tauri)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react)](https://react.dev/)
-[![Rust](https://img.shields.io/badge/Rust-1.80+-DEA584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](../LICENSE)
 ![Platform: Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square)
 
 **輕量極速 · 本地馬可夫預測 · 現代極客美學 · 零知識雲漫遊 · 全協定支援 · SSH 通道監控**
 
-[⚡ Gitee 鏡像極速下載](https://gitee.com/Tom-shushu/qshell/releases) · [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases) · [✨ 核心亮點](#-為什麼選擇-qshell-highlights) · [📖 功能特性](#-核心特性與亮點-key-features) · [📦 安裝指南](#-安裝與下載-download--installation) · [🤝 參與貢獻](../CONTRIBUTING.md)
+[🌐 官方網站](https://tomshushu.github.io/Qshell/) · [📸 產品展示](#-產品介面展示-product-showcase) · [✨ 核心亮點](#-為什麼選擇-qshell-highlights) · [📖 功能特性](#-核心特性與亮點-key-features) · [📦 安裝下載](#-安裝與下載-download--installation) · [💬 意見回饋](#-意見回饋與支援-feedback--support)
 
 </div>
 
@@ -37,7 +35,7 @@
 Qshell 致力於打造一款**輕巧、敏捷、安全且全能**的新一代伺服器管理工作台，將終端機互動與日常維運場景無縫融合：
 
 - ⚡ **極致輕量 · 原生效能**  
-  基於 Tauri 2 + Rust 原生安全核心驅動，日常執行記憶體僅需 **~60MB**，冷啟動毫秒級秒開；終端機依託 xterm.js 與 WebGL 硬體加速引擎，支撐 100,000+ 行高頻捲動日誌，杜絕卡頓與掉幀。
+  採用輕量化原生桌面核心驅動，日常執行記憶體僅需 **~60MB**，冷啟動秒開；終端機依託 GPU 硬體加速算繪引擎，支撐 100,000+ 行高頻捲動日誌，杜絕卡頓與掉幀。
 
 - 🧠 **本地馬可夫鏈指令預測與 OSC-7 目錄感知**  
   基於一階馬可夫狀態轉移機率模型與終端機 OSC-7 協定，**0ms 本地計算、0 Token 開銷、100% 數據離線保密**。內建 Git、Docker、Systemd 等 7 大高頻工程連招與動態參數槽位回填（如 `mkdir` 自動推斷 `cd <dir>`），並伴隨個人擊鍵習慣自主在線學習，按 <kbd>Tab</kbd> 極速一鍵採納。
@@ -61,23 +59,84 @@ Qshell 致力於打造一款**輕巧、敏捷、安全且全能**的新一代伺
   支援**無上限任意多路拖曳分屏**、獨立多工作區切換、標籤鎖定與彩色標記、動態影片背景跨端解析；終端機選取複製即刻消失無干擾，兼具生產力效率與賞心悅目的操作體驗。
 
 - 🤖 **AI 維運小助手 · 可擴充 MCP 插件中心**  
-  內建 Docker、JVM、Kubernetes、Nginx、Linux 核心 5 大免配置排障插件，直接複用已儲存的 SSH 連線；也可在 **AI 設定 → MCP 插件中心** 接入任意標準 MCP Server（本機 Stdio 子行程或遠端 HTTP / SSE），全程執行工具註冊校驗、唯讀/寫入授權、憑證加密與 DLP 稽核。詳見 [MCP 插件中心指南](./MCP_PLUGIN_HUB.md)。
+  內建 Docker、JVM、Kubernetes、Nginx、Linux 核心 5 大免配置排障插件，直接複用已儲存的 SSH 連線；也可在 **AI 設定 → MCP 插件中心** 接入任意標準 MCP 服務（本機工具或遠端 HTTP / SSE），支援讀寫授權、憑證加密與敏感資訊去識別化稽核。
+
+---
+
+## 📸 產品介面展示 (Product Showcase)
+
+<p align="center">
+  <img src="../website/assets/screens/dashboard.png" alt="Qshell 資產儀表板" width="96%" />
+  <br />
+  <sub><b>分組伺服器儀表板</b> — 支援自訂樹狀分組、標籤篩選與全協定資產一鍵直連</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/ai-assistant.png" alt="AI 維運助手" width="100%" />
+      <br />
+      <sub><b>AI 維運助手</b> — 按標籤頁隔離的 Agent 智慧診斷，支援唯讀探測審批與結構化證據鏈表格</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/split-panes.png" alt="遞迴自由分屏" width="100%" />
+      <br />
+      <sub><b>無上限自由分屏</b> — 拖曳任意標籤頁即可遞迴嵌套分屏，各窗格狀態與主題互不干擾</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/command-broadcast.png" alt="多窗格指令廣播" width="100%" />
+      <br />
+      <sub><b>多窗格指令廣播</b> — 一鍵開啟廣播模式，跨多台伺服器同步執行維運指令</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/terminal-themes.png" alt="終端機主題與動態桌布" width="100%" />
+      <br />
+      <sub><b>50 套終端機主題與自訂桌布</b> — 支援背景透明度調節與沉浸式極客桌面美學</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/monitoring.png" alt="SSH 即時系統監控" width="100%" />
+      <br />
+      <sub><b>基於 SSH 的系統即時監控</b> — 無須在遠端安裝任何 Agent，即時觀測 CPU、記憶體、磁碟 I/O 與網路吞吐</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/new-connection.png" alt="全協定新建連線" width="100%" />
+      <br />
+      <sub><b>全協定統一接入入口</b> — 一站式管理 SSH、Windows 遠端、網路設備、BMC 頻外、序列埠與本機 Shell</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/cloud-backup.png" alt="零知識端到端雲同步" width="100%" />
+      <br />
+      <sub><b>零知識 E2EE 端到端雲漫遊</b> — 本機 AES-256-GCM 加密後同步至 Gitee / GitHub 私有儲存庫</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../website/assets/screens/app-lock.png" alt="手勢與密碼應用鎖" width="100%" />
+      <br />
+      <sub><b>密碼 / 手勢應用鎖</b> — 支援閒置自動鎖定與離席一鍵鎖屏，全方位防護已儲存憑證</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## 📖 專案簡介 (Introduction)
 
-**Qshell** 是一款面向開發者、系統管理員與 DevOps 工程師精心打造的**現代化極速桌面伺服器維運與多協定工作台**。
+**Qshell** 是一款面向系統管理員、維運工程師與技術團隊打造的**現代化極速桌面伺服器維運與多協定工作台**。
 
-專案採用極簡輕量的高效能桌面架構，基於 **Tauri 2 + Rust + React 19** 構建，以原生硬體效能驅動終端機互動。Qshell 將主機資產樹、全協定終端機與遠端桌面（SSH / 本機 Shell / Telnet / Serial / VNC / RDP / FTP & FTPS / BMC Redfish）、企業級認證矩陣（PKCS#11 智慧卡與 YubiKey PIV / Kerberos GSSAPI 單一登入 / 2FA 雙因素認證 / OpenSSH CA 憑證）、帶並發斷點續傳的 SFTP 檔案管理、工作階段錄製回放、基於 SSH 通道的系統指標監控、Systemd 服務管理、Docker 容器編排、SSH 通道轉發、全格式檔案即時預覽與**端到端零知識加密（E2EE）全量配置漫遊**深度融合於同一個優雅直觀的工作台中。
+產品以輕量、安全與高可用為核心理念，將主機資產樹、全協定終端機與遠端桌面（SSH / 本機 Shell / Telnet / Serial / VNC / RDP / FTP & FTPS / BMC Redfish）、企業級認證矩陣（PKCS#11 智慧卡與 YubiKey PIV / Kerberos GSSAPI 單一登入 / 2FA 雙因素認證 / OpenSSH CA 憑證）、帶並發斷點續傳的 SFTP 檔案管理、工作階段錄製回放、基於 SSH 通道的系統指標監控、Systemd 服務管理、Docker 容器控制、SSH 通道轉發、全格式檔案即時預覽與**端到端零知識加密（E2EE）全量配置漫遊**深度融合於同一個優雅直觀的工作台中。
 
 ---
 
 ## 🌟 核心特性與亮點 (Key Features)
 
-### 1. ⚡ 極致效能與現代桌面架構
-- **Rust 驅動的原生核心**：記憶體佔用較常規終端機降低 **70%+**，冷啟動秒開，極致輕巧。
-- **WebGL 硬體加速渲染**：基於 xterm.js 與 GPU 渲染引擎，支撐 100,000+ 行高頻捲動日誌，杜絕主線程卡頓與掉幀。
+### 1. ⚡ 極致效能與現代桌面體驗
+- **輕量原生核心**：記憶體佔用較常規終端機降低 **70%+**，冷啟動秒開，極致輕巧。
+- **GPU 硬體加速算繪**：支撐 100,000+ 行高頻捲動日誌，杜絕卡頓與掉幀。
 - **無限層級自由分屏 (Unlimited Split Panes)**：
   - **無窗格數量上限**：基於二元樹動態佈局，支援將任意標籤頁拖曳到目標窗格的上下左右邊緣進行遞迴嵌套切分；
   - **彈性視口調整**：窗格間支援滑鼠拖曳即時調節比例（帶最小視口保護），適應多螢幕超寬顯示需求；
@@ -153,49 +212,21 @@ Qshell 致力於打造一款**輕巧、敏捷、安全且全能**的新一代伺
 
 ---
 
-## 🏗️ 架構概覽 (Architecture)
-
-```mermaid
-graph TB
-    subgraph UI ["🖥️ 前端展示與互動層 (React 19 + TypeScript + Tailwind)"]
-        UI_Terminal["xterm.js 終端機核心<br/>(WebGL 硬體加速)"]
-        UI_Workbench["多工作區與標籤頁<br/>(二元樹無限多路分屏)"]
-        UI_Modules["綜合維運工作台<br/>(SFTP / 預覽 / 服務 / 容器 / 通道)"]
-        UI_Design["現代設計工程<br/>(Kbd按鍵 / SoftBadge / 極光微光)"]
-        UI_Sync["零知識端到端漫遊<br/>(E2EE Sync Store)"]
-    end
-
-    subgraph IPC ["⚡ Tauri 2 IPC 跨行程安全通訊橋樑"]
-        IPC_Events["系統事件匯流排廣播<br/>(Event Bus)"]
-        IPC_Commands["強型別安全<br/>Command 路由"]
-    end
-
-    subgraph NativeCore ["🦀 Rust 原生核心驅動引擎"]
-        Core_SSH["多協定核心引擎<br/>(SSH / Telnet / 序列埠 / 非同步Channel)"]
-        Core_DB["嵌入式 SQLite 儲存<br/>(資產 / 憑證 / 拓撲)"]
-        Core_Crypto["企業級密碼學核心<br/>(PBKDF2 + AES-256-GCM)"]
-        Core_Media["多媒體背景與虛擬協定<br/>(media:// 跨端解析)"]
-    end
-
-    UI --> IPC
-    IPC --> NativeCore
-```
-
----
-
 ## 📦 安裝與下載 (Download & Installation)
+
+> 🌐 **推薦方式**：造訪 [**Qshell 官方網站**](https://tomshushu.github.io/Qshell/)，頁面自動識別您的作業系統並智慧測速直連下載安裝包。
 
 Qshell 為各大主流作業系統提供了開箱即用的安裝包與綠色便攜版：
 
 | 作業系統 | 架構 | 安裝包格式 | Gitee 鏡像載點 (中國大陸) | 全球發布源 (GitHub) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Windows** | x86_64 / x64 | `.exe` (NSIS 安裝包) | [⚡ 下載 exe 安裝包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **macOS** | Apple Silicon (M1/M2/M3/M4) | `.dmg` | [⚡ 下載 aarch64 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **macOS** | Apple Silicon (便攜包) | `.app.tar.gz` | [⚡ 下載 aarch64 壓縮包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.app.tar.gz) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **Linux** | x86_64 / amd64 | `.AppImage` (免安裝便攜版) | [⚡ 下載 AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.AppImage) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
-| **Linux** | x86_64 / Debian/Ubuntu | `.deb` (系統安裝包) | [⚡ 下載 deb 包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.deb) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Windows** | x86_64 / x64 (相容 ARM64) | `.exe` 安裝包 | [⚡ 下載 exe 安裝包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Windows** | x86_64 / x64 | `-portable.zip` 便攜版 | [⚡ 下載 zip 便攜包](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-portable.zip) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **macOS** | Universal 通用版 (Apple Silicon + Intel) | `.dmg` | [⚡ 下載通用版 dmg](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_universal.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **macOS** | Apple Silicon (M1-M4) / Intel | `.dmg` | [⚡ aarch64](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.dmg) · [⚡ x64](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64.dmg) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
+| **Linux** | x86_64 / amd64 | `.AppImage` / `.deb` / `.rpm` | [⚡ AppImage](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.AppImage) · [⚡ deb](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.deb) · [⚡ rpm](https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell-1.0.27-1.x86_64.rpm) | [🌐 GitHub Releases](https://github.com/Tomshushu/Qshell/releases/tag/v1.0.27) |
 
-> 🔄 **全自動無感 OTA 線上升級**：已安裝 Qshell 的使用者無須手動重新下載，客戶端內建 GitHub 與 Gitee 雙通道智慧測速與 Minisign 驗簽更新引擎。在【設定】->【檢查更新】中即可一鍵完成安全差量升級。
+> 🔄 **全自動無感 OTA 線上升級**：已安裝 Qshell 的使用者無須手動重新下載，在【設定】→【檢查更新】中即可一鍵完成安全更新。
 
 ---
 
@@ -221,68 +252,13 @@ Qshell 為各大主流作業系統提供了開箱即用的安裝包與綠色便�
 
 ---
 
-## 🛠️ 本地開發與構建 (Local Development)
+## 💬 意見回饋與支援 (Feedback & Support)
 
-### 1. 前置依賴準備
-- **Node.js**：`>= 20.19.0`（推薦 **Node.js 22 LTS**）
-- **Rust 工具鏈**：`rustc >= 1.80` 與 `cargo`（[rustup.rs](https://rustup.rs/)）
-- **C++ 編譯環境**：
-  - Windows: Visual Studio C++ Build Tools & WebView2
-  - macOS: Xcode Command Line Tools (`xcode-select --install`)
-  - Linux: `libwebkit2gtk-4.1-dev build-essential curl wget libssl-dev libudev-dev`
+歡迎您在使用過程中隨時向我們回饋建議或回報問題：
 
-### 2. 取得程式碼與啟動
-```bash
-# 1. 複製程式碼儲存庫
-git clone https://github.com/Tomshushu/Qshell.git
-# 或 Gitee 來源: git clone https://gitee.com/Tom-shushu/qshell.git
-cd qshell
-
-# 2. 安裝前端依賴
-npm install
-
-# 3. 啟動桌面端熱重載開發模式
-npm run dev:tauri
-```
-
-### 3. 程式碼品質門禁驗證
-```bash
-# 執行 Rust 編譯檢查
-cargo check --manifest-path src-tauri/Cargo.toml
-
-# 執行前後端 IPC 契約檢查
-npm run check:ipc
-
-# 執行 TypeScript 靜態型別檢查
-npx tsc -b --noEmit
-
-# 執行未定義識別項攔截檢查
-npm run check:undefined
-
-# 執行全量單元測試與整合測試
-npx vitest run
-
-# 執行生產環境打包預演
-npm run build
-```
-
----
-
-## 🤝 參與貢獻 (Contributing)
-
-我們非常歡迎社群開發者為 Qshell 貢獻程式碼或提出想法！
-- **提交 Issue**：回報 Bug 或提出新需求，請直接使用我們的 [Issue 範本](https://github.com/Tomshushu/Qshell/issues/new/choose)。
-- **提交 PR**：在發起程式碼合併請求前，請詳細閱讀 [**開源貢獻指南 (CONTRIBUTING.md)**](../CONTRIBUTING.md) 與 [**行為準則 (CODE_OF_CONDUCT.md)**](../CODE_OF_CONDUCT.md)。
-- **安全披露**：發現安全漏洞請遵循 [**安全策略 (SECURITY.md)**](../SECURITY.md) 私密回報。
-- **發版標準**：核心維護者發版請嚴格遵守 [**發版指南 (RELEASE_GUIDE.md)**](../RELEASE_GUIDE.md) 與 [**AGENTS.md**](../AGENTS.md)。
-
----
-
-## 📚 延伸文件
-
-- [MCP 插件中心指南](./MCP_PLUGIN_HUB.md)：AI 維運小助手的插件架構、IPC 指令、安全模型與自訂 MCP Server 設定
-- [專案結構指南](./PROJECT_GUIDE.md)：儲存庫結構與模組分佈
-- [發版指南](../RELEASE_GUIDE.md)：自動化發版流程、雙端同步與清單規範
+- **官方網站**：[https://tomshushu.github.io/Qshell/](https://tomshushu.github.io/Qshell/)
+- **問題回饋與需求建議**：歡迎前往 [GitHub Issues](https://github.com/Tomshushu/Qshell/issues) 或 [Gitee Issues](https://gitee.com/Tom-shushu/qshell/issues) 提交回饋。
+- **安全回報**：發現潛在安全漏洞請參閱 [**安全策略 (SECURITY.md)**](../SECURITY.md) 私密通知。
 
 ---
 
