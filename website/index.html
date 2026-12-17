@@ -3,42 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Qshell — Lightweight Rust Desktop Terminal & Full-Stack Ops Workbench</title>
+  <title>Qshell — Lightweight Rust Desktop Terminal &amp; Full-Stack Ops Workbench</title>
   <meta
     name="description"
-    content="Qshell — Rust-native terminal and full-stack ops workbench with an AI ops assistant, 50 terminal themes, 9 switchable UI styles, multi-protocol workspaces, SFTP preview, and zero-knowledge E2EE sync. Real product UI, Apache-2.0 open source."
+    content="Qshell — Rust-native terminal and full-stack ops workbench with an AI ops assistant, 50 terminal themes, 9 switchable UI styles, multi-protocol workspaces, SFTP preview, and zero-knowledge E2EE sync. Apache-2.0 open source."
   />
   <meta name="theme-color" content="#06080c" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Qshell — Lightweight Rust Desktop Terminal & Full-Stack Ops Workbench" />
+  <meta property="og:description" content="Tauri 2 + Rust desktop workbench (~60MB idle RAM) with 0ms offline Markov prediction, native SFTP preview, multi-protocol workspaces, and zero-knowledge E2EE sync." />
+  <meta property="og:image" content="./assets/screens/dashboard.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <link rel="apple-touch-icon" href="./assets/logo.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Subtle ambient dot-matrix & top radial glow -->
+  <!-- Ambient Background -->
   <div class="ambient-bg" aria-hidden="true">
     <div class="ambient-glow ambient-glow--cyan"></div>
     <div class="ambient-glow ambient-glow--emerald"></div>
     <div class="ambient-grid"></div>
   </div>
 
-  <!-- Minimalist Floating Navigation -->
+  <!-- Floating Navigation -->
   <header class="navbar" id="navbar">
     <div class="container navbar__inner">
-      <a class="brand" href="#top" aria-label="Qshell Home">
-        <img class="brand__logo" src="./assets/logo.png" alt="Qshell Logo" width="28" height="28" />
-        <span class="brand__name">Qshell</span>
-        <span class="brand__pill" id="nav-version-pill">
+      <div class="brand-group">
+        <a class="brand" href="#top" aria-label="Qshell Home">
+          <img class="brand__logo" src="./assets/logo.png" alt="Qshell Logo" width="28" height="28" />
+          <span class="brand__name">Qshell</span>
+        </a>
+        <a class="brand__pill" href="#download" id="nav-version-pill">
           <span class="pulse-dot" aria-hidden="true"></span>
           <span data-version-text>v1.0.27</span>
-        </span>
-      </a>
+        </a>
+      </div>
 
       <nav class="nav-links" aria-label="Primary Navigation">
-        <a href="#screens" data-i18n="nav_screens">Real UI</a>
-        <a href="#workbench" data-i18n="nav_demo">Demo</a>
-        <a href="#architecture" data-i18n="nav_features">Engineering</a>
-        <a href="#protocols" data-i18n="nav_protocols">Protocols</a>
-        <a href="#download" data-i18n="nav_download">Download</a>
+        <a href="#screens" data-nav-target="screens" data-i18n="nav_screens">Interface</a>
+        <a href="#workbench" data-nav-target="workbench" data-i18n="nav_demo">Playground</a>
+        <a href="#architecture" data-nav-target="architecture" data-i18n="nav_features">Engineering</a>
+        <a href="#download" data-nav-target="download" data-i18n="nav_download">Download</a>
+        <a href="#faq" data-nav-target="faq" data-i18n="nav_faq">FAQ</a>
       </nav>
 
       <div class="nav-actions">
@@ -48,6 +55,10 @@
           id="open-palette-btn"
           aria-label="Open Command Palette"
         >
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
           <span class="cmd-trigger__label" data-i18n="nav_cmd">Command</span>
           <span class="kbd-group" aria-hidden="true">
             <kbd id="mod-key">Ctrl</kbd><kbd>K</kbd>
@@ -70,32 +81,61 @@
             <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
           </svg>
         </a>
+
+        <button
+          type="button"
+          class="mobile-menu-btn"
+          id="mobile-menu-btn"
+          aria-label="Toggle Menu"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
       </div>
+    </div>
+    <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+    <div class="mobile-nav" id="mobile-nav" hidden>
+      <a href="#screens" data-i18n="nav_screens">Interface</a>
+      <a href="#workbench" data-i18n="nav_demo">Playground</a>
+      <a href="#architecture" data-i18n="nav_features">Engineering</a>
+      <a href="#download" data-i18n="nav_download">Download</a>
+      <a href="#faq" data-i18n="nav_faq">FAQ</a>
     </div>
   </header>
 
   <main id="top">
-    <!-- Hero Section -->
+    <!-- Hero Section with Above-the-Fold Showcase -->
     <section class="hero container">
-      <div class="hero__badge reveal">
+      <div class="hero__badge reveal is-visible">
         <span class="pulse-dot pulse-dot--emerald" aria-hidden="true"></span>
         <span data-i18n="hero_badge_prefix">Tauri 2 + Rust Core · Apache-2.0 Open Source</span>
         <span class="hero__badge-sep">·</span>
-        <span class="tabular-nums" id="hero-mem-chip" data-i18n="hero_badge_mem">~60MB Idle RAM</span>
+        <span class="tabular-nums" data-i18n="hero_badge_mem">~60MB Idle RAM</span>
       </div>
 
-      <h1 class="hero__title reveal">
+      <h1 class="hero__title reveal is-visible">
         <span data-i18n="hero_title_1">Light like a CLI.</span>
         <br />
         <span class="hero__title-accent" data-i18n="hero_title_2">Built like an ops command center.</span>
       </h1>
 
-      <p class="hero__subtitle reveal" data-i18n="hero_subtitle">
-        AI ops assistant with per-tab isolation, 50 terminal themes, and 9 switchable UI styles — inside a Rust-native multi-protocol workbench with 0ms offline prediction, native SFTP preview, and zero-knowledge E2EE sync.
+      <p class="hero__subtitle reveal is-visible" data-i18n="hero_subtitle">
+        AI ops assistant isolated per tab, 50 terminal themes, and 9 switchable UI styles — inside a Rust-native multi-protocol workbench with 0ms offline prediction, native SFTP preview, and zero-knowledge E2EE sync.
       </p>
 
-      <div class="hero__cta reveal">
-        <a class="btn btn--primary" id="hero-primary-download" href="#download">
+      <div class="hero__cta reveal is-visible">
+        <a
+          class="btn btn--primary"
+          id="hero-primary-download"
+          data-direct-download="hero"
+          href="https://github.com/Tomshushu/Qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe"
+          download
+        >
           <span class="btn__glow" aria-hidden="true"></span>
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -103,31 +143,31 @@
             <line x1="12" y1="15" x2="12" y2="3" />
           </svg>
           <span id="hero-os-label" data-i18n="hero_cta_default">Download Desktop</span>
+          <span class="btn__ver tabular-nums" data-version-text>v1.0.27</span>
         </a>
 
-        <a
-          class="btn btn--secondary"
-          href="https://gitee.com/Tom-shushu/qshell/releases"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <span class="bolt-icon" aria-hidden="true">⚡</span>
-          <span data-i18n="hero_cta_gitee">Gitee Mirror</span>
+        <a class="btn btn--secondary" href="#workbench">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="6 3 20 12 6 21 6 3" />
+          </svg>
+          <span data-i18n="hero_cta_demo">Try Live Playground</span>
         </a>
 
-        <a
-          class="btn btn--ghost"
-          href="https://github.com/Tomshushu/Qshell"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <span data-i18n="hero_cta_github">GitHub Source</span>
+        <a class="btn btn--ghost" href="#download">
+          <span data-i18n="hero_cta_all">All Platforms</span>
           <span aria-hidden="true">→</span>
         </a>
       </div>
 
-      <!-- Subtle Key Stats Strip -->
-      <div class="stats-strip reveal">
+      <!-- Smart Direct-Download Status Chip -->
+      <div class="mirror-status-inline reveal is-visible">
+        <span class="pulse-dot pulse-dot--cyan" aria-hidden="true"></span>
+        <span id="hero-mirror-status" data-i18n="mirror_probing">Detecting fastest direct download route for your network…</span>
+        <a class="mirror-status-inline__link" href="#download" data-i18n="mirror_manage">Change route</a>
+      </div>
+
+      <!-- Focused 4-Metric Strip -->
+      <div class="stats-strip reveal is-visible">
         <div class="stat-item">
           <div class="stat-item__value tabular-nums">~60 MB</div>
           <div class="stat-item__label" data-i18n="stat_ram">Idle Memory</div>
@@ -135,7 +175,7 @@
         <div class="stat-divider" aria-hidden="true"></div>
         <div class="stat-item">
           <div class="stat-item__value tabular-nums">0 ms</div>
-          <div class="stat-item__label" data-i18n="stat_markov">Local Markov Predict</div>
+          <div class="stat-item__label" data-i18n="stat_markov">Offline Prediction</div>
         </div>
         <div class="stat-divider" aria-hidden="true"></div>
         <div class="stat-item">
@@ -144,29 +184,41 @@
         </div>
         <div class="stat-divider" aria-hidden="true"></div>
         <div class="stat-item">
-          <div class="stat-item__value tabular-nums">50+</div>
-          <div class="stat-item__label" data-i18n="stat_themes">Terminal Themes</div>
-        </div>
-        <div class="stat-divider" aria-hidden="true"></div>
-        <div class="stat-item">
-          <div class="stat-item__value tabular-nums">9</div>
-          <div class="stat-item__label" data-i18n="stat_styles">UI Styles</div>
-        </div>
-        <div class="stat-divider" aria-hidden="true"></div>
-        <div class="stat-item">
           <div class="stat-item__value tabular-nums">AES-256</div>
-          <div class="stat-item__label" data-i18n="stat_crypto">Encrypted Vault &amp; Sync</div>
+          <div class="stat-item__label" data-i18n="stat_crypto">Vault &amp; E2EE Sync</div>
         </div>
+      </div>
+
+      <!-- Hero Above-the-Fold Product Showcase -->
+      <div class="hero-showcase reveal is-visible">
+        <button
+          type="button"
+          class="hero-showcase__frame"
+          id="hero-showcase-trigger"
+          aria-label="Inspect Qshell Desktop Preview"
+        >
+          <div class="hero-showcase__bar">
+            <span class="traffic-lights" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="hero-showcase__caption">Qshell Desktop · Tauri 2 + Rust</span>
+            <span class="hero-showcase__zoom" data-i18n="zoom_hint">Click to zoom</span>
+          </div>
+          <img
+            src="./assets/screens/dashboard.png"
+            alt="Qshell Desktop Workbench Dashboard"
+            width="1280"
+            height="800"
+          />
+        </button>
       </div>
     </section>
 
-    <!-- Real Product UI Gallery -->
+    <!-- Real Product UI Gallery + Interactive Style Lab -->
     <section class="section container screens-section" id="screens">
       <div class="section-header reveal">
         <span class="section-eyebrow" data-i18n="screens_eyebrow">REAL PRODUCT INTERFACE</span>
-        <h2 class="section-title" data-i18n="screens_title">This is Qshell — not an imagined mockup</h2>
+        <h2 class="section-title" data-i18n="screens_title">Every module built for daily production ops</h2>
         <p class="section-desc" data-i18n="screens_desc">
-          Open the real workbench: dashboard, terminal themes, unlimited split panes, SSH-based monitoring, connection dialog, and the AI ops assistant.
+          Browse real captures from the desktop app — click any screenshot to inspect full details in lightbox mode.
         </p>
       </div>
 
@@ -191,35 +243,59 @@
         </button>
       </div>
 
-      <div class="screen-window reveal" id="screen-window">
-        <div class="screen-window__bar">
-          <span class="traffic-lights" aria-hidden="true"><span></span><span></span><span></span></span>
-          <span class="screen-window__title" data-i18n="screen_window_title">Qshell · Real Workbench</span>
-          <span class="screen-window__hint" data-i18n="screen_window_hint">Screenshot from the desktop app</span>
-        </div>
-        <div class="screen-window__body">
+      <div class="screen-gallery reveal" id="screen-window">
+        <div class="screen-gallery__viewport">
           <div class="screen-panel is-active" data-screen-panel="dashboard">
-            <img src="./assets/screens/dashboard.png" alt="Qshell dashboard with server cards" />
-            <p class="screen-panel__caption" data-i18n="screen_dashboard_caption">Home dashboard · grouped server cards, one-click connect, tags and search.</p>
+            <img
+              class="zoomable-screen"
+              src="./assets/screens/dashboard.png"
+              alt="Qshell dashboard with server cards"
+              data-lightbox-title="screen_dashboard"
+              data-lightbox-caption="screen_dashboard_caption"
+            />
           </div>
           <div class="screen-panel" data-screen-panel="terminal-theme">
-            <img src="./assets/screens/terminal-themes.png" alt="Qshell terminal theme dialog" />
-            <p class="screen-panel__caption" data-i18n="screen_terminal_theme_caption">Terminal theme dialog · 50 built-in presets, custom colors, background media and opacity.</p>
+            <img
+              class="zoomable-screen"
+              src="./assets/screens/terminal-themes.png"
+              alt="Qshell terminal theme dialog"
+              loading="lazy"
+              data-lightbox-title="screen_terminal_theme"
+              data-lightbox-caption="screen_terminal_theme_caption"
+            />
           </div>
           <div class="screen-panel" data-screen-panel="split">
-            <img src="./assets/screens/split-panes.png" alt="Qshell recursive split panes" />
-            <p class="screen-panel__caption" data-i18n="screen_split_caption">Recursive split panes · independent terminals keep their own sessions and themes.</p>
+            <img
+              class="zoomable-screen"
+              src="./assets/screens/split-panes.png"
+              alt="Qshell recursive split panes"
+              loading="lazy"
+              data-lightbox-title="screen_split"
+              data-lightbox-caption="screen_split_caption"
+            />
           </div>
           <div class="screen-panel" data-screen-panel="monitor">
-            <img src="./assets/screens/monitoring.png" alt="Qshell SSH-based monitoring panel" />
-            <p class="screen-panel__caption" data-i18n="screen_monitor_caption">SSH telemetry · CPU, memory, disk I/O, network and process ranking over SSH.</p>
+            <img
+              class="zoomable-screen"
+              src="./assets/screens/monitoring.png"
+              alt="Qshell SSH-based monitoring panel"
+              loading="lazy"
+              data-lightbox-title="screen_monitor"
+              data-lightbox-caption="screen_monitor_caption"
+            />
           </div>
           <div class="screen-panel" data-screen-panel="connection">
-            <img src="./assets/screens/new-connection.png" alt="Qshell new connection dialog" />
-            <p class="screen-panel__caption" data-i18n="screen_connection_caption">Connection dialog · SSH, Windows, network devices, BMC, serial and local shell in one flow.</p>
+            <img
+              class="zoomable-screen"
+              src="./assets/screens/new-connection.png"
+              alt="Qshell new connection dialog"
+              loading="lazy"
+              data-lightbox-title="screen_connection"
+              data-lightbox-caption="screen_connection_caption"
+            />
           </div>
           <div class="screen-panel screen-panel--ai" data-screen-panel="ai">
-            <img class="screen-panel__bg" src="./assets/screens/terminal.png" alt="Qshell terminal background" />
+            <img class="screen-panel__bg" src="./assets/screens/terminal.png" alt="Qshell terminal background" loading="lazy" />
             <div class="ai-replica" aria-label="AI ops assistant">
               <div class="ai-replica__header">
                 <img src="./assets/logo.png" alt="" width="18" height="18" />
@@ -250,43 +326,81 @@
                 <span class="ai-replica__send">↑</span>
               </div>
             </div>
-            <p class="screen-panel__caption screen-panel__caption--overlay" data-i18n="screen_ai_caption">AI assistant scene rebuilt on a real terminal screenshot; the assistant panel follows the current app UI.</p>
+          </div>
+          <button type="button" class="screen-zoom-fab" id="screen-zoom-btn" aria-label="Zoom Screenshot">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 3 21 3 21 9" />
+              <polyline points="9 21 3 21 3 15" />
+              <line x1="21" y1="3" x2="14" y2="10" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+            <span data-i18n="zoom_btn">Fullscreen</span>
+          </button>
+        </div>
+
+        <div class="screen-gallery__footer">
+          <p class="screen-gallery__caption" id="active-screen-caption" data-i18n="screen_dashboard_caption">
+            Home dashboard · grouped server cards, one-click connect, tags and search.
+          </p>
+          <div class="screen-gallery__arrows">
+            <button type="button" class="circle-icon-btn" id="screen-prev-btn" aria-label="Previous Screen">←</button>
+            <button type="button" class="circle-icon-btn" id="screen-next-btn" aria-label="Next Screen">→</button>
           </div>
         </div>
       </div>
 
-      <div class="style-lab reveal">
-        <div class="style-lab__intro">
+      <!-- Live Interactive Style Lab -->
+      <div class="style-lab reveal" id="style-lab">
+        <div class="style-lab__left">
           <span class="section-eyebrow" data-i18n="style_lab_eyebrow">LOOK &amp; FEEL ENGINE</span>
           <h3 data-i18n="style_lab_title">9 interface styles. 50 terminal themes. Live switchable.</h3>
-          <p data-i18n="style_lab_desc">Click a palette token below — these are the real accent colors registered in Qshell's UI style engine. Terminal themes are switchable per pane.</p>
+          <p data-i18n="style_lab_desc">Click any style below — the live mini workbench previews Qshell's real accent palette, button treatment, and surface contrast in real time.</p>
+          <div class="style-lab__swatches" id="style-swatches" role="group" aria-label="Qshell UI styles">
+            <button type="button" class="style-swatch is-active" data-style="ubuntu" data-color="#E95420" data-name="Ubuntu" data-surface="#2c1623" data-mode="Dark"><span style="background:#E95420"></span>Ubuntu</button>
+            <button type="button" class="style-swatch" data-style="apple" data-color="#007AFF" data-name="Apple" data-surface="#131b29" data-mode="Dark"><span style="background:#007AFF"></span>Apple</button>
+            <button type="button" class="style-swatch" data-style="cyberpunk" data-color="#00F0FF" data-name="Cyberpunk" data-surface="#0d111c" data-mode="Neon"><span style="background:#00F0FF"></span>Cyberpunk</button>
+            <button type="button" class="style-swatch" data-style="anime" data-color="#FF7BA9" data-name="Anime" data-surface="#231624" data-mode="Pastel"><span style="background:#FF7BA9"></span>Anime</button>
+            <button type="button" class="style-swatch" data-style="nord" data-color="#5E81AC" data-name="Nord" data-surface="#242933" data-mode="Arctic"><span style="background:#5E81AC"></span>Nord</button>
+            <button type="button" class="style-swatch" data-style="retro-crt" data-color="#33FF33" data-name="Retro CRT" data-surface="#07150a" data-mode="Phosphor"><span style="background:#33FF33"></span>Retro CRT</button>
+            <button type="button" class="style-swatch" data-style="win98" data-color="#2563EB" data-name="Win98" data-surface="#182032" data-mode="Classic"><span style="background:#2563EB"></span>Win98</button>
+            <button type="button" class="style-swatch" data-style="mecha" data-color="#FFCC00" data-name="Mecha" data-surface="#1c190f" data-mode="Tactical"><span style="background:#FFCC00"></span>Mecha</button>
+            <button type="button" class="style-swatch" data-style="ink" data-color="#94A3B8" data-name="Ink" data-surface="#111317" data-mode="Monochrome"><span style="background:#94A3B8"></span>Ink</button>
+          </div>
         </div>
-        <div class="style-lab__swatches" id="style-swatches" role="group" aria-label="Qshell UI styles">
-          <button type="button" class="style-swatch is-active" data-style="ubuntu" data-color="#E95420" data-name="Ubuntu"><span style="background:#E95420"></span>Ubuntu</button>
-          <button type="button" class="style-swatch" data-style="apple" data-color="#007AFF" data-name="Apple"><span style="background:#007AFF"></span>Apple</button>
-          <button type="button" class="style-swatch" data-style="cyberpunk" data-color="#00F0FF" data-name="Cyberpunk"><span style="background:#00F0FF"></span>Cyberpunk</button>
-          <button type="button" class="style-swatch" data-style="anime" data-color="#FF7BA9" data-name="Anime"><span style="background:#FF7BA9"></span>Anime</button>
-          <button type="button" class="style-swatch" data-style="nord" data-color="#3F726D" data-name="Nord"><span style="background:#3F726D"></span>Nord</button>
-          <button type="button" class="style-swatch" data-style="retro-crt" data-color="#33FF33" data-name="Retro CRT"><span style="background:#33FF33"></span>Retro CRT</button>
-          <button type="button" class="style-swatch" data-style="win98" data-color="#000080" data-name="Win98"><span style="background:#000080"></span>Win98</button>
-          <button type="button" class="style-swatch" data-style="mecha" data-color="#FFCC00" data-name="Mecha"><span style="background:#FFCC00"></span>Mecha</button>
-          <button type="button" class="style-swatch" data-style="ink" data-color="#181A1D" data-name="Ink"><span style="background:#181A1D"></span>Ink</button>
-        </div>
-        <div class="style-lab__preview" id="style-preview">
-          <span class="style-lab__preview-label" data-i18n="style_lab_preview">Selected style</span>
-          <strong id="style-preview-name">Ubuntu</strong>
-          <span class="style-lab__preview-dot" id="style-preview-dot"></span>
+
+        <div class="style-lab__stage" id="style-preview">
+          <div class="mini-ui">
+            <div class="mini-ui__bar">
+              <span class="mini-ui__dot"></span>
+              <strong id="style-preview-name">Ubuntu</strong>
+              <span class="mini-ui__tag" id="style-preview-mode">Dark</span>
+            </div>
+            <div class="mini-ui__body">
+              <div class="mini-ui__card">
+                <div class="mini-ui__row">
+                  <span class="mini-ui__pill">SSH · prod-edge-01</span>
+                  <span class="mini-ui__latency">11ms</span>
+                </div>
+                <div class="mini-ui__code">$ systemctl status nginx --no-pager</div>
+                <div class="mini-ui__actions">
+                  <span class="mini-ui__btn mini-ui__btn--primary" data-i18n="style_connect">Connect</span>
+                  <span class="mini-ui__btn">SFTP</span>
+                  <span class="mini-ui__btn">AI</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Creative Interactive Workbench Simulator -->
+    <!-- Interactive Workbench Playground -->
     <section class="workbench-section container" id="workbench">
       <div class="section-header reveal">
-        <span class="section-eyebrow" data-i18n="wb_eyebrow">INTERACTIVE WORKBENCH</span>
-        <h2 class="section-title" data-i18n="wb_title">Try the workflow right in your browser</h2>
+        <span class="section-eyebrow" data-i18n="wb_eyebrow">INTERACTIVE PLAYGROUND</span>
+        <h2 class="section-title" data-i18n="wb_title">Test core workflows directly in your browser</h2>
         <p class="section-desc" data-i18n="wb_desc">
-          Switch between the four live scenes below, or click presets / press Tab inside the simulated terminal to test 0ms slot-aware completion.
+          Type in the live terminal below to test 0ms Markov predictions, click window tabs to switch scenes, or try client-side E2EE key derivation.
         </p>
       </div>
 
@@ -314,73 +428,85 @@
         </button>
       </div>
 
-      <!-- App Window Mockup with subtle tilt -->
+      <!-- Interactive Ops Console -->
       <div class="app-stage reveal" id="app-stage">
         <div class="app-window" id="app-window">
-          <!-- Window Titlebar -->
           <div class="app-window__titlebar">
             <div class="traffic-lights" aria-hidden="true">
               <span></span><span></span><span></span>
             </div>
 
             <div class="app-window__tabs">
-              <div class="win-tab win-tab--active">
+              <button type="button" class="win-tab win-tab--active" data-win-scene="markov">
                 <span class="status-dot status-dot--emerald"></span>
                 <span>prod-gateway-01</span>
                 <span class="win-tab__badge">SSH</span>
-              </div>
-              <div class="win-tab">
+              </button>
+              <button type="button" class="win-tab" data-win-scene="split">
+                <span class="status-dot status-dot--cyan"></span>
+                <span>telemetry-split</span>
+                <span class="win-tab__badge">WebGL</span>
+              </button>
+              <button type="button" class="win-tab" data-win-scene="sftp">
                 <span class="status-dot status-dot--cyan"></span>
                 <span>edge-k8s-node</span>
                 <span class="win-tab__badge">SFTP</span>
-              </div>
-              <div class="win-tab">
+              </button>
+              <button type="button" class="win-tab" data-win-scene="e2ee">
                 <span class="status-dot status-dot--amber"></span>
-                <span>COM4 · 115200</span>
-                <span class="win-tab__badge">Serial</span>
-              </div>
+                <span>vault-sync</span>
+                <span class="win-tab__badge">AES</span>
+              </button>
             </div>
 
             <div class="app-window__meta">
-              <span class="hud-chip" id="webgl-hud-chip">
-                <span class="pulse-dot pulse-dot--cyan"></span>
-                <span>WebGL 3/8 · LRU OK</span>
-              </span>
+              <span class="hud-chip" id="cycle-state-chip" data-i18n="hud_auto">Auto</span>
               <span class="hud-chip tabular-nums" id="ram-hud-chip">RAM 58.4 MB</span>
             </div>
           </div>
 
-          <!-- Interactive Scene Views -->
           <div class="app-window__body">
-            <!-- Scene 1: Markov 0ms Local Command Prediction -->
+            <!-- Scene 1: Live Interactive Terminal + Markov Prediction -->
             <div class="scene-panel is-active" data-scene-panel="markov">
-              <div class="term-shell">
+              <div class="term-shell" id="markov-term-shell">
                 <div class="term-statusbar">
                   <div class="term-cwd">
                     <span class="cwd-tag">OSC-7 CWD</span>
-                    <code>~/deploy/qshell-prod</code>
+                    <code id="markov-cwd-text">~/deploy/qshell-prod</code>
                   </div>
                   <div class="term-markov-stat">
                     <span class="badge badge--emerald">0ms Local Inference</span>
-                    <span class="badge badge--slate">0 Token · Offline</span>
+                    <span class="badge badge--slate">Interactive Shell</span>
                   </div>
                 </div>
 
                 <div class="term-output" id="markov-term-output"></div>
 
-                <div class="term-input-row">
+                <label class="term-input-row" for="markov-live-input">
                   <span class="term-prompt">ops@prod-01:~/deploy$</span>
-                  <span class="term-typed" id="markov-typed"></span><span class="term-ghost" id="markov-ghost"></span><span class="term-cursor" aria-hidden="true"></span>
+                  <div class="term-input-wrap">
+                    <div class="term-mirror" aria-hidden="true">
+                      <span class="term-typed" id="markov-typed"></span><span class="term-ghost" id="markov-ghost"></span>
+                    </div>
+                    <input
+                      type="text"
+                      id="markov-live-input"
+                      class="term-live-input"
+                      autocomplete="off"
+                      spellcheck="false"
+                      aria-label="Simulated Terminal Input"
+                    />
+                  </div>
                   <button type="button" class="tab-accept-pill" id="markov-accept-btn" title="Press Tab to accept">
                     <kbd>Tab</kbd>
                     <span id="markov-confidence">P=0.94</span>
                   </button>
-                </div>
+                </label>
 
                 <div class="term-presets">
-                  <span class="term-presets__hint" data-i18n="markov_try">Click a preset or press Tab:</span>
+                  <span class="term-presets__hint" data-i18n="markov_try">Try typing (`docker`, `git`, `sys`), click a preset, or press Tab / Enter:</span>
                   <button type="button" class="preset-chip is-selected" data-preset="0">
-                    <code>mkdir v1.0.25 && ...</code>
+                    <code>mkdir v1.0.27 &amp;&amp; ...</code>
                   </button>
                   <button type="button" class="preset-chip" data-preset="1">
                     <code>docker compose ps</code>
@@ -392,7 +518,7 @@
               </div>
             </div>
 
-            <!-- Scene 2: Split Panes + Live Metrics + WebGL Scheduler -->
+            <!-- Scene 2: Split Panes + Live Metrics + WebGL Guard -->
             <div class="scene-panel" data-scene-panel="split">
               <div class="split-workspace">
                 <div class="split-pane split-pane--main">
@@ -444,14 +570,14 @@
                       <span>#3 · WebGL Context Guard</span>
                       <span class="badge badge--amber">Circuit Breaker Armed</span>
                     </div>
-                    <div class="webgl-slots">
-                      <div class="webgl-slot is-gpu"><span>Tab 1</span><code>GPU</code></div>
-                      <div class="webgl-slot is-gpu"><span>Tab 2</span><code>GPU</code></div>
-                      <div class="webgl-slot is-gpu"><span>Tab 3</span><code>GPU</code></div>
-                      <div class="webgl-slot is-dom"><span>Bg Tab</span><code>DOM LRU</code></div>
+                    <div class="webgl-slots" id="webgl-slots">
+                      <button type="button" class="webgl-slot is-gpu" data-slot="0"><span>Tab 1</span><code>GPU</code></button>
+                      <button type="button" class="webgl-slot is-gpu" data-slot="1"><span>Tab 2</span><code>GPU</code></button>
+                      <button type="button" class="webgl-slot is-gpu" data-slot="2"><span>Tab 3</span><code>GPU</code></button>
+                      <button type="button" class="webgl-slot is-dom" data-slot="3"><span>Bg Tab</span><code>DOM LRU</code></button>
                     </div>
                     <p class="webgl-caption" data-i18n="webgl_caption">
-                      Automatically evicts hidden background WebGL contexts via LRU and drops cleanly to DOM rendering, preventing GPU thrashing loops.
+                      Click any tab slot to simulate LRU GPU/DOM handoff — hidden background WebGL contexts step down gracefully to prevent crashes.
                     </p>
                   </div>
                 </div>
@@ -470,15 +596,14 @@
                     <span class="crumb is-current">release-dist</span>
                   </div>
                   <div class="sftp-rows">
-                    <div class="sftp-row"><span>📁 ..</span><span class="tabular-nums">—</span></div>
-                    <div class="sftp-row is-selected"><span>📄 nginx-prod.conf</span><span class="tabular-nums">4.2 KB</span></div>
-                    <div class="sftp-row"><span>📘 architecture.docx</span><span class="tabular-nums">1.8 MB</span></div>
-                    <div class="sftp-row"><span>📊 metrics-q4.xlsx</span><span class="tabular-nums">642 KB</span></div>
-                    <div class="sftp-row"><span>📦 app-bundle.tar.gz</span><span class="tabular-nums">18.4 MB</span></div>
+                    <button type="button" class="sftp-row is-selected" data-file="nginx-prod.conf"><span>nginx-prod.conf</span><span class="tabular-nums">4.2 KB</span></button>
+                    <button type="button" class="sftp-row" data-file="architecture.docx"><span>architecture.docx</span><span class="tabular-nums">1.8 MB</span></button>
+                    <button type="button" class="sftp-row" data-file="metrics-q4.xlsx"><span>metrics-q4.xlsx</span><span class="tabular-nums">642 KB</span></button>
+                    <button type="button" class="sftp-row" data-file="app-bundle.tar.gz"><span>app-bundle.tar.gz</span><span class="tabular-nums">18.4 MB</span></button>
                   </div>
                   <div class="transfer-beam">
                     <div class="transfer-beam__top">
-                      <span>↑ app-bundle.tar.gz → /opt/srv</span>
+                      <span id="sftp-transfer-label">↑ nginx-prod.conf → /etc/nginx/conf.d/</span>
                       <span class="tabular-nums" id="sftp-speed">46.8 MB/s</span>
                     </div>
                     <div class="transfer-beam__track">
@@ -490,9 +615,9 @@
                 <div class="sftp-preview">
                   <div class="sftp-preview__bar">
                     <span class="badge badge--cyan" data-i18n="sftp_preview_badge">Zero-Dependency Native Preview</span>
-                    <code>nginx-prod.conf · UTF-8</code>
+                    <code id="sftp-preview-meta">nginx-prod.conf · UTF-8</code>
                   </div>
-                  <pre class="code-preview"><code><span class="c-kw">upstream</span> <span class="c-fn">qshell_edge</span> {
+                  <pre class="code-preview"><code id="sftp-preview-code"><span class="c-kw">upstream</span> <span class="c-fn">qshell_edge</span> {
   <span class="c-kw">server</span> 10.24.0.18:8443 max_fails=2;
   <span class="c-kw">keepalive</span> 64;
 }
@@ -512,38 +637,44 @@
               </div>
             </div>
 
-            <!-- Scene 4: Zero-Knowledge E2EE & Encrypted Rust Vault -->
+            <!-- Scene 4: Real Browser WebCrypto E2EE Playground -->
             <div class="scene-panel" data-scene-panel="e2ee">
-              <div class="e2ee-stage">
-                <div class="e2ee-node">
-                  <div class="e2ee-node__icon">🗄️</div>
-                  <div class="e2ee-node__title" data-i18n="e2ee_n1_t">OS Keychain + Rust Vault</div>
-                  <div class="e2ee-node__desc" data-i18n="e2ee_n1_d">Tokens and master secrets stay inside an encrypted SQLite vault—never plaintext localStorage.</div>
-                  <code class="e2ee-sample">pat: ghp_••••••••••••</code>
-                </div>
+              <div class="e2ee-stage-wrap">
+                <div class="e2ee-stage">
+                  <div class="e2ee-node">
+                    <div class="e2ee-node__title" data-i18n="e2ee_n1_t">OS Keychain + Rust Vault</div>
+                    <div class="e2ee-node__desc" data-i18n="e2ee_n1_d">Secrets live in an AES-encrypted SQLite vault—never plaintext localStorage.</div>
+                    <input
+                      type="text"
+                      id="e2ee-demo-input"
+                      class="e2ee-input"
+                      value="Qshell-Master-Key"
+                      aria-label="Test encryption passphrase"
+                      data-i18n-placeholder="e2ee_placeholder"
+                    />
+                  </div>
 
-                <div class="e2ee-arrow" aria-hidden="true">
-                  <div class="e2ee-pulse-line"></div>
-                  <span class="e2ee-algo">PBKDF2 + AES-256-GCM</span>
-                </div>
+                  <div class="e2ee-arrow" aria-hidden="true">
+                    <div class="e2ee-pulse-line"></div>
+                    <span class="e2ee-algo">PBKDF2 + AES-256-GCM</span>
+                  </div>
 
-                <div class="e2ee-node e2ee-node--cipher">
-                  <div class="e2ee-node__icon">🔐</div>
-                  <div class="e2ee-node__title" data-i18n="e2ee_n2_t">Client-Side E2EE Packing</div>
-                  <div class="e2ee-node__desc" data-i18n="e2ee_n2_d">Key derivation &amp; AES-GCM encryption happen strictly on your device. Master passwords never leave.</div>
-                  <code class="e2ee-sample tabular-nums" id="cipher-stream">v1:9f3a8c:e41b09...</code>
-                </div>
+                  <div class="e2ee-node e2ee-node--cipher">
+                    <div class="e2ee-node__title" data-i18n="e2ee_n2_t">Client-Side WebCrypto Seal</div>
+                    <div class="e2ee-node__desc" data-i18n="e2ee_n2_d">Edit the test secret on the left — real SHA-256 / AES-GCM output updates on your device.</div>
+                    <code class="e2ee-sample tabular-nums" id="cipher-stream">v1:9f3a8c:e41b09...</code>
+                  </div>
 
-                <div class="e2ee-arrow" aria-hidden="true">
-                  <div class="e2ee-pulse-line"></div>
-                  <span class="e2ee-algo">Private Repo Sync</span>
-                </div>
+                  <div class="e2ee-arrow" aria-hidden="true">
+                    <div class="e2ee-pulse-line"></div>
+                    <span class="e2ee-algo">Private Repo Sync</span>
+                  </div>
 
-                <div class="e2ee-node">
-                  <div class="e2ee-node__icon">☁️</div>
-                  <div class="e2ee-node__title" data-i18n="e2ee_n3_t">Private GitHub / Gitee Sync</div>
-                  <div class="e2ee-node__desc" data-i18n="e2ee_n3_d">Roam hosts, keys, and settings through your own private repo with zero central servers.</div>
-                  <code class="e2ee-sample">backup-snapshot.enc</code>
+                  <div class="e2ee-node">
+                    <div class="e2ee-node__title" data-i18n="e2ee_n3_t">Private GitHub / Gitee Sync</div>
+                    <div class="e2ee-node__desc" data-i18n="e2ee_n3_d">Roam hosts and keys via your own private repo with zero central servers.</div>
+                    <code class="e2ee-sample">backup-snapshot.enc</code>
+                  </div>
                 </div>
               </div>
             </div>
@@ -552,7 +683,7 @@
       </div>
     </section>
 
-    <!-- Engineering Bento Grid -->
+    <!-- Engineering Asymmetric Bento Grid (8 Cards across 9 Grid Cells = Zero Gaps) -->
     <section class="section container" id="architecture">
       <div class="section-header reveal">
         <span class="section-eyebrow" data-i18n="feat_eyebrow">CRAFTED FOR REAL OPS</span>
@@ -560,52 +691,90 @@
       </div>
 
       <div class="bento-grid" id="bento-grid">
-        <article class="bento-card reveal">
-          <div class="bento-card__icon">⚡</div>
+        <article class="bento-card bento-card--wide reveal">
+          <div class="bento-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+          </div>
           <h3 data-i18n="f1_title">Tauri 2 + Rust Native Core</h3>
-          <p data-i18n="f1_desc">Runs at ~60MB idle RAM with sub-second startup; high-volume session recording writes on a dedicated 64KB Rust BufWriter thread.</p>
+          <p data-i18n="f1_desc">Runs at ~60MB idle RAM with sub-second startup; high-volume session recording writes on a dedicated 64KB Rust BufWriter thread so rapid log bursts stay at steady 60fps.</p>
         </article>
 
         <article class="bento-card reveal">
-          <div class="bento-card__icon">🧠</div>
+          <div class="bento-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 17 10 11 4 5" />
+              <line x1="12" y1="19" x2="20" y2="19" />
+            </svg>
+          </div>
           <h3 data-i18n="f2_title">0ms Offline Markov Prediction</h3>
-          <p data-i18n="f2_desc">Combines OSC-7 working directory tracking with a first-order transition model—zero network RTT, zero LLM token cost, air-gap friendly.</p>
+          <p data-i18n="f2_desc">Combines OSC-7 working directory tracking with a local transition model — zero network RTT, zero token cost, air-gap friendly.</p>
         </article>
 
         <article class="bento-card reveal">
-          <div class="bento-card__icon">🛡️</div>
+          <div class="bento-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </div>
           <h3 data-i18n="f3_title">WebGL Circuit Breaker &amp; Leak Guard</h3>
-          <p data-i18n="f3_desc">Enforces active WebGL context quotas with LRU fallback to DOM; cleans up child process trees, Blob URLs, and temp certs on exit/crash.</p>
+          <p data-i18n="f3_desc">Enforces active WebGL context quotas with LRU fallback to DOM and cleans up child processes, Blob URLs, and temp certs on exit.</p>
         </article>
 
         <article class="bento-card reveal">
-          <div class="bento-card__icon">📁</div>
+          <div class="bento-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+            </svg>
+          </div>
           <h3 data-i18n="f4_title">Modern SFTP &amp; Native Doc Viewer</h3>
-          <p data-i18n="f4_desc">Capsule breadcrumbs, high-concurrency directory transfers, and instant built-in previews for docx, xlsx, pptx, pdf, and source files.</p>
+          <p data-i18n="f4_desc">Dual-pane workspace, isolated transfer queues, and instant built-in previews for docx, xlsx, pptx, pdf, and source files.</p>
         </article>
 
         <article class="bento-card reveal">
-          <div class="bento-card__icon">📊</div>
+          <div class="bento-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            </svg>
+          </div>
           <h3 data-i18n="f5_title">SSH Telemetry &amp; Control</h3>
           <p data-i18n="f5_desc">Streams CPU, memory, disk I/O, and network over standard SSH alongside integrated Systemd, process tree, and Docker controls.</p>
         </article>
 
         <article class="bento-card reveal">
-          <div class="bento-card__icon">🤖</div>
+          <div class="bento-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="3" />
+              <path d="M9 9h6v6H9z" />
+            </svg>
+          </div>
           <h3 data-i18n="f6_title">Extensible MCP Plugin Hub</h3>
           <p data-i18n="f6_desc">Ships with Docker, JVM, K8s, Nginx, and Linux diagnostics plus standard Stdio/HTTP MCP servers gated by DLP sanitization.</p>
         </article>
 
         <article class="bento-card reveal">
-          <div class="bento-card__icon">🧩</div>
+          <div class="bento-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+            </svg>
+          </div>
           <h3 data-i18n="f7_title">AI Ops Assistant, Isolated Per Tab</h3>
-          <p data-i18n="f7_desc">Ask diagnostics in natural language, inspect suggested read-only commands, and keep each dashboard or terminal tab's assistant window independent.</p>
+          <p data-i18n="f7_desc">Ask diagnostics in natural language, inspect suggested read-only commands, and keep each dashboard or terminal tab window independent.</p>
         </article>
 
         <article class="bento-card reveal">
-          <div class="bento-card__icon">🎨</div>
+          <div class="bento-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="13.5" cy="6.5" r=".5" />
+              <circle cx="17.5" cy="10.5" r=".5" />
+              <circle cx="8.5" cy="7.5" r=".5" />
+              <circle cx="6.5" cy="12.5" r=".5" />
+              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z" />
+            </svg>
+          </div>
           <h3 data-i18n="f8_title">50 Terminal Themes · 9 UI Styles</h3>
-          <p data-i18n="f8_desc">Switch terminal palettes, background media and app-wide design languages on the fly — from Apple and Nord to Cyberpunk and Retro CRT.</p>
+          <p data-i18n="f8_desc">Switch terminal palettes, background media, and app-wide design languages on the fly — from Apple and Nord to Cyberpunk and Retro CRT.</p>
         </article>
       </div>
     </section>
@@ -631,14 +800,23 @@
       </div>
     </section>
 
-    <!-- Cross-Platform Download Matrix -->
+    <!-- Streamlined Direct-Download Matrix -->
     <section class="section container" id="download">
       <div class="section-header reveal">
-        <span class="section-eyebrow" data-i18n="dl_eyebrow">DOWNLOAD &amp; INSTALL</span>
-        <h2 class="section-title" data-i18n="dl_title">Pick your platform and ship faster</h2>
+        <span class="section-eyebrow" data-i18n="dl_eyebrow">DIRECT DOWNLOAD</span>
+        <h2 class="section-title" data-i18n="dl_title">Pick your platform and start downloading immediately</h2>
         <p class="section-desc" data-i18n="dl_desc">
-          Your current OS is highlighted automatically. Dual distribution via GitHub &amp; Gitee mirrors with Minisign-verified in-app OTA updates.
+          Downloads start directly on this page using the fastest reachable route detected for your network. All binaries are Minisign-verified.
         </p>
+
+        <div class="route-bar" role="group" aria-label="Download Route Selector">
+          <span class="route-bar__status" id="dl-route-summary" data-i18n="route_auto_probing">Auto route: probing network…</span>
+          <div class="route-pills">
+            <button type="button" class="route-pill is-active" data-route="auto" data-i18n="route_auto">Auto</button>
+            <button type="button" class="route-pill" data-route="github">GitHub</button>
+            <button type="button" class="route-pill" data-route="gitee" data-i18n="route_gitee">Gitee Mirror</button>
+          </div>
+        </div>
       </div>
 
       <div class="download-grid">
@@ -647,53 +825,40 @@
           <div class="download-card__head">
             <div>
               <h3>Windows</h3>
-              <span class="download-card__arch" data-i18n="dl_win_arch">x64 (ARM64 compatible) · Installer / Portable</span>
+              <span class="download-card__arch" data-i18n="dl_win_arch">x64 (ARM64 compatible)</span>
             </div>
-            <span class="recommended-tag" data-i18n="dl_recommended">Recommended</span>
+            <span class="recommended-tag" data-i18n="dl_recommended">Your OS</span>
           </div>
           <div class="download-card__links">
             <a
-              class="dl-btn dl-btn--github"
+              class="dl-btn dl-btn--primary"
               data-asset-template="Qshell_{ver}_x64-setup.exe"
-              data-host="github"
-              href="https://github.com/Tomshushu/Qshell/releases/latest"
-              target="_blank"
-              rel="noopener noreferrer"
+              data-direct-download="win-exe"
+              href="https://github.com/Tomshushu/Qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe"
+              download
             >
-              <span data-i18n="dl_gh_exe">GitHub Releases (.exe)</span>
+              <span data-i18n="dl_win_primary">Download Installer (.exe)</span>
             </a>
-            <div class="dl-btn-row">
+            <div class="dl-chip-row">
               <a
-                class="dl-btn dl-btn--github"
+                class="dl-chip"
                 data-asset-template="Qshell_{ver}_x64-portable.zip"
-                data-host="github"
-                href="https://github.com/Tomshushu/Qshell/releases/latest"
-                target="_blank"
-                rel="noopener noreferrer"
+                data-direct-download="win-zip"
+                href="https://github.com/Tomshushu/Qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-portable.zip"
+                download
               >
                 <span data-i18n="dl_win_zip">Portable (.zip)</span>
               </a>
               <a
-                class="dl-btn dl-btn--gitee"
-                data-asset-template="Qshell_{ver}_x64-portable.zip"
-                data-host="gitee"
-                href="https://gitee.com/Tom-shushu/qshell/releases"
-                target="_blank"
-                rel="noopener noreferrer"
+                class="dl-chip"
+                data-asset-template="SHA256SUMS.txt"
+                data-direct-download="sha"
+                href="https://github.com/Tomshushu/Qshell/releases/download/v1.0.27/SHA256SUMS.txt"
+                download
               >
-                <span data-i18n="dl_gitee_zip">⚡ Gitee (.zip)</span>
+                <span>SHA256SUMS.txt</span>
               </a>
             </div>
-            <a
-              class="dl-btn dl-btn--gitee"
-              data-asset-template="Qshell_{ver}_x64-setup.exe"
-              data-host="gitee"
-              href="https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_x64-setup.exe"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span data-i18n="dl_gitee_exe">⚡ Gitee Mirror (.exe)</span>
-            </a>
           </div>
         </div>
 
@@ -702,53 +867,40 @@
           <div class="download-card__head">
             <div>
               <h3>macOS</h3>
-              <span class="download-card__arch" data-i18n="dl_mac_arch">Universal (Intel + Apple Silicon) · .dmg</span>
+              <span class="download-card__arch" data-i18n="dl_mac_arch">Universal (Apple Silicon + Intel)</span>
             </div>
-            <span class="recommended-tag" data-i18n="dl_recommended">Recommended</span>
+            <span class="recommended-tag" data-i18n="dl_recommended">Your OS</span>
           </div>
           <div class="download-card__links">
             <a
-              class="dl-btn dl-btn--github"
+              class="dl-btn dl-btn--primary"
               data-asset-template="Qshell_{ver}_universal.dmg"
-              data-host="github"
-              href="https://github.com/Tomshushu/Qshell/releases/latest"
-              target="_blank"
-              rel="noopener noreferrer"
+              data-direct-download="mac-universal"
+              href="https://github.com/Tomshushu/Qshell/releases/download/v1.0.27/Qshell_1.0.27_universal.dmg"
+              download
             >
-              <span data-i18n="dl_mac_universal">Universal .dmg (Recommended)</span>
+              <span data-i18n="dl_mac_universal">Download Universal (.dmg)</span>
             </a>
-            <div class="dl-btn-row">
+            <div class="dl-chip-row">
               <a
-                class="dl-btn dl-btn--github"
+                class="dl-chip"
                 data-asset-template="Qshell_{ver}_aarch64.dmg"
-                data-host="github"
-                href="https://github.com/Tomshushu/Qshell/releases/latest"
-                target="_blank"
-                rel="noopener noreferrer"
+                data-direct-download="mac-arm"
+                href="https://github.com/Tomshushu/Qshell/releases/download/v1.0.27/Qshell_1.0.27_aarch64.dmg"
+                download
               >
                 <span data-i18n="dl_mac_arm">Apple Silicon</span>
               </a>
               <a
-                class="dl-btn dl-btn--github"
+                class="dl-chip"
                 data-asset-template="Qshell_{ver}_x64.dmg"
-                data-host="github"
-                href="https://github.com/Tomshushu/Qshell/releases/latest"
-                target="_blank"
-                rel="noopener noreferrer"
+                data-direct-download="mac-intel"
+                href="https://github.com/Tomshushu/Qshell/releases/download/v1.0.27/Qshell_1.0.27_x64.dmg"
+                download
               >
                 <span data-i18n="dl_mac_intel">Intel (x86_64)</span>
               </a>
             </div>
-            <a
-              class="dl-btn dl-btn--gitee"
-              data-asset-template="Qshell_{ver}_universal.dmg"
-              data-host="gitee"
-              href="https://gitee.com/Tom-shushu/qshell/releases"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span data-i18n="dl_gitee_dmg">⚡ Gitee Mirror · Universal (.dmg)</span>
-            </a>
           </div>
         </div>
 
@@ -757,61 +909,75 @@
           <div class="download-card__head">
             <div>
               <h3>Linux</h3>
-              <span class="download-card__arch" data-i18n="dl_linux_arch">x86_64 · .AppImage / .deb / .rpm</span>
+              <span class="download-card__arch" data-i18n="dl_linux_arch">x86_64 / amd64</span>
             </div>
-            <span class="recommended-tag" data-i18n="dl_recommended">Recommended</span>
+            <span class="recommended-tag" data-i18n="dl_recommended">Your OS</span>
           </div>
           <div class="download-card__links">
             <a
-              class="dl-btn dl-btn--github"
+              class="dl-btn dl-btn--primary"
               data-asset-template="Qshell_{ver}_amd64.AppImage"
-              data-host="github"
-              href="https://github.com/Tomshushu/Qshell/releases/latest"
-              target="_blank"
-              rel="noopener noreferrer"
+              data-direct-download="linux-appimage"
+              href="https://github.com/Tomshushu/Qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.AppImage"
+              download
             >
-              <span data-i18n="dl_gh_appimage">GitHub Releases (.AppImage)</span>
+              <span data-i18n="dl_linux_primary">Download .AppImage</span>
             </a>
-            <div class="dl-btn-row">
+            <div class="dl-chip-row">
               <a
-                class="dl-btn dl-btn--github"
+                class="dl-chip"
                 data-asset-template="Qshell_{ver}_amd64.deb"
-                data-host="github"
-                href="https://github.com/Tomshushu/Qshell/releases/latest"
-                target="_blank"
-                rel="noopener noreferrer"
+                data-direct-download="linux-deb"
+                href="https://github.com/Tomshushu/Qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.deb"
+                download
               >
                 <span data-i18n="dl_deb_pkg">.deb Package</span>
               </a>
               <a
-                class="dl-btn dl-btn--github"
+                class="dl-chip"
                 data-asset-template="Qshell-{ver}-1.x86_64.rpm"
-                data-host="github"
-                href="https://github.com/Tomshushu/Qshell/releases/latest"
-                target="_blank"
-                rel="noopener noreferrer"
+                data-direct-download="linux-rpm"
+                href="https://github.com/Tomshushu/Qshell/releases/download/v1.0.27/Qshell-1.0.27-1.x86_64.rpm"
+                download
               >
                 <span data-i18n="dl_rpm_pkg">.rpm Package</span>
               </a>
             </div>
-            <a
-              class="dl-btn dl-btn--gitee"
-              data-asset-template="Qshell_{ver}_amd64.AppImage"
-              data-host="gitee"
-              href="https://gitee.com/Tom-shushu/qshell/releases/download/v1.0.27/Qshell_1.0.27_amd64.AppImage"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span data-i18n="dl_gitee_appimage">⚡ Gitee Mirror (.AppImage)</span>
-            </a>
           </div>
         </div>
       </div>
 
-      <!-- Quick Clone Box -->
+      <!-- Quick Clone & Checksum Bar -->
       <div class="clone-bar reveal">
         <code id="clone-command-text">git clone https://github.com/Tomshushu/Qshell.git</code>
         <button type="button" class="copy-btn" id="copy-clone-btn" data-i18n="copy_btn">Copy</button>
+      </div>
+    </section>
+
+    <!-- Install & Verification FAQ -->
+    <section class="section container faq-section" id="faq">
+      <div class="section-header reveal">
+        <span class="section-eyebrow" data-i18n="faq_eyebrow">INSTALLATION &amp; VERIFICATION</span>
+        <h2 class="section-title" data-i18n="faq_title">Quick setup notes</h2>
+      </div>
+
+      <div class="faq-list reveal">
+        <details class="faq-item" open>
+          <summary data-i18n="faq_q1">How does Qshell choose between GitHub and the mirror for downloads?</summary>
+          <p data-i18n="faq_a1">When you open this page, lightweight background latency probes check reachability to both GitHub Releases and the Gitee Mirror and automatically point every download button directly to the binary on the faster route — with zero extra hops or tabs.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="faq_q2">macOS says the app cannot be verified on first launch?</summary>
+          <p data-i18n="faq_a2">Because Qshell is community-maintained open-source software, you can allow it in System Settings → Privacy &amp; Security or clear the quarantine attribute via: <code>xattr -cr /Applications/Qshell.app</code>.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="faq_q3">How do I run the Linux AppImage or verify package checksums?</summary>
+          <p data-i18n="faq_a3">Grant execute permission with <code>chmod +x Qshell_*.AppImage</code> before launching. To verify integrity, download <code>SHA256SUMS.txt</code> from the Windows card or release assets and run <code>sha256sum -c SHA256SUMS.txt</code>.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="faq_q4">Are my SSH keys, passwords, and AI API tokens sent to any Qshell server?</summary>
+          <p data-i18n="faq_a4">No. Credentials stay inside an encrypted local SQLite vault protected by your OS keychain, and optional cloud roaming encrypts snapshots client-side with PBKDF2 + AES-256-GCM to your own private Git repository.</p>
+        </details>
       </div>
     </section>
   </main>
@@ -846,6 +1012,35 @@
       </div>
       <div class="palette__list" id="palette-list" role="listbox"></div>
     </div>
+  </div>
+
+  <!-- Lightbox Modal for Real Screenshots -->
+  <div class="lightbox-backdrop" id="lightbox-backdrop" hidden>
+    <div class="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+      <div class="lightbox__bar">
+        <span class="lightbox__title" id="lightbox-title">Dashboard</span>
+        <div class="lightbox__controls">
+          <button type="button" class="circle-icon-btn" id="lightbox-prev" aria-label="Previous Image">←</button>
+          <button type="button" class="circle-icon-btn" id="lightbox-next" aria-label="Next Image">→</button>
+          <button type="button" class="circle-icon-btn" id="lightbox-close" aria-label="Close Lightbox">✕</button>
+        </div>
+      </div>
+      <div class="lightbox__stage">
+        <img id="lightbox-img" src="./assets/screens/dashboard.png" alt="Qshell screenshot preview" />
+      </div>
+      <p class="lightbox__caption" id="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <!-- Direct Download Feedback Toast -->
+  <div class="download-toast" id="download-toast" hidden role="status" aria-live="polite">
+    <span class="pulse-dot pulse-dot--emerald" aria-hidden="true"></span>
+    <div class="download-toast__body">
+      <strong id="download-toast-title">Starting download…</strong>
+      <span id="download-toast-sub">Direct binary download</span>
+    </div>
+    <a class="download-toast__fallback" id="download-toast-alt" href="#download" download>Switch route</a>
+    <button type="button" class="download-toast__close" id="download-toast-close" aria-label="Dismiss">✕</button>
   </div>
 
   <script src="./app.js" type="module"></script>
