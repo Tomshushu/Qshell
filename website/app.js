@@ -8,7 +8,7 @@ let currentVersion = DEFAULT_VERSION
 let githubReleaseInfo = { version: null, assets: {} }
 let giteeReleaseInfo = { version: null, assets: {} }
 let currentLang = 'en'
-let routePreference = 'auto' // 'auto' | 'github' | 'gitee'
+let routePreference = 'auto'
 let probeResult = {
   github: { ok: null, latencyMs: null },
   gitee: { ok: null, latencyMs: null },
@@ -22,308 +22,190 @@ let autoCycleTimer = null
 
 const I18N = {
   zh: {
-    page_title: 'Qshell — 极致轻量的 Rust 桌面终端与全栈运维工作台',
-    nav_screens: '真实界面',
+    page_title: 'Qshell — Rust 桌面终端与全栈运维工作台',
+    nav_screens: '界面预览',
     nav_demo: '交互体验',
-    nav_features: '工程内核',
-    nav_download: '直接下载',
-    nav_faq: '常见问题',
-    nav_cmd: '命令面板',
-    hero_badge_prefix: 'Tauri 2 + Rust 原生内核 · Apache-2.0 开源',
-    hero_badge_mem: '闲置 ~60MB 内存',
-    hero_title_1: '轻到像命令行，',
-    hero_title_2: '强到全栈运维工作台。',
+    nav_features: '核心特性',
+    nav_download: '下载安装',
+    hero_badge: 'Tauri 2 + Rust · 闲置 ~60MB · Apache-2.0',
+    hero_title_1: '轻如命令行，',
+    hero_title_2: '全栈运维工作台。',
     hero_subtitle:
-      'AI 运维助手按标签页独立隔离，50 套终端主题与 9 种界面风格随时切换。多协议终端、0ms 本地命令预测、SFTP 原生文档预览与零知识 E2EE 同步，全部装进一个毫秒级 Rust 桌面引擎。',
-    hero_cta_default: '立即下载桌面端',
-    hero_cta_win: '下载 Windows 安装包',
-    hero_cta_mac: '下载 macOS 安装包',
-    hero_cta_linux: '下载 Linux 安装包',
-    hero_cta_demo: '浏览器在线试玩',
+      '集成多协议终端、0ms 本地命令预测、SFTP 原生文档预览、AI 诊断与零知识加密同步，专注高速与稳定。',
+    hero_cta_default: '下载桌面端',
+    hero_cta_win: '下载 Windows 版',
+    hero_cta_mac: '下载 macOS 版',
+    hero_cta_linux: '下载 Linux 版',
     hero_cta_all: '全部平台',
-    mirror_probing: '正在检测最适合当前网络的直连下载节点…',
-    mirror_manage: '切换线路',
-    mirror_ready_gitee: '已自动匹配极速节点：Gitee 镜像直链（{ms}ms）· 本页直接下载',
-    mirror_ready_github: '已自动匹配节点：GitHub 直链（{ms}ms）· 本页直接下载',
-    mirror_fallback_gitee: '当前网络直连 GitHub 受限，已自动切换至 Gitee 极速直链（本页直接下载）',
-    mirror_fallback_github: '已自动选用 GitHub Releases 直链（本页直接下载）',
-    mirror_manual_gitee: '当前手动锁定下载线路：Gitee 镜像直链',
-    mirror_manual_github: '当前手动锁定下载线路：GitHub 直链',
-    zoom_hint: '点击放大查看',
-    zoom_btn: '全屏预览',
-    stat_ram: '闲置内存占用',
-    stat_markov: '本地马尔可夫推断',
-    stat_protocols: '原生运维协议',
-    stat_crypto: '密库与云漫游加密',
-    screens_eyebrow: 'REAL PRODUCT INTERFACE',
-    screens_title: '每一个高频运维模块，都是真实桌面截图',
-    screens_desc: '点击任意截图即可放大查看高分辨率细节，支持键盘左右切换与 Esc 关闭。',
-    screen_dashboard: '首页仪表盘',
+    screens_title: '面向真实日常运维的设计',
+    screen_dashboard: '仪表盘',
+    screen_ai: 'AI 运维',
     screen_terminal_theme: '终端主题',
     screen_split: '多路分屏',
+    screen_broadcast: '命令广播',
     screen_monitor: '系统监控',
     screen_connection: '新建连接',
-    screen_ai: 'AI 运维',
-    screen_dashboard_caption: '首页仪表盘 · 分组服务器卡片、一键连接、标签筛选与搜索。',
-    screen_terminal_theme_caption: '终端主题弹窗 · 50 套内置预设、自定义配色、背景媒体与透明度。',
-    screen_split_caption: '递归分屏 · 每个窗格保留独立终端会话与主题。',
-    screen_monitor_caption: 'SSH 通道监控 · 通过 SSH 采集 CPU、内存、磁盘 IO、网络与进程排行。',
-    screen_connection_caption: '连接对话框 · SSH、Windows、网络设备、BMC、串口与本地 Shell 统一入口。',
-    screen_ai_caption: 'AI 运维助手 · 按标签页独立会话、只读探测审批与 DLP 脱敏保护。',
-    ai_replica_title: 'AI 运维助手',
-    ai_replica_scope: 'PROD-GATEWAY-01',
-    ai_replica_mode: 'Agent',
-    ai_replica_q: 'CPU 一直 100%，帮我看看是哪个进程。',
-    ai_replica_tool: '只读探测 · ps aux --sort=-%cpu',
-    ai_replica_tool_note: 'DLP 脱敏 · 当前标签页作用域',
-    ai_replica_a: '定位到 java 进程占用 96.4% CPU。建议先确认是否异常批处理任务，再决定是否重启服务。',
-    ai_replica_chip1: '按标签页独立',
-    ai_replica_chip2: 'MCP 插件',
-    ai_replica_chip3: '执行审批',
-    ai_replica_input: '继续排查这个 java 进程…',
-    style_lab_eyebrow: 'LOOK & FEEL ENGINE',
-    style_lab_title: '9 种界面风格 · 50 套终端主题，实时切换',
-    style_lab_desc: '点击下方任意风格，右侧实时预览 Qshell 主题引擎注册的真实强调色、表面对比与按钮质感。',
-    style_connect: '立即连接',
-    wb_eyebrow: 'INTERACTIVE PLAYGROUND',
-    wb_title: '把核心工作流搬进浏览器里真操作',
-    wb_desc: '直接在下方模拟终端敲命令（支持 Tab 补全与回车执行）、点击窗口标签切换场景，或输入测试口令实时生成端侧密文。',
-    tab_markov: '0ms 马尔可夫预测',
-    tab_split: '多路分屏 & WebGL 调度',
-    tab_sftp: 'SFTP & 原生文档预览',
-    tab_e2ee: '零知识 E2EE & 密库',
-    hud_auto: '自动轮播',
-    hud_paused: '已暂停',
-    markov_try: '可直接在上方输入（如 docker / git / sys），或点击预设按 Tab / 回车：',
-    webgl_caption: '点击任意标签槽位体验 WebGL 配额调度：超出 3 路 GPU 上下文时自动 LRU 降级后台标签为 DOM 渲染，防止浏览器上下文崩溃。',
-    sftp_preview_badge: '免外部软件原生预览',
-    e2ee_n1_t: 'OS Keychain + Rust Vault',
-    e2ee_n1_d: '密钥与 Token 全程留存在受保护 SQLite 密库，绝不以明文落入 localStorage。',
-    e2ee_n2_t: '端侧 WebCrypto 实时密封',
-    e2ee_n2_d: '修改左侧测试口令，完全在你的浏览器本地实时生成加密摘要，密码绝不离开设备。',
-    e2ee_n3_t: 'GitHub / Gitee 私有漫游',
-    e2ee_n3_d: '借助你自己的私有仓库跨设备恢复，无第三方中心云端存储。',
-    e2ee_placeholder: '输入任意测试口令…',
-    feat_eyebrow: 'CRAFTED FOR REAL OPS',
-    feat_title: '不止界面克制，工程细节也经得起推敲',
-    f1_title: 'Tauri 2 + Rust 原生引擎',
-    f1_desc: '闲置仅 ~60MB 内存，毫秒级冷启动；高频终端会话录制下沉至 Rust 后台 64KB BufWriter 线程，万行日志刷屏界面依旧保持流畅。',
-    f2_title: '0ms 本地马尔可夫预测',
-    f2_desc: '结合 OSC-7 工作目录感知与一阶转移模型，完全离线推断、零 Token 费用，涉密内网照常可用。',
-    f3_title: 'WebGL 熔断与资源防泄漏',
-    f3_desc: '严格限制并发 WebGL 上下文并按 LRU 回收后台标签；退出或崩溃兜底回收临时证书、子进程树与 Blob URL。',
-    f4_title: '现代 SFTP 与原生文档预览',
-    f4_desc: '双栏工作区、独立传输队列与断点续传，免安装 Office 即可直览 docx/xlsx/pptx/pdf 与源码。',
-    f5_title: 'SSH 通道实时系统监控',
-    f5_desc: '通过已有 SSH 通道采集 CPU、内存、磁盘 IO 与网络，内置 Systemd、进程树与 Docker 编排控制。',
-    f6_title: '可扩展 MCP 运维插件中枢',
-    f6_desc: '内置 Docker / JVM / K8s / Nginx / Linux 排障工具，支持任意 Stdio / HTTP MCP Server 与 DLP 脱敏。',
-    f7_title: 'AI 运维助手 · 按标签页隔离',
-    f7_desc: '用自然语言发起诊断、审阅建议的只读命令，让每个仪表盘或终端标签页拥有互不干扰的上下文。',
-    f8_title: '50 套终端主题 · 9 种界面风格',
-    f8_desc: '终端配色、背景媒体与应用级设计语言实时热切换，覆盖 Apple、Nord、Cyberpunk 与 Retro CRT。',
-    proto_eyebrow: 'FULL-STACK PROTOCOL HUB',
-    proto_title: '从云主机到机房带外口，一个工作台收齐',
-    proto_ssh: 'SSH / ProxyJump / 隧道',
-    proto_serial: 'Serial / COM 工业串口',
-    proto_bmc: 'BMC Redfish 带外管理',
-    proto_auth: 'PKCS#11 智能卡 · Kerberos SSO · CA 证书',
-    dl_eyebrow: 'DIRECT DOWNLOAD',
-    dl_title: '选择系统，点击即在本页直接下载',
-    dl_desc: '无需跳转外部发布页，页面已根据当前网络环境自动择优选择极速直连地址；全部二进制产物均经过 Minisign 签名验证。',
-    route_auto_probing: '自动路线：正在检测网络…',
-    route_auto_gitee: '智能优选：Gitee 镜像（{ms}）',
-    route_auto_github: '智能优选：GitHub 直连（{ms}）',
-    route_auto_gitee_plain: '智能优选：Gitee 镜像',
-    route_auto_github_plain: '智能优选：GitHub 直连',
-    route_manual_gitee: '当前路线：Gitee 镜像',
-    route_manual_github: '当前路线：GitHub 直连',
-    route_auto: '智能自动',
+    screen_backup: '云端同步',
+    screen_lock: '应用锁',
+    screen_dashboard_caption: '分组服务器卡片、标签筛选与一键连接。',
+    screen_ai_caption: 'AI 运维助手 · 支持 Agent 探测、证据链表格与标签页隔离。',
+    screen_terminal_theme_caption: '50 套内置终端配色与自定义背景透明度。',
+    screen_split_caption: '递归自由分屏，每个窗格保持独立会话与主题。',
+    screen_broadcast_caption: '多窗格一键命令广播，跨主机同步执行运维命令。',
+    screen_monitor_caption: '基于 SSH 的 CPU、内存、磁盘 I/O 与网络监控。',
+    screen_connection_caption: 'SSH、Windows、网络设备、BMC、串口与本地 Shell 统一入口。',
+    screen_backup_caption: 'AES-256-GCM 端到端加密同步至 Gitee / GitHub 私有仓库。',
+    screen_lock_caption: '手势密码锁屏，离开工位即时保护所有已保存凭据。',
+    wb_title: '在线体验核心工作流',
+    tab_markov: '0ms 命令预测',
+    tab_split: '分屏与监控',
+    tab_sftp: 'SFTP 与预览',
+    tab_e2ee: '端到端加密',
+    markov_try: '输入 docker、git、sys 或点击预设：',
+    e2ee_n1_t: '本地 Rust 密库',
+    e2ee_n1_d: '由系统钥匙串保护的加密 SQLite',
+    e2ee_n2_t: '端侧局部密封',
+    e2ee_n2_d: '密码与密钥永不离开本地设备',
+    e2ee_n3_t: '零知识云同步',
+    e2ee_n3_d: '通过你自己的私有仓库漫游配置',
+    e2ee_placeholder: '输入测试口令…',
+    feat_title: '轻量，且可靠',
+    f1_title: 'Rust 原生性能',
+    f1_desc: '闲置内存约 60MB，毫秒级冷启动，大流量日志刷屏依然保持 60fps 流畅。',
+    f2_title: '0ms 离线命令预测',
+    f2_desc: '结合工作目录感知的本地马尔可夫模型，零网络延迟、离线内网照常可用。',
+    f3_title: '全协议统一工作台',
+    f3_desc: '在一个窗口内收齐 SSH、SFTP、本地 Shell、串口、RDP、VNC、Telnet 与 BMC Redfish。',
+    f4_title: '现代 SFTP 与原生预览',
+    f4_desc: '双栏管理、独立传输队列与断点续传，直接预览 Office、PDF 与代码文件。',
+    f5_title: '标签页隔离 AI 助手',
+    f5_desc: '自然语言故障排查、只读命令审批与可插拔 MCP 插件，互不干扰。',
+    f6_title: '本地密库与 E2EE 同步',
+    f6_desc: '凭据留存加密 SQLite 密库，支持 AES-256-GCM 客户端加密漫游至私有仓库。',
+    dl_title: '下载 Qshell',
+    route_auto_probing: '检测线路中…',
+    route_auto_gitee: '自动：Gitee ({ms})',
+    route_auto_github: '自动：GitHub ({ms})',
+    route_auto_gitee_plain: '自动：Gitee',
+    route_auto_github_plain: '自动：GitHub',
+    route_manual_gitee: '线路：Gitee',
+    route_manual_github: '线路：GitHub',
+    route_auto: '自动',
     route_gitee: 'Gitee 镜像',
-    dl_recommended: '当前系统',
-    dl_win_arch: 'x64（兼容 ARM64）· 安装包 / 便携版',
-    dl_win_primary: '直接下载安装程序 (.exe)',
+    dl_recommended: '推荐',
+    dl_win_arch: 'x64（兼容 ARM64）',
+    dl_win_primary: '下载安装程序 (.exe)',
     dl_win_zip: '便携免安装 (.zip)',
-    dl_mac_arch: 'Universal 通用版 (Apple Silicon + Intel)',
-    dl_mac_universal: '直接下载 Universal (.dmg)',
-    dl_mac_arm: 'Apple Silicon',
-    dl_mac_intel: 'Intel (x86_64)',
-    dl_linux_arch: 'x86_64 / amd64',
-    dl_linux_primary: '直接下载 .AppImage',
-    dl_deb_pkg: '.deb 安装包',
-    dl_rpm_pkg: '.rpm 安装包',
-    copy_btn: '复制',
-    copied_btn: '已复制',
-    faq_eyebrow: 'INSTALLATION & VERIFICATION',
-    faq_title: '安装与校验说明',
-    faq_q1: '点击下载后为什么不会跳去 GitHub/Gitee 页面？如何决定走哪个地址？',
-    faq_a1: '页面打开时会在后台并发探测 GitHub 与 Gitee 节点连通性和延迟，并直接将按钮绑定到最优线路的安装包文件直链（Content-Disposition: attachment），点击后直接在当前页拉起浏览器原生下载，同时右下角提供备用线路一键切换。',
-    faq_q2: 'macOS 首次打开提示“无法验证开发者”或“文件已损坏”怎么办？',
-    faq_a2: '这是开源软件未经苹果公证的常见提示。可在「系统设置 → 隐私与安全性」点击仍要打开，或在终端执行：<code>xattr -cr /Applications/Qshell.app</code> 后即可正常启动。',
-    faq_q3: 'Linux 下如何运行 AppImage，以及如何校验安装包完整性？',
-    faq_a3: '运行 AppImage 前请先赋权 <code>chmod +x Qshell_*.AppImage</code>；如需校验哈希，可下载 <code>SHA256SUMS.txt</code> 并执行 <code>sha256sum -c SHA256SUMS.txt</code>。',
-    faq_q4: '我的 SSH 私钥、密码和 AI Key 会上传到任何服务器吗？',
-    faq_a4: '不会。所有凭据均保存在本地系统钥匙串保护的加密 SQLite 密库中；若开启云端漫游，数据会在本机经过 PBKDF2 + AES-256-GCM 加密后直接同步至你自己的私有 Git 仓库。',
+    dl_mac_arch: 'Apple Silicon + Intel 通用',
+    dl_mac_universal: '下载通用版 (.dmg)',
+    dl_linux_primary: '下载 .AppImage',
+    faq_q2: 'macOS 首次打开提示无法验证开发者怎么办？',
+    faq_a2: '可在「系统设置 → 隐私与安全性」点击仍要打开，或执行：<code>xattr -cr /Applications/Qshell.app</code>。',
+    faq_q3: 'Linux 下如何运行 AppImage？',
+    faq_a3: '运行前赋予执行权限即可：<code>chmod +x Qshell_*.AppImage</code>。',
+    faq_q4: 'SSH 密钥和 API Token 会上传到第三方服务器吗？',
+    faq_a4: '不会。所有凭据仅保留在本地系统钥匙串与加密 SQLite 密库中；开启同步时也仅加密上传至你自己的私有 Git 仓库。',
     footer_security: '安全策略',
     footer_contrib: '参与贡献',
-    palette_placeholder: '搜索操作、切换演示或直接下载…',
-    toast_downloading: '正在本页开始下载：{file}',
-    toast_via_gitee: '当前通道：Gitee 镜像直链{ms}',
-    toast_via_github: '当前通道：GitHub Releases 直链{ms}',
-    toast_switch_github: '改用 GitHub 下载',
-    toast_switch_gitee: '改用 Gitee 下载',
+    palette_placeholder: '搜索操作或直接下载…',
+    toast_downloading: '正在本页下载：{file}',
+    toast_via_gitee: '线路：Gitee 镜像{ms}',
+    toast_via_github: '线路：GitHub 直连{ms}',
+    toast_switch_github: '切换 GitHub',
+    toast_switch_gitee: '切换 Gitee',
   },
   en: {
-    page_title: 'Qshell — Lightweight Rust Desktop Terminal & Full-Stack Ops Workbench',
+    page_title: 'Qshell — Rust Desktop Terminal & Ops Workbench',
     nav_screens: 'Interface',
     nav_demo: 'Playground',
-    nav_features: 'Engineering',
+    nav_features: 'Features',
     nav_download: 'Download',
-    nav_faq: 'FAQ',
-    nav_cmd: 'Command',
-    hero_badge_prefix: 'Tauri 2 + Rust Core · Apache-2.0 Open Source',
-    hero_badge_mem: '~60MB Idle RAM',
+    hero_badge: 'Tauri 2 + Rust · ~60MB Idle · Apache-2.0',
     hero_title_1: 'Light like a CLI.',
-    hero_title_2: 'Built like an ops command center.',
+    hero_title_2: 'Built like an ops workbench.',
     hero_subtitle:
-      'AI ops assistant isolated per tab, 50 terminal themes, and 9 switchable UI styles — inside a Rust-native multi-protocol workbench with 0ms offline prediction, native SFTP preview, and zero-knowledge E2EE sync.',
+      'Multi-protocol desktop workspace with 0ms offline prediction, native SFTP preview, AI diagnostics, and E2EE sync.',
     hero_cta_default: 'Download Desktop',
     hero_cta_win: 'Download for Windows',
     hero_cta_mac: 'Download for macOS',
     hero_cta_linux: 'Download for Linux',
-    hero_cta_demo: 'Try Live Playground',
     hero_cta_all: 'All Platforms',
-    mirror_probing: 'Detecting fastest direct download route for your network…',
-    mirror_manage: 'Change route',
-    mirror_ready_gitee: 'Auto-selected fastest route: Gitee Mirror ({ms}ms) · Direct download',
-    mirror_ready_github: 'Auto-selected fastest route: GitHub Direct ({ms}ms) · Direct download',
-    mirror_fallback_gitee: 'GitHub unreachable on current network — switched to Gitee Mirror direct download',
-    mirror_fallback_github: 'Auto-selected GitHub Releases direct download',
-    mirror_manual_gitee: 'Route locked to Gitee Mirror direct download',
-    mirror_manual_github: 'Route locked to GitHub Releases direct download',
-    zoom_hint: 'Click to zoom',
-    zoom_btn: 'Fullscreen',
-    stat_ram: 'Idle Memory',
-    stat_markov: 'Offline Prediction',
-    stat_protocols: 'Native Protocols',
-    stat_crypto: 'Vault & E2EE Sync',
-    screens_eyebrow: 'REAL PRODUCT INTERFACE',
-    screens_title: 'Every module built for daily production ops',
-    screens_desc: 'Browse real captures from the desktop app — click any screenshot to inspect full details in lightbox mode.',
+    screens_title: 'Designed for everyday operations',
     screen_dashboard: 'Dashboard',
-    screen_terminal_theme: 'Terminal Themes',
-    screen_split: 'Split Panes',
-    screen_monitor: 'Monitoring',
-    screen_connection: 'New Connection',
     screen_ai: 'AI Ops',
-    screen_dashboard_caption: 'Home dashboard · grouped server cards, one-click connect, tags and search.',
-    screen_terminal_theme_caption: 'Terminal theme dialog · 50 built-in presets, custom colors, background media and opacity.',
-    screen_split_caption: 'Recursive split panes · independent terminals keep their own sessions and themes.',
-    screen_monitor_caption: 'SSH telemetry · CPU, memory, disk I/O, network and process ranking over SSH.',
-    screen_connection_caption: 'Connection dialog · SSH, Windows, network devices, BMC, serial and local shell in one flow.',
-    screen_ai_caption: 'AI ops assistant · per-tab isolated conversations, read-only probes, and DLP sanitization.',
-    ai_replica_title: 'AI Ops Assistant',
-    ai_replica_scope: 'PROD-GATEWAY-01',
-    ai_replica_mode: 'Agent',
-    ai_replica_q: 'CPU has been at 100%. Which process is responsible?',
-    ai_replica_tool: 'Read-only probe · ps aux --sort=-%cpu',
-    ai_replica_tool_note: 'DLP sanitized · current tab scope',
-    ai_replica_a: 'A java process is using 96.4% CPU. Check whether it is an unexpected batch job before restarting the service.',
-    ai_replica_chip1: 'Per-tab isolation',
-    ai_replica_chip2: 'MCP plugins',
-    ai_replica_chip3: 'Execution approval',
-    ai_replica_input: 'Keep investigating this java process…',
-    style_lab_eyebrow: 'LOOK & FEEL ENGINE',
-    style_lab_title: '9 interface styles. 50 terminal themes. Live switchable.',
-    style_lab_desc: "Click any style below — the live mini workbench previews Qshell's real accent palette, button treatment, and surface contrast in real time.",
-    style_connect: 'Connect',
-    wb_eyebrow: 'INTERACTIVE PLAYGROUND',
-    wb_title: 'Test core workflows directly in your browser',
-    wb_desc: 'Type in the live terminal below to test 0ms Markov predictions, click window tabs to switch scenes, or try client-side E2EE key derivation.',
-    tab_markov: '0ms Markov Prediction',
-    tab_split: 'Split Panes & WebGL Guard',
-    tab_sftp: 'SFTP & Doc Preview',
-    tab_e2ee: 'Zero-Knowledge E2EE',
-    hud_auto: 'Auto',
-    hud_paused: 'Paused',
-    markov_try: 'Try typing (`docker`, `git`, `sys`), click a preset, or press Tab / Enter:',
-    webgl_caption: 'Click any tab slot to simulate LRU GPU/DOM handoff — hidden background WebGL contexts step down gracefully to prevent crashes.',
-    sftp_preview_badge: 'Zero-Dependency Native Preview',
-    e2ee_n1_t: 'OS Keychain + Rust Vault',
-    e2ee_n1_d: 'Secrets live in an AES-encrypted SQLite vault—never plaintext localStorage.',
-    e2ee_n2_t: 'Client-Side WebCrypto Seal',
-    e2ee_n2_d: 'Edit the test secret on the left — real SHA-256 / AES-GCM output updates on your device.',
-    e2ee_n3_t: 'Private GitHub / Gitee Sync',
-    e2ee_n3_d: 'Roam hosts and keys via your own private repo with zero central servers.',
+    screen_terminal_theme: 'Themes',
+    screen_split: 'Split Panes',
+    screen_broadcast: 'Broadcast',
+    screen_monitor: 'Telemetry',
+    screen_connection: 'Connections',
+    screen_backup: 'Cloud Sync',
+    screen_lock: 'App Lock',
+    screen_dashboard_caption: 'Grouped server cards, tags, and one-click connect.',
+    screen_ai_caption: 'Tab-isolated AI ops assistant with Agent probes and evidence tables.',
+    screen_terminal_theme_caption: '50 built-in terminal presets with custom backgrounds and opacity.',
+    screen_split_caption: 'Recursive split panes with independent sessions and themes.',
+    screen_broadcast_caption: 'Broadcast commands across multiple split panes simultaneously.',
+    screen_monitor_caption: 'CPU, memory, disk I/O, and network telemetry over SSH.',
+    screen_connection_caption: 'SSH, Windows, network devices, BMC, serial, and local shell in one place.',
+    screen_backup_caption: 'AES-256-GCM encrypted backup to private Gitee / GitHub repositories.',
+    screen_lock_caption: 'Gesture pattern lock protecting saved credentials when away.',
+    wb_title: 'Try key workflows live',
+    tab_markov: '0ms Prediction',
+    tab_split: 'Split & Telemetry',
+    tab_sftp: 'SFTP Preview',
+    tab_e2ee: 'E2EE Vault',
+    markov_try: 'Type `docker`, `git`, `sys` or click:',
+    e2ee_n1_t: 'Local Rust Vault',
+    e2ee_n1_d: 'Keychain-backed encrypted SQLite',
+    e2ee_n2_t: 'Device-Only Sealing',
+    e2ee_n2_d: 'Passwords never leave your device',
+    e2ee_n3_t: 'Zero-Knowledge Sync',
+    e2ee_n3_d: 'Sync via your own private repository',
     e2ee_placeholder: 'Type any test secret…',
-    feat_eyebrow: 'CRAFTED FOR REAL OPS',
-    feat_title: 'Restrained on the surface. Hardened underneath.',
-    f1_title: 'Tauri 2 + Rust Native Core',
-    f1_desc: 'Runs at ~60MB idle RAM with sub-second startup; high-volume session recording writes on a dedicated 64KB Rust BufWriter thread so rapid log bursts stay at steady 60fps.',
-    f2_title: '0ms Offline Markov Prediction',
-    f2_desc: 'Combines OSC-7 working directory tracking with a local transition model — zero network RTT, zero token cost, air-gap friendly.',
-    f3_title: 'WebGL Circuit Breaker & Leak Guard',
-    f3_desc: 'Enforces active WebGL context quotas with LRU fallback to DOM and cleans up child processes, Blob URLs, and temp certs on exit.',
-    f4_title: 'Modern SFTP & Native Doc Viewer',
-    f4_desc: 'Dual-pane workspace, isolated transfer queues, and instant built-in previews for docx, xlsx, pptx, pdf, and source files.',
-    f5_title: 'SSH Telemetry & Control',
-    f5_desc: 'Streams CPU, memory, disk I/O, and network over standard SSH alongside integrated Systemd, process tree, and Docker controls.',
-    f6_title: 'Extensible MCP Plugin Hub',
-    f6_desc: 'Ships with Docker, JVM, K8s, Nginx, and Linux diagnostics plus standard Stdio/HTTP MCP servers gated by DLP sanitization.',
-    f7_title: 'AI Ops Assistant, Isolated Per Tab',
-    f7_desc: 'Ask diagnostics in natural language, inspect suggested read-only commands, and keep each dashboard or terminal tab window independent.',
-    f8_title: '50 Terminal Themes · 9 UI Styles',
-    f8_desc: 'Switch terminal palettes, background media, and app-wide design languages on the fly — from Apple and Nord to Cyberpunk and Retro CRT.',
-    proto_eyebrow: 'FULL-STACK PROTOCOL HUB',
-    proto_title: 'From cloud VMs to out-of-band racks in one window',
-    proto_ssh: 'SSH / ProxyJump / Tunnels',
-    proto_serial: 'Serial / COM Industrial Port',
-    proto_bmc: 'BMC Redfish Out-of-Band',
-    proto_auth: 'PKCS#11 Smart Card · Kerberos SSO · CA Certs',
-    dl_eyebrow: 'DIRECT DOWNLOAD',
-    dl_title: 'Pick your platform and start downloading immediately',
-    dl_desc: 'Downloads start directly on this page using the fastest reachable route detected for your network. All binaries are Minisign-verified.',
-    route_auto_probing: 'Auto route: probing network…',
-    route_auto_gitee: 'Auto route: Gitee Mirror ({ms})',
-    route_auto_github: 'Auto route: GitHub Direct ({ms})',
-    route_auto_gitee_plain: 'Auto route: Gitee Mirror',
-    route_auto_github_plain: 'Auto route: GitHub Direct',
-    route_manual_gitee: 'Route: Gitee Mirror',
-    route_manual_github: 'Route: GitHub Direct',
+    feat_title: 'Fast, focused, and hardened',
+    f1_title: 'Rust Native Core',
+    f1_desc: '~60MB idle RAM, instant cold start, and smooth 60fps rendering even under rapid log output.',
+    f2_title: '0ms Offline Prediction',
+    f2_desc: 'Local Markov command prediction with working-directory context — zero latency, air-gap ready.',
+    f3_title: 'All Protocols in One Window',
+    f3_desc: 'SSH, SFTP, Local Shell, Serial/COM, RDP, VNC, Telnet, and BMC Redfish with Kerberos & PKCS#11.',
+    f4_title: 'Modern SFTP & Preview',
+    f4_desc: 'Dual-pane file manager, isolated transfer queues, and instant previews for Office, PDF, and code.',
+    f5_title: 'Per-Tab AI Assistant',
+    f5_desc: 'Context-isolated troubleshooting with read-only probes, execution approval, and MCP plugins.',
+    f6_title: 'Encrypted Vault & E2EE Sync',
+    f6_desc: 'OS keychain + SQLite vault encryption, plus zero-knowledge roaming via your private repository.',
+    dl_title: 'Download Qshell',
+    route_auto_probing: 'Detecting route…',
+    route_auto_gitee: 'Auto: Gitee ({ms})',
+    route_auto_github: 'Auto: GitHub ({ms})',
+    route_auto_gitee_plain: 'Auto: Gitee',
+    route_auto_github_plain: 'Auto: GitHub',
+    route_manual_gitee: 'Route: Gitee',
+    route_manual_github: 'Route: GitHub',
     route_auto: 'Auto',
-    route_gitee: 'Gitee Mirror',
+    route_gitee: 'Gitee',
     dl_recommended: 'Your OS',
     dl_win_arch: 'x64 (ARM64 compatible)',
     dl_win_primary: 'Download Installer (.exe)',
     dl_win_zip: 'Portable (.zip)',
-    dl_mac_arch: 'Universal (Apple Silicon + Intel)',
+    dl_mac_arch: 'Apple Silicon + Intel',
     dl_mac_universal: 'Download Universal (.dmg)',
-    dl_mac_arm: 'Apple Silicon',
-    dl_mac_intel: 'Intel (x86_64)',
-    dl_linux_arch: 'x86_64 / amd64',
     dl_linux_primary: 'Download .AppImage',
-    dl_deb_pkg: '.deb Package',
-    dl_rpm_pkg: '.rpm Package',
-    copy_btn: 'Copy',
-    copied_btn: 'Copied',
-    faq_eyebrow: 'INSTALLATION & VERIFICATION',
-    faq_title: 'Quick setup notes',
-    faq_q1: 'How does Qshell choose between GitHub and the mirror for downloads?',
-    faq_a1: 'When you open this page, lightweight background latency probes check reachability to both GitHub Releases and the Gitee Mirror and automatically bind every button to the direct installer URL on the faster route — starting native download on this page without navigating away.',
     faq_q2: 'macOS says the app cannot be verified on first launch?',
-    faq_a2: 'Because Qshell is community-maintained open-source software, you can allow it in System Settings → Privacy & Security or run: <code>xattr -cr /Applications/Qshell.app</code>.',
-    faq_q3: 'How do I run the Linux AppImage or verify package checksums?',
-    faq_a3: 'Grant execute permission with <code>chmod +x Qshell_*.AppImage</code> before launching. To verify integrity, download <code>SHA256SUMS.txt</code> and run <code>sha256sum -c SHA256SUMS.txt</code>.',
-    faq_q4: 'Are my SSH keys, passwords, and AI API tokens sent to any Qshell server?',
-    faq_a4: 'No. Credentials stay inside an encrypted local SQLite vault protected by your OS keychain, and optional cloud roaming encrypts snapshots client-side with PBKDF2 + AES-256-GCM to your own private Git repository.',
+    faq_a2: 'Allow Qshell in System Settings → Privacy & Security, or run: <code>xattr -cr /Applications/Qshell.app</code>.',
+    faq_q3: 'How do I run the Linux AppImage?',
+    faq_a3: 'Grant execute permission via <code>chmod +x Qshell_*.AppImage</code> before launching.',
+    faq_q4: 'Are SSH keys and API tokens sent to any Qshell server?',
+    faq_a4: 'No. Credentials stay encrypted locally inside your OS keychain and SQLite vault; optional sync pushes AES-256-GCM snapshots only to your private repository.',
     footer_security: 'Security',
     footer_contrib: 'Contributing',
-    palette_placeholder: 'Search actions, jump to demo, or download...',
+    palette_placeholder: 'Search actions or download...',
     toast_downloading: 'Downloading {file}',
-    toast_via_gitee: 'Route: Gitee Mirror direct{ms}',
-    toast_via_github: 'Route: GitHub direct{ms}',
-    toast_switch_github: 'Try GitHub instead',
-    toast_switch_gitee: 'Try Gitee Mirror',
+    toast_via_gitee: 'Route: Gitee{ms}',
+    toast_via_github: 'Route: GitHub{ms}',
+    toast_switch_github: 'Try GitHub',
+    toast_switch_gitee: 'Try Gitee',
   },
 }
 
@@ -376,22 +258,22 @@ const SFTP_PREVIEWS = {
     html: `<span class="c-kw">upstream</span> <span class="c-fn">qshell_edge</span> {\n  <span class="c-kw">server</span> 10.24.0.18:8443 max_fails=2;\n  <span class="c-kw">keepalive</span> 64;\n}\n\n<span class="c-kw">server</span> {\n  <span class="c-kw">listen</span> 443 ssl http2;\n  <span class="c-kw">proxy_pass</span> https://qshell_edge;\n}`,
   },
   'architecture.docx': {
-    meta: 'architecture.docx · Word Preview (Native)',
+    meta: 'architecture.docx · Word Preview',
     transfer: '↑ architecture.docx → /opt/docs/',
     speed: '52.1 MB/s',
-    html: `<span class="c-fn"># Qshell Native Security Architecture</span>\n\n1. OS Keychain stores 32-byte master_key\n2. SQLite vault encrypts tokens via AES-256-GCM\n3. Frontend capabilities strip fs:* wildcards\n4. Outbound MCP tools pass DLP sanitizer`,
+    html: `<span class="c-fn"># Qshell Security Architecture</span>\n\n1. OS Keychain stores 32-byte master_key\n2. SQLite vault encrypts tokens via AES-256-GCM\n3. Outbound MCP tools pass DLP sanitizer`,
   },
   'metrics-q4.xlsx': {
-    meta: 'metrics-q4.xlsx · Sheet1 Preview',
+    meta: 'metrics-q4.xlsx · Sheet1',
     transfer: '↓ metrics-q4.xlsx ← /var/reports/',
     speed: '38.4 MB/s',
-    html: `| Node          | CPU   | RAM      | Latency |\n|---------------+-------+----------+---------|\n| prod-edge-01  | 14.2% | 62.1 MB  | 11 ms   |\n| prod-edge-02  | 18.7% | 59.4 MB  | 14 ms   |\n| hk-relay-03   |  9.1% | 58.0 MB  | 26 ms   |`,
+    html: `| Node          | CPU   | RAM      | Latency |\n|---------------+-------+----------+---------|\n| prod-edge-01  | 14.2% | 62.1 MB  | 11 ms   |\n| prod-edge-02  | 18.7% | 59.4 MB  | 14 ms   |`,
   },
   'app-bundle.tar.gz': {
-    meta: 'app-bundle.tar.gz · Archive Inspector',
+    meta: 'app-bundle.tar.gz · Archive',
     transfer: '↑ app-bundle.tar.gz → /opt/srv/',
     speed: '64.0 MB/s',
-    html: `<span class="c-fn">Archive Entries (Verified Zip-Slip Safe):</span>\n├── bin/qshell-server        (11.4 MB)\n├── conf/routes.yaml           (4.8 KB)\n├── certs/ca-bundle.pem        (3.1 KB)\n└── manifest.sha256            (512 B)`,
+    html: `<span class="c-fn">Archive Entries:</span>\n├── bin/qshell-server        (11.4 MB)\n├── conf/routes.yaml           (4.8 KB)\n└── manifest.sha256            (512 B)`,
   },
 }
 
@@ -413,6 +295,29 @@ function isChinaNetworkHint() {
   return /^zh(-CN)?/i.test(navigator.language || '')
 }
 
+function compareSemver(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0)
+  }
+  return 0
+}
+
+function parseReleasePayload(data) {
+  if (!data || typeof data.tag_name !== 'string' || !data.tag_name.trim()) return null
+  const version = data.tag_name.trim().replace(/^v/i, '')
+  const assets = {}
+  if (Array.isArray(data.assets)) {
+    data.assets.forEach((asset) => {
+      if (asset?.name && asset?.browser_download_url) {
+        assets[asset.name] = asset.browser_download_url
+      }
+    })
+  }
+  return { version, assets }
+}
+
 function resolveEffectiveHost() {
   if (routePreference === 'github' || routePreference === 'gitee') return routePreference
   const gh = probeResult.github
@@ -426,31 +331,6 @@ function resolveEffectiveHost() {
     return gt.latencyMs < gh.latencyMs * 0.75 ? 'gitee' : 'github'
   }
   return isChinaNetworkHint() ? 'gitee' : 'github'
-}
-
-function compareSemver(a, b) {
-  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
-  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
-  for (let i = 0; i < 3; i += 1) {
-    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0)
-  }
-  return 0
-}
-
-function parseReleasePayload(data) {
-  if (!data || typeof data.tag_name !== 'string' || !data.tag_name.trim()) {
-    return null
-  }
-  const version = data.tag_name.trim().replace(/^v/i, '')
-  const assets = {}
-  if (Array.isArray(data.assets)) {
-    data.assets.forEach((asset) => {
-      if (asset?.name && asset?.browser_download_url) {
-        assets[asset.name] = asset.browser_download_url
-      }
-    })
-  }
-  return { version, assets }
 }
 
 function buildDirectDownloadUrl(host, assetName, ver = currentVersion) {
@@ -480,7 +360,6 @@ function resolveBestDownloadUrl(host, assetName) {
 function updateRouteStatusUI() {
   const dict = I18N[currentLang]
   const host = resolveEffectiveHost()
-  const heroStatus = document.getElementById('hero-mirror-status')
   const dlSummary = document.getElementById('dl-route-summary')
 
   document.querySelectorAll('.route-pill').forEach((btn) => {
@@ -495,24 +374,6 @@ function updateRouteStatusUI() {
       : host === 'github' && typeof probeResult.github.latencyMs === 'number'
         ? `${probeResult.github.latencyMs}`
         : ''
-
-  if (heroStatus) {
-    if (routePreference !== 'auto') {
-      heroStatus.textContent = routePreference === 'gitee' ? dict.mirror_manual_gitee : dict.mirror_manual_github
-    } else if (!ghDone && !gtDone) {
-      heroStatus.textContent = dict.mirror_probing
-    } else if (host === 'gitee' && probeResult.github.ok === false) {
-      heroStatus.textContent = dict.mirror_fallback_gitee
-    } else if (host === 'gitee') {
-      heroStatus.textContent = msText
-        ? dict.mirror_ready_gitee.replace('{ms}', msText)
-        : dict.mirror_manual_gitee
-    } else if (msText) {
-      heroStatus.textContent = dict.mirror_ready_github.replace('{ms}', msText)
-    } else {
-      heroStatus.textContent = dict.mirror_fallback_github
-    }
-  }
 
   if (dlSummary) {
     if (routePreference !== 'auto') {
@@ -638,12 +499,8 @@ async function initNetworkAndRelease() {
     gitee: { ok: gtRes.ok, latencyMs: gtRes.latencyMs },
   }
 
-  if (ghRes.ok && ghRes.data) {
-    githubReleaseInfo = ghRes.data
-  }
-  if (gtRes.ok && gtRes.data) {
-    giteeReleaseInfo = gtRes.data
-  }
+  if (ghRes.ok && ghRes.data) githubReleaseInfo = ghRes.data
+  if (gtRes.ok && gtRes.data) giteeReleaseInfo = gtRes.data
 
   let resolvedVersion = DEFAULT_VERSION
   if (githubReleaseInfo.version && compareSemver(githubReleaseInfo.version, resolvedVersion) >= 0) {
@@ -696,7 +553,7 @@ function showDownloadToast(assetName) {
   if (toastTimer) clearTimeout(toastTimer)
   toastTimer = setTimeout(() => {
     toast.hidden = true
-  }, 6500)
+  }, 6000)
 }
 
 function applyTranslations() {
@@ -724,17 +581,19 @@ function applyTranslations() {
 
   setActiveScreen(activeScreen)
   updateAllDownloadLinks()
-  updateCycleHud()
 }
 
 /* Gallery & Lightbox */
 const SCREEN_META = [
   { id: 'dashboard', img: './assets/screens/dashboard.png', titleKey: 'screen_dashboard', captionKey: 'screen_dashboard_caption' },
+  { id: 'ai', img: './assets/screens/ai-assistant.png', titleKey: 'screen_ai', captionKey: 'screen_ai_caption' },
   { id: 'terminal-theme', img: './assets/screens/terminal-themes.png', titleKey: 'screen_terminal_theme', captionKey: 'screen_terminal_theme_caption' },
   { id: 'split', img: './assets/screens/split-panes.png', titleKey: 'screen_split', captionKey: 'screen_split_caption' },
+  { id: 'broadcast', img: './assets/screens/command-broadcast.png', titleKey: 'screen_broadcast', captionKey: 'screen_broadcast_caption' },
   { id: 'monitor', img: './assets/screens/monitoring.png', titleKey: 'screen_monitor', captionKey: 'screen_monitor_caption' },
   { id: 'connection', img: './assets/screens/new-connection.png', titleKey: 'screen_connection', captionKey: 'screen_connection_caption' },
-  { id: 'ai', img: null, titleKey: 'screen_ai', captionKey: 'screen_ai_caption' },
+  { id: 'backup', img: './assets/screens/cloud-backup.png', titleKey: 'screen_backup', captionKey: 'screen_backup_caption' },
+  { id: 'lock', img: './assets/screens/app-lock.png', titleKey: 'screen_lock', captionKey: 'screen_lock_caption' },
 ]
 
 function setActiveScreen(screen) {
@@ -787,36 +646,8 @@ function closeLightbox() {
   if (backdrop) backdrop.hidden = true
 }
 
-function setActiveStyle(button) {
-  if (!button) return
-  const color = button.getAttribute('data-color') || '#e95420'
-  const surface = button.getAttribute('data-surface') || '#2c1623'
-  const name = button.getAttribute('data-name') || 'Ubuntu'
-  const mode = button.getAttribute('data-mode') || 'Dark'
-  document.querySelectorAll('.style-swatch').forEach((swatch) => {
-    swatch.classList.toggle('is-active', swatch === button)
-    swatch.setAttribute('aria-pressed', swatch === button ? 'true' : 'false')
-  })
-  const preview = document.getElementById('style-preview')
-  const previewName = document.getElementById('style-preview-name')
-  const previewMode = document.getElementById('style-preview-mode')
-  if (preview) {
-    preview.style.setProperty('--style-accent', color)
-    preview.style.setProperty('--style-surface', surface)
-  }
-  if (previewName) previewName.textContent = name
-  if (previewMode) previewMode.textContent = mode
-}
-
 /* Workbench Scenes */
 const SCENE_ORDER = ['markov', 'split', 'sftp', 'e2ee']
-
-function updateCycleHud() {
-  const chip = document.getElementById('cycle-state-chip')
-  if (!chip) return
-  const dict = I18N[currentLang]
-  chip.textContent = autoCycleLocked || hoverPaused ? dict.hud_paused : dict.hud_auto
-}
 
 function setActiveScene(scene, lockAuto = false) {
   if (!SCENE_ORDER.includes(scene)) return
@@ -825,7 +656,6 @@ function setActiveScene(scene, lockAuto = false) {
     autoCycleLocked = true
     document.querySelector('.scene-tabs')?.classList.add('is-paused')
     if (autoCycleTimer) clearInterval(autoCycleTimer)
-    updateCycleHud()
   }
 
   document.querySelectorAll('.scene-tab').forEach((tab) => {
@@ -853,7 +683,7 @@ function startSceneAutoCycle() {
   }, 7000)
 }
 
-/* Interactive Terminal & Live Markov Predictor */
+/* Interactive Terminal */
 let currentPresetIdx = 0
 let currentFullPrediction = ''
 const termHistory = []
@@ -925,7 +755,7 @@ function executeTerminalCommand(cmd) {
   if (!clean) return
   termHistory.unshift(clean)
   termHistoryCursor = -1
-  appendTermLine('term-line--cmd', `ops@prod-01:~/deploy$ ${clean}`)
+  appendTermLine('term-line--cmd', `ops@prod-01:~$ ${clean}`)
 
   const matchedPreset = MARKOV_PRESETS.find((p) => `${p.typed}${p.ghost}` === clean)
   if (matchedPreset) {
@@ -934,15 +764,15 @@ function executeTerminalCommand(cmd) {
     const dir = clean.slice(3).trim() || '~'
     const cwdEl = document.getElementById('markov-cwd-text')
     if (cwdEl) cwdEl.textContent = dir.startsWith('/') || dir.startsWith('~') ? dir : `~/deploy/qshell-prod/${dir}`
-    appendTermLine('term-line--ok', `[OSC-7] working directory updated -> ${cwdEl?.textContent || dir}`)
+    appendTermLine('term-line--ok', `[OSC-7] cwd -> ${cwdEl?.textContent || dir}`)
   } else if (clean.startsWith('git')) {
-    appendTermLine('term-line--ok', '## develop...origin/develop (clean working tree)')
+    appendTermLine('term-line--ok', '## develop...origin/develop (clean)')
   } else if (clean.startsWith('kubectl')) {
     appendTermLine('term-line--ok', 'kube-system   qshell-agent-7d9f   1/1   Running   0   14d')
   } else if (clean.startsWith('cargo')) {
-    appendTermLine('term-line--ok', 'test result: ok. 357 passed; 0 failed (finished in 0.41s)')
+    appendTermLine('term-line--ok', 'test result: ok. 357 passed; 0 failed')
   } else {
-    appendTermLine('term-line--out', `Executed locally in simulated shell: "${clean}" (0ms overhead)`)
+    appendTermLine('term-line--out', `Executed: "${clean}" (0ms overhead)`)
   }
 }
 
@@ -964,10 +794,9 @@ function acceptMarkovCompletion() {
 const sparkValues = [22, 26, 21, 30, 35, 29, 38, 44, 39, 46, 41, 50, 44, 38, 45, 52, 47, 43]
 const LOG_POOL = [
   ['info', 'systemd[1]: Started qshell-edge-gateway.service'],
-  ['ok', 'ssh-transport: multiplexer channel #4 ready (11.2ms)'],
-  ['info', 'sftp-pool: concurrent chunk transfer active (4 workers)'],
-  ['ok', 'metrics-probe: SSH telemetry sampled cleanly'],
-  ['info', 'osc7-tracker: cwd updated -> /var/log/nginx'],
+  ['ok', 'ssh-transport: multiplexer channel #4 ready (11ms)'],
+  ['info', 'sftp-pool: concurrent transfer active (4 workers)'],
+  ['ok', 'metrics-probe: SSH telemetry sampled'],
   ['ok', 'webgl-guard: 3/8 GPU slots active, background tabs on DOM'],
 ]
 let logCounter = 0
@@ -977,7 +806,7 @@ function renderSparkline() {
   const areaEl = document.getElementById('hud-spark-area')
   if (!lineEl || !areaEl) return
   const w = 220
-  const h = 42
+  const h = 38
   const max = 65
   const pts = sparkValues.map((v, i) => {
     const x = (i / (sparkValues.length - 1)) * w
@@ -993,17 +822,14 @@ function tickTelemetry() {
   const cpuEl = document.getElementById('hud-cpu')
   const cpuBar = document.getElementById('hud-cpu-bar')
   const netEl = document.getElementById('hud-net')
-  const ramHud = document.getElementById('ram-hud-chip')
   const stream = document.getElementById('split-log-stream')
 
   const cpu = (14 + Math.random() * 14).toFixed(1)
   const net = (10 + Math.random() * 16).toFixed(1)
-  const ram = (57.6 + Math.random() * 2.4).toFixed(1)
 
   if (cpuEl) cpuEl.textContent = `${cpu}%`
   if (cpuBar) cpuBar.style.width = `${Math.min(90, Number(cpu))}%`
   if (netEl) netEl.textContent = `${net} MB/s`
-  if (ramHud) ramHud.textContent = `RAM ${ram} MB`
 
   sparkValues.shift()
   sparkValues.push(18 + Math.random() * 38)
@@ -1017,13 +843,12 @@ function tickTelemetry() {
     row.className = 'log-line'
     row.innerHTML = `<span class="ts">${ts}</span> <span class="${kind}">${msg}</span>`
     stream.appendChild(row)
-    while (stream.children.length > 12) {
+    while (stream.children.length > 10) {
       stream.removeChild(stream.firstChild)
     }
   }
 }
 
-/* Interactive WebGL LRU Slot Simulator (max 3 GPU contexts) */
 let gpuSlots = [true, true, true, false]
 let lruQueue = [0, 1, 2]
 function focusWebglSlot(slotIdx) {
@@ -1046,7 +871,6 @@ function focusWebglSlot(slotIdx) {
   })
 }
 
-/* Real Browser WebCrypto E2EE Cipher */
 async function updateE2eeDigest(secret) {
   const outEl = document.getElementById('cipher-stream')
   if (!outEl) return
@@ -1062,7 +886,7 @@ async function updateE2eeDigest(secret) {
       return
     }
   } catch {
-    /* fallback below */
+    /* fallback */
   }
   const pseudo = Array.from(text)
     .reduce((acc, ch) => ((acc * 33) ^ ch.charCodeAt(0)) >>> 0, 5381)
@@ -1077,65 +901,33 @@ function getPaletteActions() {
   const zh = currentLang === 'zh'
   return [
     {
-      label: zh ? `直接下载当前系统安装包 (${os})` : `Direct download for ${os}`,
+      label: zh ? `下载当前系统安装包 (${os})` : `Download for ${os}`,
       hint: 'Enter',
       run: () => document.getElementById('hero-primary-download')?.click(),
     },
     {
-      label: zh ? '查看真实应用截图与风格引擎' : 'Open UI gallery & Style Lab',
+      label: zh ? '界面预览' : 'Interface gallery',
       hint: '#screens',
       run: () => document.getElementById('screens')?.scrollIntoView({ behavior: 'smooth' }),
     },
     {
-      label: zh ? '演示 1：0ms 本地马尔可夫预测' : 'Demo: 0ms Markov Prediction',
+      label: zh ? '在线交互体验' : 'Interactive playground',
       hint: '#workbench',
-      run: () => {
-        setActiveScene('markov', true)
-        document.getElementById('workbench')?.scrollIntoView({ behavior: 'smooth' })
-      },
+      run: () => document.getElementById('workbench')?.scrollIntoView({ behavior: 'smooth' }),
     },
     {
-      label: zh ? '演示 2：多路分屏 & WebGL 调度' : 'Demo: Split Panes & WebGL Guard',
-      hint: '#workbench',
-      run: () => {
-        setActiveScene('split', true)
-        document.getElementById('workbench')?.scrollIntoView({ behavior: 'smooth' })
-      },
-    },
-    {
-      label: zh ? '演示 3：SFTP & 原生文档直览' : 'Demo: SFTP & Doc Preview',
-      hint: '#workbench',
-      run: () => {
-        setActiveScene('sftp', true)
-        document.getElementById('workbench')?.scrollIntoView({ behavior: 'smooth' })
-      },
-    },
-    {
-      label: zh ? '演示 4：零知识 E2EE 实时加密' : 'Demo: Zero-Knowledge E2EE',
-      hint: '#workbench',
-      run: () => {
-        setActiveScene('e2ee', true)
-        document.getElementById('workbench')?.scrollIntoView({ behavior: 'smooth' })
-      },
-    },
-    {
-      label: zh ? '切换下载路线：智能自动 / GitHub / Gitee' : 'Jump to Download Route Selector',
+      label: zh ? '下载与安装说明' : 'Download & setup',
       hint: '#download',
       run: () => document.getElementById('download')?.scrollIntoView({ behavior: 'smooth' }),
     },
     {
-      label: zh ? '切换界面语言 (中文 / EN)' : 'Switch Language (EN / 中文)',
+      label: zh ? '切换语言 (中文 / EN)' : 'Switch Language (EN / 中文)',
       hint: 'i18n',
       run: () => {
         currentLang = currentLang === 'zh' ? 'en' : 'zh'
         try { localStorage.setItem(LANG_STORAGE_KEY, currentLang) } catch {}
         applyTranslations()
       },
-    },
-    {
-      label: zh ? '复制 git clone 命令' : 'Copy git clone command',
-      hint: 'Clipboard',
-      run: () => document.getElementById('copy-clone-btn')?.click(),
     },
   ]
 }
@@ -1183,7 +975,6 @@ function closePalette() {
   if (backdrop) backdrop.hidden = true
 }
 
-/* Scroll Progress + ScrollSpy */
 function updateScrollHud() {
   const bar = document.getElementById('scroll-progress')
   const docHeight = document.documentElement.scrollHeight - window.innerHeight
@@ -1192,9 +983,9 @@ function updateScrollHud() {
     bar.style.width = `${pct.toFixed(1)}%`
   }
 
-  const sections = ['screens', 'workbench', 'architecture', 'download', 'faq']
+  const sections = ['screens', 'workbench', 'architecture', 'download']
   let current = ''
-  const marker = window.scrollY + 140
+  const marker = window.scrollY + 130
   sections.forEach((id) => {
     const el = document.getElementById(id)
     if (el && el.offsetTop <= marker) current = id
@@ -1205,7 +996,6 @@ function updateScrollHud() {
   })
 }
 
-/* Init */
 document.addEventListener('DOMContentLoaded', () => {
   const urlLang = new URLSearchParams(window.location.search).get('lang')
   let savedLang = null
@@ -1214,46 +1004,33 @@ document.addEventListener('DOMContentLoaded', () => {
     savedLang = localStorage.getItem(LANG_STORAGE_KEY)
     savedRoute = sessionStorage.getItem(ROUTE_STORAGE_KEY)
   } catch {
-    /* ignore storage error */
+    /* ignore */
   }
-  if (urlLang === 'zh' || urlLang === 'en') {
-    currentLang = urlLang
-  } else if (savedLang === 'zh' || savedLang === 'en') {
-    currentLang = savedLang
-  }
-  if (savedRoute === 'auto' || savedRoute === 'github' || savedRoute === 'gitee') {
-    routePreference = savedRoute
-  }
+  if (urlLang === 'zh' || urlLang === 'en') currentLang = urlLang
+  else if (savedLang === 'zh' || savedLang === 'en') currentLang = savedLang
+  if (savedRoute === 'auto' || savedRoute === 'github' || savedRoute === 'gitee') routePreference = savedRoute
 
   const modKeyEl = document.getElementById('mod-key')
-  if (modKeyEl && detectUserOS() === 'macos') {
-    modKeyEl.textContent = 'Cmd'
-  }
+  if (modKeyEl && detectUserOS() === 'macos') modKeyEl.textContent = 'Cmd'
 
   applyTranslations()
   initNetworkAndRelease()
   updateScrollHud()
 
-  // Initial Terminal
-  appendTermLine('term-line--out', 'Connected to prod-01 (SSH-2.0 · OpenSSH 9.6 · RTT 11ms)')
-  appendTermLine('term-line--ok', 'Local Markov graph hydrated (7 workflow priors, 0ms inference)')
+  appendTermLine('term-line--out', 'Connected to prod-01 (OpenSSH 9.6 · 11ms)')
+  appendTermLine('term-line--ok', 'Local Markov model ready (0ms inference)')
   loadMarkovPreset(0)
 
-  // Initial Telemetry & Sparkline
   renderSparkline()
   for (let i = 0; i < 6; i += 1) tickTelemetry()
   setInterval(tickTelemetry, 2200)
 
-  // Initial E2EE digest
   const e2eeInput = document.getElementById('e2ee-demo-input')
   if (e2eeInput) {
     updateE2eeDigest(e2eeInput.value)
-    e2eeInput.addEventListener('input', (e) => {
-      updateE2eeDigest(e.target.value)
-    })
+    e2eeInput.addEventListener('input', (e) => updateE2eeDigest(e.target.value))
   }
 
-  // Direct download feedback toast
   document.querySelectorAll('[data-direct-download]').forEach((link) => {
     link.addEventListener('click', () => {
       const asset = link.getAttribute('data-current-asset')
@@ -1265,7 +1042,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (toast) toast.hidden = true
   })
 
-  // Route selector pills
   document.querySelectorAll('.route-pill[data-route]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.getAttribute('data-route')
@@ -1276,7 +1052,6 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   })
 
-  // Mobile nav drawer
   const mobileBtn = document.getElementById('mobile-menu-btn')
   const mobileNav = document.getElementById('mobile-nav')
   mobileBtn?.addEventListener('click', () => {
@@ -1292,7 +1067,6 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   })
 
-  // Gallery screen switching & prev/next
   document.querySelectorAll('.screen-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       const screen = tab.getAttribute('data-screen')
@@ -1301,23 +1075,19 @@ document.addEventListener('DOMContentLoaded', () => {
   })
   document.getElementById('screen-prev-btn')?.addEventListener('click', () => {
     const idx = SCREEN_META.findIndex((s) => s.id === activeScreen)
-    const prev = (idx - 1 + SCREEN_META.length) % SCREEN_META.length
-    setActiveScreen(SCREEN_META[prev].id)
+    setActiveScreen(SCREEN_META[(idx - 1 + SCREEN_META.length) % SCREEN_META.length].id)
   })
   document.getElementById('screen-next-btn')?.addEventListener('click', () => {
     const idx = SCREEN_META.findIndex((s) => s.id === activeScreen)
-    const next = (idx + 1) % SCREEN_META.length
-    setActiveScreen(SCREEN_META[next].id)
+    setActiveScreen(SCREEN_META[(idx + 1) % SCREEN_META.length].id)
   })
 
-  // Lightbox handlers
   document.getElementById('hero-showcase-trigger')?.addEventListener('click', () => openLightboxByScreen('dashboard'))
   document.getElementById('screen-zoom-btn')?.addEventListener('click', () => openLightboxByScreen(activeScreen))
   document.querySelectorAll('.zoomable-screen').forEach((img) => {
     img.addEventListener('click', () => {
       const panel = img.closest('.screen-panel')
-      const screenId = panel?.getAttribute('data-screen-panel') || activeScreen
-      openLightboxByScreen(screenId)
+      openLightboxByScreen(panel?.getAttribute('data-screen-panel') || activeScreen)
     })
   })
   const lbBackdrop = document.getElementById('lightbox-backdrop')
@@ -1336,14 +1106,6 @@ document.addEventListener('DOMContentLoaded', () => {
     renderLightbox()
   })
 
-  // UI style palette
-  document.querySelectorAll('.style-swatch').forEach((swatch) => {
-    swatch.addEventListener('click', () => setActiveStyle(swatch))
-  })
-  const initialStyle = document.querySelector('.style-swatch.is-active')
-  if (initialStyle) setActiveStyle(initialStyle)
-
-  // Workbench scene tabs & titlebar window tabs
   document.querySelectorAll('.scene-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       const scene = tab.getAttribute('data-scene')
@@ -1361,23 +1123,17 @@ document.addEventListener('DOMContentLoaded', () => {
   appWindow?.addEventListener('mouseenter', () => {
     hoverPaused = true
     document.querySelector('.scene-tabs')?.classList.add('is-paused')
-    updateCycleHud()
   })
   appWindow?.addEventListener('mouseleave', () => {
     hoverPaused = false
-    if (!autoCycleLocked) {
-      document.querySelector('.scene-tabs')?.classList.remove('is-paused')
-    }
-    updateCycleHud()
+    if (!autoCycleLocked) document.querySelector('.scene-tabs')?.classList.remove('is-paused')
   })
   appWindow?.addEventListener('focusin', () => {
     hoverPaused = true
     document.querySelector('.scene-tabs')?.classList.add('is-paused')
-    updateCycleHud()
   })
   startSceneAutoCycle()
 
-  // Live terminal input & Markov completion
   const liveInput = document.getElementById('markov-live-input')
   liveInput?.addEventListener('input', (e) => {
     setActiveScene('markov', true)
@@ -1419,12 +1175,10 @@ document.addEventListener('DOMContentLoaded', () => {
     acceptMarkovCompletion()
   })
 
-  // WebGL LRU interactive slots
   document.querySelectorAll('#webgl-slots .webgl-slot').forEach((btn, idx) => {
     btn.addEventListener('click', () => focusWebglSlot(idx))
   })
 
-  // SFTP clickable file rows
   document.querySelectorAll('.sftp-row').forEach((row) => {
     row.addEventListener('click', () => {
       const key = row.getAttribute('data-file')
@@ -1443,40 +1197,12 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   })
 
-  // Language switcher
   document.getElementById('lang-toggle-btn')?.addEventListener('click', () => {
     currentLang = currentLang === 'zh' ? 'en' : 'zh'
     try { localStorage.setItem(LANG_STORAGE_KEY, currentLang) } catch {}
     applyTranslations()
   })
 
-  // Copy clone button
-  document.getElementById('copy-clone-btn')?.addEventListener('click', async () => {
-    const btn = document.getElementById('copy-clone-btn')
-    const cmd = document.getElementById('clone-command-text')?.textContent || ''
-    try {
-      await navigator.clipboard.writeText(cmd)
-      if (btn) {
-        btn.textContent = I18N[currentLang].copied_btn
-        setTimeout(() => {
-          btn.textContent = I18N[currentLang].copy_btn
-        }, 1800)
-      }
-    } catch {
-      /* ignore clipboard error */
-    }
-  })
-
-  // Bento Card Spotlight
-  document.getElementById('bento-grid')?.addEventListener('pointermove', (e) => {
-    const card = e.target.closest('.bento-card')
-    if (!card) return
-    const rect = card.getBoundingClientRect()
-    card.style.setProperty('--mx', `${e.clientX - rect.left}px`)
-    card.style.setProperty('--my', `${e.clientY - rect.top}px`)
-  })
-
-  // Command Palette
   document.getElementById('open-palette-btn')?.addEventListener('click', openPalette)
   const backdrop = document.getElementById('palette-backdrop')
   const input = document.getElementById('palette-input')
@@ -1524,7 +1250,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   })
 
-  // Scroll listener (RAF throttled)
   let scrollTicking = false
   window.addEventListener(
     'scroll',
@@ -1539,7 +1264,6 @@ document.addEventListener('DOMContentLoaded', () => {
     { passive: true },
   )
 
-  // Scroll Reveal Observer
   const io = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
